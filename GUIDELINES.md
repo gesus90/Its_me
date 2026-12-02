@@ -50,6 +50,7 @@ Vor jedem Commit die Installation und die Projektprüfungen ausführen.
 3. `bun run check` führt die TypeScript-Typprüfung aus.
 4. `bun run test:frontend` führt die Frontend-Tests aus. `bun run coverage` erstellt den LCOV-Bericht.
 5. `bun run build` erzeugt das statische Bundle in `dist/`.
+6. Keine generierten Artefakte (`dist/`, `coverage/`, `node_modules/`, `.vercel/`) werden eingecheckt.
 
 ## 7. Verbot von Ticket- und Planungsreferenzen
 
