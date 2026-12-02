@@ -1,0 +1,62 @@
+# GUIDELINES.md
+
+Einheitliche Entwicklungs-, Stil- und Dokumentationsrichtlinien für **HomePage**.
+
+## 1. Allgemeine Grundsätze
+
+- **Klarheit vor Kürze:** Code und Dokumentation müssen für Menschen leicht lesbar und für Werkzeuge eindeutig prüfbar sein.
+- **Kleine, fokussierte Einheiten:** Funktionen, Komponenten und Dateien bleiben überschaubar und erfüllen genau eine Aufgabe.
+- **Keine versteckten Seiteneffekte:** Im Prototyp werden ausschließlich lokale Beispieldaten verwendet; es finden keine unerwarteten Netzwerkaufrufe, kein Tracking und keine persistente Speicherung von Chat-Eingaben statt.
+- **Deutsch in UI und Doku:** Sichtbare Oberflächentexte sowie die Projekt- und Konfigurationsdokumentation werden auf Deutsch verfasst. Technische Bezeichner (Symbole, Dateinamen im Code, CSS-Variablen) folgen den üblichen englischen TypeScript-/Web-Konventionen.
+
+## 2. TypeScript
+
+Die TypeScript-Konfiguration (`tsconfig.json`) erzwingt `"strict": true` und `"noEmit": true` auf Basis von `ES2022` und `react-jsx`.
+
+- **Keine impliziten `any`-Typen:** Alle Funktionsparameter, Rückgabewerte komplexerer Funktionen und Datenstrukturen explizit typisieren. `any` vermeiden; wenn Typen unbekannt sind, `unknown` verwenden und sauber eingrenzen.
+- **Null-Sicherheit:** Explizit auf `null` und `undefined` prüfen (wie in `src/main.tsx` beim Prüfen des Root-Elements). Keine ungeprüften `!`-Non-Null-Assertions einsetzen.
+- **Benennung:**
+  - `PascalCase` für React-Komponenten, Interfaces und Type-Aliases
+  - `camelCase` für Variablen, Funktionen und Props
+  - `UPPER_SNAKE_CASE` für feste modulweite Konstanten
+- **Imports:** Externe Pakete zuerst, danach interne Module und Stylesheets. Keine ungenutzten Imports belassen.
+
+## 3. React-Komponenten
+
+- **Funktionale Komponenten:** Ausschließlich Funktionskomponenten mit klaren, typisierten Props (`interface` oder `type`).
+- **Zustand lokal und nachvollziehbar halten:** Zustand so nah wie möglich an der nutzenden Komponente halten; abgeleitete Werte direkt berechnen statt redundant im State zu speichern.
+- **Semantisches HTML und Barrierefreiheit:**
+  - Korrekte Elemente nutzen (`<header>`, `<nav>`, `<main>`, `<aside>`, `<button>` statt klickbarer `<div>`s).
+  - Sichtbare Fokus-Zustände für Tastaturnavigation erhalten.
+  - Aussagekräftige `aria-label`-Attribute für reine Icon-Schaltflächen (z. B. Senden-Knopf, Schließen-Knopf im Quellenpanel) setzen.
+
+## 4. CSS und Responsivität
+
+- **Container Queries und CSS Custom Properties:** Layout-Anpassungen am Chat- und Kartenraster folgen dem Entwurf mittels Container Queries (`container-type: inline-size`) und zentralen CSS-Variablen (siehe [DESIGN.md](./DESIGN.md)).
+- **Kein externes Nachladen zur Laufzeit:** Schriftarten (`Space Grotesk`, `Manrope`, `JetBrains Mono`) werden lokal ausgeliefert, nicht über externe CDN-Links.
+- **Nur Dark Mode (erste Ausbaustufe):** Alle Farben über die definierten Dark-Mode-Tokens referenzieren statt feste Hex-Werte über Komponenten zu verstreuen.
+
+## 5. Kommentare und Dokumentation
+
+- **Warum statt Was:** Inline-Kommentare erklären nicht, *was* der Code tut, sondern *warum* eine bestimmte Entscheidung getroffen wurde (z. B. ein Workaround oder eine bewusste Einschränkung).
+- **TypeDoc für exportierte Schnittstellen:** Exportierte Hilfsfunktionen, Datenmodelle und Komponenten-Props erhalten einen knappen TypeDoc-Kommentar (`/** … */`), wenn ihr Zweck nicht bereits aus dem Namen eindeutig hervorgeht.
+- **Dokumentation aktuell halten:** Jede Änderung an Build-Skripten, Abhängigkeiten, CI-Prüfungen oder Deployment-Regeln muss in [docs/Konfiguration.md](./docs/Konfiguration.md) dokumentiert werden.
+
+## 6. Qualitätssicherung
+
+Vor jedem Commit die Installation und die Projektprüfungen ausführen.
+1. `bun ci` installiert sauber anhand von `bun.lock`.
+2. `bun run lint` prüft Anwendungs- und Testcode.
+3. `bun run check` führt die TypeScript-Typprüfung aus.
+4. `bun run test:frontend` führt die Frontend-Tests aus. `bun run coverage` erstellt den LCOV-Bericht.
+5. `bun run build` erzeugt das statische Bundle in `dist/`.
+
+## 7. Verbot von Ticket- und Planungsreferenzen
+
+Ticketnamen, Ticketnummern, Epic-Bezeichnungen, Meilenstein-IDs und sonstige interne Planungsnummern dürfen **niemals** in der Dokumentation, im Quellcode, in Kommentaren, in Tests, in UI-Texten oder in Commit-Nachrichten auftauchen.
+
+Beispiele für unzulässige Bezüge:
+- Projekt-Schlüssel mit laufender Nummer (in jeder Schreibweise, mit Bindestrich, Unterstrich oder Leerzeichen)
+- Formulierungen wie „siehe Ticket …“, „gemäß Epic …“ oder „umgesetzt in Arbeitspaket …“
+
+Alle Regeln, Konfigurationen und Architekturentscheidungen werden direkt und eigenständig so beschrieben, dass sie ohne Zugang zu einem Planungssystem vollständig verständlich sind.

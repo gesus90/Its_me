@@ -13,5 +13,8 @@ jobs:
         with:
           bun-version: '1.4.5'
       - run: bun ci
+      - run: bun run lint
       - run: bun run check
+      - run: bun run test:frontend
+      - run: bun run coverage
       - run: bun run build

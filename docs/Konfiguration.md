@@ -1,0 +1,65 @@
+# Konfiguration und Betrieb
+
+Dokumentation der technischen Konfiguration für **HomePage** (Stand: statischer Prototyp).
+
+## 1. Paketmanager und Skripte (`package.json`)
+
+Das Projekt nutzt **Bun `1.4.5`** (`packageManager: "bun@1.4.5"`) als Paketmanager, Entwicklungsserver und Bundler sowie **React `19.3.1`** und **TypeScript `6.0.3`**.
+
+| Skript | Befehl | Zweck |
+| :--- | :--- | :--- |
+| `dev` | `bun ./index.html --port=4173 --host=127.0.0.1` | Startet den lokalen Entwicklungsserver unter `http://127.0.0.1:4173` |
+| `lint` | `bun --bun eslint src tests` | Prüft Anwendungs- und Testcode mit der empfohlenen TypeScript-ESLint-Konfiguration |
+| `check` | `tsc --noEmit` | Führt die strenge TypeScript-Typprüfung ohne Dateiausgabe aus |
+| `test:frontend` | `bun test tests` | Testet den React-Einstiegspunkt mit dem HTML-Dokument in Happy DOM |
+| `coverage` | `bun run test:frontend --coverage` | Erzeugt `coverage/lcov.info`. Für die erfassten Anwendungsdateien verlangt `bunfig.toml` vollständige Zeilen- und Funktionsabdeckung |
+| `build` | `bun build ./index.html --outdir=dist --minify --define 'process.env.NODE_ENV="production"'` | Erzeugt den minifizierten statischen Build im Verzeichnis `dist/` |
+
+Abhängigkeiten werden reproduzierbar anhand von `bun.lock` installiert:
+
+```sh
+bun ci
+```
+
+## 2. TypeScript (`tsconfig.json`)
+
+- **Ziel & Modulsystem:** `target: "ES2022"`, `lib: ["ES2022", "DOM"]`, `module: "ESNext"`, `moduleResolution: "Bundler"`
+- **JSX:** `react-jsx`
+- **Prüfung:** `strict: true`, `noEmit: true` (Typprüfung läuft über `tsc --noEmit`, das Bündeln übernimmt Bun)
+- **Geltungsbereich:** `include: ["src", "tests"]` mit Bun-Typen für den Testläufer
+
+## 3. Git-Ignorierung (`.gitignore`)
+
+Folgende Verzeichnisse werden lokal erzeugt und sind von Git ausgeschlossen:
+- `node_modules/`
+- `dist/`
+- `coverage/`
+- `.vercel/`
+
+## 4. Continuous Integration (`.github/workflows/ci.yml`)
+
+Der Workflow **CI** läuft bei jedem `push` und `pull_request` auf `ubuntu-latest` mit minimalen Rechten (`contents: read`):
+1. Repository auschecken (`actions/checkout@v4`)
+2. Bun `1.4.5` einrichten (`oven-sh/setup-bun@v2`)
+3. Abhängigkeiten installieren (`bun ci`)
+4. Linting und Typprüfung ausführen (`bun run lint`, `bun run check`)
+5. Frontend-Tests und Abdeckung prüfen (`bun run test:frontend`, `bun run coverage`)
+6. Statischen Build erzeugen (`bun run build`)
+
+## 5. Geschützte Testvorschau auf Vercel (`vercel.json`)
+
+Die eingecheckte Konfiguration in `vercel.json` (validiert gegen `https://openapi.vercel.sh/vercel.json`) richtet Vercel für reine Preview-Deployments ein:
+
+| Feld | Wert | Bedeutung |
+| :--- | :--- | :--- |
+| `framework` | `null` | Kein Framework-Preset; nutzt explizite Bun-Befehle |
+| `installCommand` | `bun ci` | Reproduzierbare Installation |
+| `buildCommand` | `bun run check && bun run build` | Typprüfung und statischer Build |
+| `outputDirectory` | `dist` | Ausgabeverzeichnis für den statischen Build |
+| `ignoreCommand` | `test "$VERCEL_ENV" = production` | Überspringt Deployments im Produktionskontext (Exit-Code `0` bei `production`) |
+
+### Betriebshinweise für die Testvorschau
+- In Vercel ausschließlich das private GitHub-Repository `gesus90/Homepage` freigeben.
+- Vor dem ersten Preview-Deployment unter **Deployment Protection** die **Vercel-Authentifizierung mit Standard Protection** aktivieren, damit Vorschauen nur für berechtigte Personen zugänglich sind.
+- `index.html` setzt `<meta name="robots" content="noindex, nofollow">`, damit Suchmaschinen die Vorschau nicht indexieren.
+- Produktivhosting (z. B. eigener Server für ein späteres RAG-Backend), DSGVO- und CIS-Vorgaben sind nicht Teil dieser Vorschau-Konfiguration und werden separat festgelegt.
