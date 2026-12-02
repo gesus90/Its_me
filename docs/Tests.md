@@ -1,12 +1,12 @@
 # Tests und Abdeckung
 
-Teststufen, Befehle, Abdeckung je Bereich, Messgrenzen, begründete Ausnahmen und noch fehlende Tests für **HomePage**. Konfiguration der Skripte und der CI: [Konfiguration.md](./Konfiguration.md), Abschnitte 1 und 7.
+Teststufen, Befehle, Abdeckung je Bereich, Messgrenzen, begründete Ausnahmen und noch fehlende Tests für **Its me**. Konfiguration der Skripte und der CI: [Konfiguration.md](./Konfiguration.md), Abschnitte 1 und 7.
 
 ## 1. Teststufen und Befehle
 
 | Stufe | Befehl | Umfang | Umgebung |
 | :--- | :--- | :--- | :--- |
-| Unit- und Komponententests | `bun run test:frontend` | Chat-Logik, Beispieldaten, Erfahrungen, Komponenten, Navigation, Demo-Zustände, Vorrendern, Übernahme durch React, Schriften, Stylesheet-Regeln, Unabhängigkeit vom Backend, Abdeckungsmessung an Messprojekten (Abschnitt 2.3) | `bun test` mit Happy DOM, Dateien unter `tests/` |
+| Unit- und Komponententests | `bun run test:frontend` | Chat-Logik, Beispieldaten, Erfahrungen, Komponenten, Navigation, Demo-Zustände, Vorrendern, Übernahme durch React, Schriften, Stylesheet-Regeln, Unabhängigkeit vom Backend, Name und Neutralität der Vorlage, Abdeckungsmessung an Messprojekten (Abschnitt 2.3) | `bun test` mit Happy DOM, Dateien unter `tests/` |
 | Abdeckung | `bun run coverage` | Bun-eigene Zeilen- und Funktionsabdeckung und getrennte Messung von Frontend und Backend mit Anweisungen, Verzweigungen, Funktionen und Zeilen (Abschnitt 2) | wie Unit- und Komponententests |
 | Build | `bun run build` | Statischer Build mit vorgerenderter Startseite, bricht bei weiteren HTML-Dokumenten oder fehlenden Schriftdateien ab | Bun |
 | Browser-E2E | `bun run test:e2e` | Wichtigste Nutzerwege, Startansicht nach Entwurf, Schriften und Titelverlauf im gebauten Stand auf vier Zielgrößen (Abschnitt 4) | Playwright mit Chromium gegen `bun run preview` unter `http://127.0.0.1:4174` |
@@ -78,6 +78,7 @@ Im Anwendungscode gibt es keine Ausnahmen und keine `istanbul ignore`-Kommentare
 
 | Nutzerweg | Prüfung |
 | :--- | :--- |
+| Name der Vorlage | Dokumenttitel „Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)“, erste Projektkarte und Titel der ersten Arbeitsprobe „Its me!“, Quelle 1 der Demo-Antworten heißt „Its me!“ |
 | Navigation | Alle fünf Punkte vollständig sichtbar, jeder Bereich erreichbar, `aria-current` am gewählten Punkt, Adresse bleibt `/`, keine Verlaufseinträge, „Im Chat fragen“ führt in den Chat |
 | Startansicht | Pillen, jede Zeile von Titel und Untertitel sowie die Beispielfragen stehen auf der Spaltenmitte, die Spalte ist höchstens `760px` breit (Smartphone `16px` Seitenabstand). Abstand oben `clamp(40px, 13vh, 130px)`, Pille zu Titel `20px`, Titel zu Untertitel `16px`, Untertitel zu Beispielfragen `32px`, Titel `46px` / `56px` (Smartphone `32px` / `40px`), Untertitel höchstens `34em`. Der Hinweis zu den freigegebenen Quellen steht als Pille über dem Titel, über dem Eingabefeld steht nichts, „Beispielfragen“ ist nur für Screenreader da. Beide Pillen gleich gestaltet (`28px` hoch, Rahmen, Fläche, Geist Mono `12px`, Punkt `6 × 6 px` mit `8px` Abstand), nebeneinander oder untereinander mit `8px` Abstand. Ohne Demo-Pille bleibt der Titelblock stehen bzw. rückt auf dem Smartphone um die entfallene Pillenzeile nach oben, die übrige Pille steht mittig. Senden-Knopf als heller Kreis `44 × 44 px` mit dunklem Pfeil, auch gesperrt bei leerem Feld. Textcursor `2 × 22 px` mit Verlauf, senkrecht mittig und an der Einfügemarke, auch nach Pfeiltasten. Datenschutzsatz `10px` unter dem Eingabefeld in Outfit `12px` / `18px` mit Schloss `13 × 13 px`, darunter die Links in Geist Mono `11.5px`, je `24px` hoch mit `16px` Abstand, unterstrichen nur bei Hover und Tastaturfokus |
 | Chat | Beispielfrage durchläuft „Lädt“ und endet als Demo-Antwort mit drei Quellenkarten, freie Eingabe per Schaltfläche und Enter, unbekannte Frage endet als „Keine passende Quelle“ |

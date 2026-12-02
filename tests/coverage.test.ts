@@ -48,7 +48,7 @@ function git(cwd: string, ...args: string[]) {
 
 /** Legt ein Messprojekt mit den Messskripten, den installierten Paketen und den angegebenen Dateien an. */
 function createProject(files: Record<string, string>) {
-  const project = realpathSync(mkdtempSync(join(tmpdir(), "homepage-abdeckung-")));
+  const project = realpathSync(mkdtempSync(join(tmpdir(), "its-me-abdeckung-")));
   projects.push(project);
   mkdirSync(join(project, "scripts"));
   for (const script of SCRIPTS) copyFileSync(join(ROOT, "scripts", script), join(project, "scripts", script));

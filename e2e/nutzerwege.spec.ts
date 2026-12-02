@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { DOCK_WIDTH, expect, expectNoHorizontalOverflow, openHomePage, tabTo, test, visibleView } from "./fixtures";
+import { DOCK_WIDTH, expect, expectNoHorizontalOverflow, openStartPage, tabTo, test, visibleView } from "./fixtures";
 
 // Die wichtigsten Nutzerwege im gebauten und vorgerenderten Stand, je Zielgröße als eigenes Playwright-Projekt.
 
@@ -30,7 +30,7 @@ function viewportOf(page: Page) {
 
 test.describe("Navigation", () => {
   test("wechselt alle Bereiche unter derselben Adresse ohne Verlaufseinträge", async ({ page, baseURL }) => {
-    await openHomePage(page);
+    await openStartPage(page);
     const nav = navigation(page);
     for (const label of ["Chat", ...SECTIONS.map((section) => section.label)]) {
       // Alle fünf Punkte stehen ohne Wischen vollständig in der Ansicht, auch auf dem Smartphone.
@@ -54,8 +54,20 @@ test.describe("Navigation", () => {
     expect(await page.evaluate(() => history.length)).toBe(historyLength);
   });
 
+  test("Dokumenttitel, Projekte und erste Arbeitsprobe tragen den Namen „Its me!“", async ({ page }) => {
+    await openStartPage(page);
+    await expect(page).toHaveTitle("Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)");
+    const nav = navigation(page);
+
+    await nav.getByRole("button", { name: "Projekte" }).click();
+    await expect(visibleView(page).locator(".sc b").first()).toHaveText("Its me!");
+    await nav.getByRole("button", { name: "Erfahrungen" }).click();
+    await expect(visibleView(page).getByRole("heading", { level: 3, name: "Its me!", exact: true })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  });
+
   test("„Im Chat fragen“ führt aus einem Bereich mit der passenden Frage in den Chat", async ({ page }) => {
-    await openHomePage(page);
+    await openStartPage(page);
     await navigation(page).getByRole("button", { name: "Projekte" }).click();
     await visibleView(page).getByRole("button", { name: "Im Chat fragen: Welche Projekte kann ich mir ansehen?" }).click();
 
@@ -149,7 +161,7 @@ function measureStartView() {
 
 test.describe("Startansicht", () => {
   test("Pillen, Titel, Untertitel und Beispielfragen stehen mittig mit den Abständen aus dem Entwurf", async ({ page }) => {
-    await openHomePage(page);
+    await openStartPage(page);
     await page.evaluate(() => document.fonts.ready);
     const start = await page.evaluate(measureStartView);
     const middle = center(start.column);
@@ -196,7 +208,7 @@ test.describe("Startansicht", () => {
   });
 
   test("die Demo-Pille ist gleich gestaltet und lässt sich entfernen, ohne die Startansicht zu verschieben", async ({ page }) => {
-    await openHomePage(page);
+    await openStartPage(page);
     await page.evaluate(() => document.fonts.ready);
     const pills = page.locator(".hero .pill");
     await expect(pills).toHaveText(["Antworten nur aus freigegebenen Quellen", "Demo · Beispieldaten"]);
@@ -260,7 +272,7 @@ test.describe("Startansicht", () => {
   });
 
   test("der Senden-Knopf ist ein heller Kreis mit dunklem Pfeil, der Textcursor ein Farbverlauf an der Einfügemarke", async ({ page }) => {
-    await openHomePage(page);
+    await openStartPage(page);
     await page.evaluate(() => document.fonts.ready);
     const field = page.getByRole("textbox", { name: "Frage stellen" });
     const send = page.getByRole("button", { name: "Frage senden" });
@@ -309,7 +321,7 @@ test.describe("Startansicht", () => {
   });
 
   test("unter dem Eingabefeld stehen der Datenschutzsatz mit Schloss und getrennt die Links, unterstrichen nur bei Hover und Fokus", async ({ page }) => {
-    await openHomePage(page);
+    await openStartPage(page);
     await page.evaluate(() => document.fonts.ready);
     const foot = await page.evaluate(() => {
       const element = (selector: string) => {
@@ -382,7 +394,7 @@ test.describe("Startansicht", () => {
 
 test.describe("Chat", () => {
   test("eine Beispielfrage zeigt erst „Lädt“ und dann eine Demo-Antwort mit Quellenkarten", async ({ page }) => {
-    await openHomePage(page);
+    await openStartPage(page);
     await exampleQuestion(page, "Wer steckt hinter dieser Seite?").click();
 
     const reply = lastReply(page);
@@ -393,14 +405,14 @@ test.describe("Chat", () => {
     await expect(reply).toHaveClass(/\banswer\b/);
     await expect(reply.locator(".tag").first()).toHaveText("Demo-Antwort");
     await expect(reply.locator(".sc")).toHaveCount(3);
-    await expect(reply.getByRole("button", { name: "Quelle 1: HomePage" })).toBeVisible();
+    await expect(reply.getByRole("button", { name: "Quelle 1: Its me!" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Weitere Fragen" })).toBeVisible();
     await expect(page.locator(".u").last()).toBeInViewport();
     await expectNoHorizontalOverflow(page);
   });
 
   test("freie Eingaben werden beantwortet oder ohne passende Quelle abgelehnt", async ({ page }) => {
-    await openHomePage(page);
+    await openStartPage(page);
     const input = page.getByRole("textbox", { name: "Frage stellen" });
 
     await input.fill("Wie kann ich Kontakt aufnehmen?");
@@ -422,14 +434,14 @@ test.describe("Chat", () => {
 
 test.describe("Quellenansicht", () => {
   test("Zitate und Quellenkarten öffnen das Quellenpanel passend zur Zielgröße", async ({ page }) => {
-    await openHomePage(page);
+    await openStartPage(page);
     await exampleQuestion(page, "Wer steckt hinter dieser Seite?").click();
     const reply = lastReply(page);
-    const cite = reply.getByRole("button", { name: "Quelle 1: HomePage" });
+    const cite = reply.getByRole("button", { name: "Quelle 1: Its me!" });
     await cite.click();
 
     const panel = page.locator("aside.pn");
-    await expect(panel.getByRole("heading", { name: "HomePage" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "Its me!" })).toBeVisible();
     await expect(panel.locator(".ph p")).toHaveText("Quelle 1 von 3");
     await expect(page.getByRole("button", { name: "Quellenpanel schließen" })).toBeFocused();
     await expect(cite).toHaveClass(/\bon\b/);
@@ -480,7 +492,7 @@ test.describe("Quellenansicht", () => {
   });
 
   test("ein Wechsel des Bereichs schließt das Quellenpanel", async ({ page }) => {
-    await openHomePage(page);
+    await openStartPage(page);
     await exampleQuestion(page, "Welche Projekte kann ich mir ansehen?").click();
     await lastReply(page).locator(".sc").first().click();
     await expect(page.locator("aside.pn")).toBeVisible();
@@ -494,7 +506,7 @@ test.describe("Quellenansicht", () => {
 
 test.describe("Tastaturbedienung", () => {
   test("Navigation, Eingabe und Quellenpanel lassen sich vollständig mit der Tastatur bedienen", async ({ page }) => {
-    await openHomePage(page);
+    await openStartPage(page);
     const nav = navigation(page);
 
     await page.keyboard.press("Tab");
@@ -541,7 +553,7 @@ test.describe("Tastaturbedienung", () => {
 
 test.describe("Fehlerzustände", () => {
   test("„fehler“ zeigt einen Fehler, „Erneut versuchen“ liefert die Antwort und setzt den Fokus ins Eingabefeld", async ({ page, baseURL }) => {
-    await openHomePage(page, "?zustand=fehler");
+    await openStartPage(page, "?zustand=fehler");
     await expect(page.locator(".foot .mode")).toHaveText("Demo-Zustand: Fehler");
     await exampleQuestion(page, "Wer steckt hinter dieser Seite?").click();
 
@@ -555,12 +567,12 @@ test.describe("Fehlerzustände", () => {
     await reply.getByRole("button", { name: "Erneut versuchen" }).click();
     await expect(page.getByRole("textbox", { name: "Frage stellen" })).toBeFocused();
     await expect(reply).toHaveClass(/\banswer\b/);
-    await expect(reply.getByRole("button", { name: "Quelle 1: HomePage" })).toBeVisible();
+    await expect(reply.getByRole("button", { name: "Quelle 1: Its me!" })).toBeVisible();
     expect(page.url()).toBe(`${baseURL}/?zustand=fehler`);
   });
 
   test("„keine-quelle“ beantwortet auch Beispielfragen ohne Quelle und bietet weitere Fragen an", async ({ page }) => {
-    await openHomePage(page, "?zustand=keine-quelle");
+    await openStartPage(page, "?zustand=keine-quelle");
     await expect(page.locator(".foot .mode")).toHaveText("Demo-Zustand: Keine passende Quelle");
     await exampleQuestion(page, "Wer steckt hinter dieser Seite?").click();
 
@@ -573,7 +585,7 @@ test.describe("Fehlerzustände", () => {
   });
 
   test("„laden“ hält die Ladeansicht offen und sperrt weitere Fragen", async ({ page }) => {
-    await openHomePage(page, "?zustand=laden");
+    await openStartPage(page, "?zustand=laden");
     await exampleQuestion(page, "Wer steckt hinter dieser Seite?").click();
 
     const reply = lastReply(page);
@@ -636,7 +648,7 @@ test.describe("Schriften", () => {
     page.on("request", (request) => {
       if (request.resourceType() === "font") fonts.push(request.url());
     });
-    await openHomePage(page);
+    await openStartPage(page);
     await page.evaluate(() => document.fonts.ready);
 
     expect(fonts.every((url) => url.startsWith(`${baseURL}/`))).toBe(true);
@@ -670,7 +682,7 @@ test.describe("Schriften", () => {
   });
 
   test("der Titel zeigt Umlaute, ß und Unterlängen vollständig, auch im Verlaufswort", async ({ page }) => {
-    await openHomePage(page);
+    await openStartPage(page);
     await page.evaluate(() => document.fonts.ready);
     const title = page.locator(".hero h1");
     await title.evaluate((element, markup) => {
@@ -757,7 +769,7 @@ test.describe("Bewegung", () => {
     test.use({ reducedMotion: "reduce" });
 
     test("stehen Farbflächen, Ladepunkte und Textcursor still", async ({ page }) => {
-      await openHomePage(page, "?zustand=laden");
+      await openStartPage(page, "?zustand=laden");
       const glows = page.locator(".bg .glow");
       await expect(glows).toHaveCount(3);
       for (const glow of await glows.all()) await expect(glow).toHaveCSS("animation-name", "none");
@@ -779,7 +791,7 @@ test.describe("Bewegung", () => {
     test.use({ reducedMotion: "no-preference" });
 
     test("bewegen sich Farbflächen, Ladepunkte und Textcursor", async ({ page }) => {
-      await openHomePage(page, "?zustand=laden");
+      await openStartPage(page, "?zustand=laden");
       const names = await page.locator(".bg .glow").evaluateAll((elements) => elements.map((element) => getComputedStyle(element).animationName));
       expect(names).toEqual(["drift-blue", "drift-violet", "drift-coral"]);
 

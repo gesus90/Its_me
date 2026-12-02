@@ -1,12 +1,13 @@
 # GUIDELINES.md
 
-Einheitliche Entwicklungs-, Stil- und Dokumentationsrichtlinien für **HomePage**.
+Einheitliche Entwicklungs-, Stil- und Dokumentationsrichtlinien für **Its me**.
 
 ## 1. Allgemeine Grundsätze
 
 - **Klarheit vor Kürze:** Code und Dokumentation müssen für Menschen leicht lesbar und für Werkzeuge eindeutig prüfbar sein.
 - **Kleine, fokussierte Einheiten:** Funktionen, Komponenten und Dateien bleiben überschaubar und erfüllen genau eine Aufgabe.
 - **Keine versteckten Seiteneffekte:** Im Prototyp werden ausschließlich lokale Beispieldaten verwendet; es finden keine unerwarteten Netzwerkaufrufe, kein Tracking und keine persistente Speicherung von Chat-Eingaben statt.
+- **Neutrale Vorlage, fiktive Beispiele:** Das Repository ist eine klonbare Vorlage. Texte, Beispieldaten, Tests und Dokumentation bleiben allgemein und fiktiv, damit jede Person die Vorlage klonen und mit eigenen Inhalten füllen kann. Persönliche Namen, echte Lebenslaufinhalte, private Kontaktdaten und maschinenspezifische Pfade gehören nicht ins Repository, Repository-Adressen stehen als Platzhalter (zum Beispiel `<owner>/Its_me`).
 - **Eine Seiten-URL:** Neue Bereiche entstehen als Ansichten derselben Seite unter `/`, nicht als eigene Routen, Hash-Adressen oder weitere HTML-Dokumente. Inhalte, die ohne JavaScript lesbar sein sollen, gehören in das vorgerenderte HTML.
 - **Deutsch in UI und Doku:** Sichtbare Oberflächentexte sowie die Projekt- und Konfigurationsdokumentation werden auf Deutsch verfasst. Technische Bezeichner (Symbole, Dateinamen im Code, CSS-Variablen) folgen den üblichen englischen TypeScript-/Web-Konventionen.
 

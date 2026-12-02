@@ -111,14 +111,14 @@ describe("Lebenslauf unter Erfahrungen", () => {
   });
 
   test("filtert die Abschnitte einer Arbeitsprobe nach Fähigkeit", () => {
-    const [homepage] = WORK_SAMPLES;
-    expect(blocksForSkill(homepage, null)).toBe(homepage.blocks);
-    expect(blocksForSkill(homepage, "tests").map((block) => block.id)).toEqual(["pruefung"]);
-    expect(blocksForSkill(homepage, "datenschutz").map((block) => block.id)).toEqual(["spa", "backend", "rag"]);
+    const [site] = WORK_SAMPLES;
+    expect(blocksForSkill(site, null)).toBe(site.blocks);
+    expect(blocksForSkill(site, "tests").map((block) => block.id)).toEqual(["pruefung"]);
+    expect(blocksForSkill(site, "datenschutz").map((block) => block.id)).toEqual(["spa", "backend", "rag"]);
   });
 
-  test("die HomePage ist die erste Arbeitsprobe und trennt den tatsächlichen Stand der Qdrant-Anbindung von geplanten RAG-Funktionen", () => {
-    expect(WORK_SAMPLES[0].title).toBe("HomePage");
+  test("die Website „Its me!“ ist die erste Arbeitsprobe und trennt den tatsächlichen Stand der Qdrant-Anbindung von geplanten RAG-Funktionen", () => {
+    expect(WORK_SAMPLES[0].title).toBe("Its me!");
     // Die Zusammenfassung nennt, was umgesetzt ist, wie SPA und serverseitige Anbindung aufgebaut sind und wie geprüft wird.
     expect(WORK_SAMPLES[0].summary).toContain("was ich umgesetzt habe");
     expect(WORK_SAMPLES[0].summary).toContain("wie die Single-Page-Anwendung und die serverseitige Anbindung aufgebaut sind");

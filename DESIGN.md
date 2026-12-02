@@ -1,6 +1,6 @@
 # DESIGN.md
 
-Verbindliche Gestaltungs- und Layoutvorgaben für **HomePage** (erste Ausbaustufe: klickbarer Chat-Prototyp als Single-Page-Anwendung unter `/`).
+Verbindliche Gestaltungs- und Layoutvorgaben für **Its me** (erste Ausbaustufe: klickbarer Chat-Prototyp als Single-Page-Anwendung unter `/`).
 
 ## 1. Grundprinzipien
 
@@ -278,7 +278,7 @@ Jeder Abschnitt nennt seinen Stand ausdrücklich als Text, die Farbe hebt ihn nu
 | `offen` | „Noch nicht umgesetzt“ | `--mfg` |
 | `geplant` | „Geplant“ | `--ph` |
 
-Die erste Arbeitsprobe ist die HomePage selbst. Ihre Zusammenfassung nennt in der Ich-Form der Seite, was umgesetzt ist, wie Single-Page-Anwendung und serverseitige Anbindung aufgebaut sind und wie geprüft wird. Einen Namen oder andere persönliche Angaben enthält sie nicht, solange sie nicht freigegeben sind. Nur die Chat-Oberfläche, der Aufbau der Single-Page-Anwendung und die Prüfung gelten als umgesetzt. Der Abschnitt „Prüfung“ nennt auch, dass Build, Tests und Seite ohne Backend auskommen. Die serverseitige Anbindung an Qdrant ist „Noch nicht umgesetzt“: Der Text nennt zuerst den Stand (kein Backend, keine Verbindung zu Qdrant) und danach, was vorgesehen ist. RAG-Funktionen sind „Geplant“. Suche und Modellantworten werden nicht als verfügbar dargestellt.
+Die erste Arbeitsprobe ist die Website „Its me!“ selbst. Ihre Zusammenfassung nennt in der Ich-Form der Seite, was umgesetzt ist, wie Single-Page-Anwendung und serverseitige Anbindung aufgebaut sind und wie geprüft wird. Einen Namen oder andere persönliche Angaben enthält sie nicht, solange sie nicht freigegeben sind. Nur die Chat-Oberfläche, der Aufbau der Single-Page-Anwendung und die Prüfung gelten als umgesetzt. Der Abschnitt „Prüfung“ nennt auch, dass Build, Tests und Seite ohne Backend auskommen. Die serverseitige Anbindung an Qdrant ist „Noch nicht umgesetzt“: Der Text nennt zuerst den Stand (kein Backend, keine Verbindung zu Qdrant) und danach, was vorgesehen ist. RAG-Funktionen sind „Geplant“. Suche und Modellantworten werden nicht als verfügbar dargestellt.
 
 ### 8.3 Bedienung
 
@@ -301,6 +301,6 @@ Der Build liefert die Startseite vorgerendert aus (siehe [docs/Konfiguration.md]
 
 Noch auszuarbeiten bzw. final abzustimmen:
 - Entwurf für eine eigenständige **Datenschutzseite**
-- Endgültige Formulierung des Seitentitels: Die Überschrift „Frag mich, was du wissen möchtest.“, der Dokumenttitel „HomePage – Chat, Profil, Projekte und Erfahrungen (Testvorschau)“ und die Beschreibung in `index.html` sind vorläufig und bleiben es bis zur Entscheidung des Seitenverantwortlichen.
+- Endgültige Formulierung des Seitentitels: Die Überschrift „Frag mich, was du wissen möchtest.“, der Dokumenttitel „Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)“ und die Beschreibung in `index.html` sind vorläufig und bleiben es bis zur Entscheidung des Seitenverantwortlichen.
 - Impressum und Datenschutz: Die Links in der Fußzeile zeigen noch auf Anker ohne Ziel (`#impressum`, `#datenschutz`). Mit der Ausarbeitung der Datenschutzseite ist festzulegen, wie beide Inhalte innerhalb der einzigen Seite `/` erreichbar werden.
 - Optionale dezente Hervorhebung des Navigationspunkts **Kontakt**

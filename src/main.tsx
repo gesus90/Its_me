@@ -3,7 +3,7 @@ import { createRoot, hydrateRoot } from "react-dom/client";
 import { App } from "./App";
 import { readDemoMode } from "./chat";
 
-export function mountHomePage() {
+export function mountStartPage() {
   const root = document.getElementById("root");
 
   if (root === null) {
@@ -25,4 +25,4 @@ export function mountHomePage() {
   }
 }
 
-mountHomePage();
+mountStartPage();

@@ -54,9 +54,9 @@ export const SKILLS: Skill[] = [
 
 export const WORK_SAMPLES: WorkSample[] = [
   {
-    id: "homepage",
+    id: "its-me",
     eyebrow: "Arbeitsprobe 1 · Diese Website",
-    title: "HomePage",
+    title: "Its me!",
     summary:
       "Meine erste Arbeitsprobe ist diese Website mit einem Chat als Startseite. Hier steht kurz, was ich umgesetzt habe, wie die Single-Page-Anwendung und die serverseitige Anbindung aufgebaut sind und wie ich alles prüfe.",
     blocks: [

@@ -24,14 +24,14 @@ test("der Einstieg rendert die Chat-Startseite in das HTML-Dokument", async () =
   const page = new DOMParser().parseFromString(html, "text/html");
   document.body.innerHTML = page.body.innerHTML;
 
-  const { mountHomePage } = await act(async () => import("../src/main"));
+  const { mountStartPage } = await act(async () => import("../src/main"));
 
   const app = document.querySelector("#root > .app");
   expect(app?.querySelector("nav")?.getAttribute("aria-label")).toBe("Hauptnavigation");
   expect(app?.querySelector("h1")?.textContent).toContain("was du wissen möchtest");
 
   document.querySelector("#root")?.remove();
-  expect(mountHomePage).toThrow("Der Startpunkt der Startseite fehlt.");
+  expect(mountStartPage).toThrow("Der Startpunkt der Startseite fehlt.");
 });
 
 test("das HTML-Dokument ist deutsch, nicht indexierbar und lädt nichts von fremden Servern", async () => {
@@ -47,7 +47,7 @@ test("das HTML-Dokument ist deutsch, nicht indexierbar und lädt nichts von frem
 test("das HTML-Dokument hat einen aussagekräftigen Titel und eine Beschreibung", async () => {
   const page = new DOMParser().parseFromString(await template(), "text/html");
 
-  expect(page.title).toBe("HomePage – Chat, Profil, Projekte und Erfahrungen (Testvorschau)");
+  expect(page.title).toBe("Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)");
   const description = page.querySelector('meta[name="description"]')?.getAttribute("content") ?? "";
   expect(description).toStartWith("Persönliche Website mit einem Chat als Startseite.");
   expect(description.length).toBeGreaterThan(50);
@@ -138,8 +138,8 @@ test("React übernimmt das vorgerenderte HTML ohne Abweichung und macht die Seit
   const errors = spyOn(console, "error");
   history.replaceState(null, "", "/?zustand=fehler");
 
-  const { mountHomePage } = await act(async () => import("../src/main"));
-  await act(async () => mountHomePage());
+  const { mountStartPage } = await act(async () => import("../src/main"));
+  await act(async () => mountStartPage());
 
   expect(errors).not.toHaveBeenCalled();
   errors.mockRestore();

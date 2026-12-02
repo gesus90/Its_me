@@ -53,10 +53,10 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "kontakt", label: "Kontakt" },
 ];
 
-const HOMEPAGE: DemoSource = {
-  id: "homepage",
+const SITE: DemoSource = {
+  id: "its-me",
   category: "Projekt",
-  title: "HomePage",
+  title: "Its me!",
   excerpt: "Persönliche Website mit einem Chat als Startseite.",
   body: [
     "Die Startseite ist als Chat aufgebaut: Besucherinnen und Besucher stellen Fragen und erhalten Antworten mit Quellenangaben.",
@@ -149,7 +149,7 @@ export const DEMO_ANSWERS: DemoAnswer[] = [
       "Hinter dieser Seite steht eine persönliche Website mit Profil, Projekten und Kontakt [1]. Im Prototyp ist das Profil noch ein Platzhalter mit Beispieltext [2].",
       "Die fachlichen Schwerpunkte werden ergänzt, sobald die Quellen freigegeben sind [3].",
     ],
-    sources: [HOMEPAGE, PROFILE, FOCUS],
+    sources: [SITE, PROFILE, FOCUS],
   },
   {
     id: "projekte",
@@ -160,7 +160,7 @@ export const DEMO_ANSWERS: DemoAnswer[] = [
       "Im Prototyp sind drei Projekte hinterlegt. Das wichtigste ist diese Website selbst: eine Startseite als Chat mit Quellenangaben [1].",
       "Zwei weitere Einträge sind Beispielprojekte. Sie zeigen, wie Projekte später mit Kurzbeschreibung und Quelle erscheinen [2] [3].",
     ],
-    sources: [HOMEPAGE, PROJECT_WEB, PROJECT_AUTOMATION],
+    sources: [SITE, PROJECT_WEB, PROJECT_AUTOMATION],
   },
   {
     id: "kontakt",
@@ -182,7 +182,7 @@ export const DEMO_ANSWERS: DemoAnswer[] = [
       "Gerade entsteht diese Website als Chat-Oberfläche [1]. Der erste Schritt ist ein klickbarer Prototyp mit Beispieldaten, ganz ohne Modellanfragen [2].",
       "Echte Quellen werden erst angebunden, wenn Datenschutz und Hosting geklärt sind [3].",
     ],
-    sources: [HOMEPAGE, PROTOTYPE, PRIVACY],
+    sources: [SITE, PROTOTYPE, PRIVACY],
   },
 ];
 
@@ -205,7 +205,7 @@ export const SECTIONS: Record<SectionId, SectionContent> = {
     title: "Projekte",
     text: "Eine Auswahl von Projekten. Im Prototyp sind bis auf diese Website alle Einträge Beispiele.",
     items: [
-      { title: "HomePage", text: "Persönliche Website mit einem Chat als Startseite." },
+      { title: "Its me!", text: "Persönliche Website mit einem Chat als Startseite." },
       { title: "Beispielprojekt Web", text: "Platzhalter für ein Webprojekt." },
       { title: "Beispielprojekt Automatisierung", text: "Platzhalter für ein Projekt rund um Abläufe." },
     ],

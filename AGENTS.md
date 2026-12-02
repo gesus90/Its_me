@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Arbeitsanweisungen für Agents im Repository **HomePage**.
+Arbeitsanweisungen für Agents im Repository **Its me**.
 
 ## 1. Projektkontext
 
-**HomePage** ist eine persönliche Website mit einer eigenständig gestalteten Chat-Oberfläche als Startseite. In der ersten Ausbaustufe wird die Oberfläche als statischer, klickbarer Prototyp mit Beispieldaten (Demo-Fragen, Demo-Antworten und Demo-Quellenkarten) umgesetzt. Sie ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`, deren Startseite der Build vorrendert. Ein echtes RAG-Backend, DSGVO-Prüfungen für echte Nutzerdaten und die konkrete CIS-Auswahl für das spätere Produktivhosting folgen in einer späteren Ausbaustufe.
+**Its me** ist eine klonbare, neutrale Vorlage für eine persönliche Website mit interaktivem Lebenslauf, etwa für Bewerbungen und Präsentationen, mit einer eigenständig gestalteten Chat-Oberfläche als Startseite. Der sichtbare Name der Website lautet „Its me!“. In der ersten Ausbaustufe wird die Oberfläche als statischer, klickbarer Prototyp mit ausschließlich fiktiven Beispieldaten (Demo-Fragen, Demo-Antworten und Demo-Quellenkarten) umgesetzt. Sie ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`, deren Startseite der Build vorrendert. Ein echtes RAG-Backend (mit echten Nutzerdaten ausschließlich lokal außerhalb von Git), DSGVO-Prüfungen für echte Nutzerdaten und die konkrete CIS-Auswahl für das spätere Produktivhosting folgen in einer späteren Ausbaustufe.
 
 Verbindliche Ausgangsdokumente im Repository:
 - [README.md](./README.md) – Einstieg, lokale Befehle und Vorschau-Ablauf
@@ -41,6 +41,7 @@ Regeln für Änderungen:
 - Anwendungslogik und Komponenten gehören unter `src/`.
 - Statische Schriftarten zur lokalen Auslieferung gehören unter `fonts/` (bzw. `public/fonts/`, je nach Bundler-Konfiguration) und dürfen nicht von externen Font-CDNs geladen werden.
 - Keine Zugangsdaten, API-Schlüssel oder privaten Konfigurationswerte im Repository ablegen.
+- Die Vorlage bleibt neutral: keine persönlichen Namen, echten Lebenslaufinhalte, privaten Kontaktdaten oder maschinenspezifischen Pfade in Dokumentation, Standardkonfiguration, sichtbaren Texten, Beispieldaten und Tests. Beispiele sind fiktiv, Repository-Adressen stehen als Platzhalter (zum Beispiel `<owner>/Its_me`).
 
 ## 4. Verbindliche Arbeitsregeln
 

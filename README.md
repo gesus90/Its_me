@@ -1,6 +1,6 @@
-# HomePage
+# Its me
 
-Persönliche Website mit einer Chat-Oberfläche als Startseite. In der ersten Ausbaustufe wird ein statischer, klickbarer Prototyp mit Beispieldaten gebaut. Die Website ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`.
+Klonbare Vorlage für eine persönliche Website mit interaktivem Lebenslauf, etwa für Bewerbungen und Präsentationen. Die Website heißt „Its me!“ und hat eine Chat-Oberfläche als Startseite. In der ersten Ausbaustufe wird ein statischer, klickbarer Prototyp mit ausschließlich fiktiven Beispieldaten gebaut. Die Website ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`.
 
 ## Dokumentation
 
@@ -20,7 +20,7 @@ bun ci
 bun run dev
 ```
 
-Die lokale Vorschau öffnet unter `http://127.0.0.1:4173`.
+Die lokale Vorschau öffnet unter `http://127.0.0.1:4173`. Alle enthaltenen Profil-, Projekt- und Kontaktangaben sind fiktive Beispiele.
 
 Vor jedem Commit die Projektprüfungen ausführen. Bei Änderungen an der Oberfläche zusätzlich die Browser-E2E.
 
@@ -36,6 +36,25 @@ bun run test:e2e
 `bun run coverage` misst Frontend und Backend getrennt mit Anweisungen, Verzweigungen, Funktionen und Zeilen und verlangt je Bereich 100 %. `bun run test:e2e` prüft Navigation, Chat, Quellenansicht, Tastaturbedienung, Fehlerzustände und reduzierte Bewegung auf Smartphone, Tablet und Desktop. Playwright braucht dafür einmalig den Browser (`bunx playwright install --only-shell chromium`). Details stehen in [docs/Tests.md](./docs/Tests.md).
 
 Der statische Build liegt anschließend in `dist/`. `dist/index.html` enthält die vorgerenderte Startseite mit Profil, Projekten, Erfahrungen und Kontakt, im Browser übernimmt React das HTML und macht den Chat interaktiv. Für die Prüfung mit und ohne JavaScript liefert `bun run preview` den Build unter `http://127.0.0.1:4174` aus, andere Pfade ergeben `404`. Der Entwicklungsserver rendert die Seite dagegen erst im Browser.
+
+## Eigenen Klon einrichten
+
+Die Vorlage enthält keine persönlichen Angaben. So entsteht daraus die eigene Website:
+
+1. Aus der Vorlage ein eigenes, privates Repository anlegen und klonen. Der Name des Arbeitsverzeichnisses ist frei wählbar.
+
+   ```sh
+   git clone <Repository-URL> its-me
+   cd its-me
+   bun ci
+   bun run dev
+   ```
+
+2. Den Paketnamen in `package.json` (Vorgabe `its-me`) sowie Dokumenttitel und Beschreibung in `index.html` (Vorgabe „Its me! – …“) anpassen.
+3. Beispielfragen, Demo-Antworten, Quellen und die Bereiche Profil, Projekte und Kontakt in `src/demoData.ts`, Stationen, Fähigkeiten und Arbeitsproben in `src/experience.ts` durch eigene, freigegebene Inhalte ersetzen. Mit echten Inhalten `USES_DEMO_DATA` in `src/demoData.ts` auf `false` setzen, dann entfällt die Pille „Demo · Beispieldaten“.
+4. Die Tests unter `tests/` und `e2e/` an die eigenen Inhalte anpassen, vor allem `tests/document.test.ts` (Titel und Beschreibung), `tests/template.test.ts` (Name der Vorlage), `tests/app.test.tsx`, `tests/chat.test.ts` und `e2e/nutzerwege.spec.ts`. Danach alle Prüfungen aus dem Abschnitt oben ausführen.
+5. Zugangsdaten, private Rohdaten (etwa für eine spätere Wissensbasis) und maschinenspezifische Pfade nicht einchecken.
+6. Für eine geschützte Vorschau in Vercel nur den eigenen Klon freigeben (Abschnitt „Geschützte Testvorschau“).
 
 ## Klickbarer Prototyp
 
@@ -59,4 +78,4 @@ Die Vorschau bleibt mit `noindex, nofollow` von Suchmaschinen ausgeschlossen, bi
 
 Die Vorschau auf Vercel ist derzeit zurückgestellt, es gibt kein aktives Deployment. Die folgenden Schritte gelten, sobald sie wieder aufgenommen wird.
 
-In Vercel ausschließlich das Repository `gesus90/Homepage` freigeben. Vor dem ersten Preview-Deployment unter Deployment Protection die Vercel-Authentifizierung mit Standard Protection aktivieren. Dann einen Testbranch als Preview deployen. Die eingecheckte Konfiguration in `vercel.json` überspringt Builds im Produktionskontext.
+In Vercel ausschließlich den eigenen privaten GitHub-Klon (zum Beispiel `<owner>/Its_me`) freigeben. Vor dem ersten Preview-Deployment unter Deployment Protection die Vercel-Authentifizierung mit Standard Protection aktivieren. Dann einen Testbranch als Preview deployen. Die eingecheckte Konfiguration in `vercel.json` überspringt Builds im Produktionskontext.

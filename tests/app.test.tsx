@@ -201,7 +201,7 @@ describe("Chat mit Demo-Antworten", () => {
     expect(reply.className).toContain("answer");
     expect(element(reply, ".tag").textContent).toBe("Demo-Antwort");
     expect(Array.from(reply.querySelectorAll(".sc b")).map((title) => title.textContent)).toEqual([
-      "HomePage",
+      "Its me!",
       "Beispielprojekt Web",
       "Beispielprojekt Automatisierung",
     ]);
@@ -250,7 +250,7 @@ describe("Quellen", () => {
     const reply = lastReply(container);
 
     const firstCite = element<HTMLButtonElement>(reply, ".cite");
-    expect(firstCite.getAttribute("aria-label")).toBe("Quelle 1: HomePage");
+    expect(firstCite.getAttribute("aria-label")).toBe("Quelle 1: Its me!");
     firstCite.focus();
     await click(firstCite);
 
@@ -258,10 +258,10 @@ describe("Quellen", () => {
     expect(element(container, ".app").className).toBe("app open");
     expect(container.querySelector(".scrim")).not.toBeNull();
     expect(element(panel, ".ph p").textContent).toBe("Quelle 1 von 3");
-    expect(element(panel, "h2").textContent).toBe("HomePage");
+    expect(element(panel, "h2").textContent).toBe("Its me!");
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Quellenpanel schließen");
     expect(firstCite.className).toBe("cite on");
-    expect(reply.querySelector(".sc.on b")?.textContent).toBe("HomePage");
+    expect(reply.querySelector(".sc.on b")?.textContent).toBe("Its me!");
     expect(reply.querySelector(".sc.on")?.getAttribute("aria-expanded")).toBe("true");
 
     await click(buttonByText(panel, "Nächste Quelle"));
@@ -368,7 +368,7 @@ describe("Navigation", () => {
 
     for (const [label, view, cards] of [
       ["Profil", "profil", ["Werdegang", "Schwerpunkte", "Aktuell"]],
-      ["Projekte", "projekte", ["HomePage", "Beispielprojekt Web", "Beispielprojekt Automatisierung"]],
+      ["Projekte", "projekte", ["Its me!", "Beispielprojekt Web", "Beispielprojekt Automatisierung"]],
       ["Erfahrungen", "erfahrungen", ["Stationen folgen"]],
       ["Kontakt", "kontakt", ["Kontaktwege", "Kein Versand", "Datenschutz"]],
     ] as const) {
@@ -466,12 +466,12 @@ describe("Erfahrungen", () => {
     return Array.from(view.querySelectorAll(".blk h4")).map((title) => title.textContent);
   }
 
-  test("zeigt Stationen, Fähigkeiten und die HomePage als erste Arbeitsprobe mit unterschiedenem Stand", async () => {
+  test("zeigt Stationen, Fähigkeiten und die Website „Its me!“ als erste Arbeitsprobe mit unterschiedenem Stand", async () => {
     const { view } = await openExperience();
 
     expect(Array.from(view.querySelectorAll("h2")).map((title) => title.textContent)).toEqual(["Stationen", "Fähigkeiten", "Arbeitsproben"]);
     expect(element(view, ".stations .cat").textContent).toBe("Platzhalter");
-    expect(element(view, ".sample h3").textContent).toBe("HomePage");
+    expect(element(view, ".sample h3").textContent).toBe("Its me!");
     expect(element(view, ".sample .cat").textContent).toBe("Arbeitsprobe 1 · Diese Website");
     expect(blockTitles(view)).toEqual(["Chat-Oberfläche", "Aufbau der Single-Page-Anwendung", "Serverseitige Anbindung", "RAG-Funktionen", "Prüfung"]);
     expect(Array.from(view.querySelectorAll(".blk")).map((block) => [block.className, element(block, ".tag").textContent])).toEqual([

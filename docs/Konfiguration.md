@@ -1,6 +1,6 @@
 # Konfiguration und Betrieb
 
-Dokumentation der technischen Konfiguration für **HomePage** (Stand: statischer Prototyp).
+Dokumentation der technischen Konfiguration für **Its me** (Stand: statischer Prototyp).
 
 ## 1. Paketmanager und Skripte (`package.json`)
 
@@ -11,7 +11,7 @@ Das Projekt nutzt **Bun `1.4.5`** (`packageManager: "bun@1.4.5"`) als Paketmanag
 | `dev` | `bun ./index.html --port=4173 --host=127.0.0.1` | Startet den lokalen Entwicklungsserver unter `http://127.0.0.1:4173` |
 | `lint` | `bun --bun eslint src tests scripts e2e playwright.config.ts` | Prüft Anwendungs-, Test-, Skript- und E2E-Code mit der empfohlenen TypeScript-ESLint-Konfiguration |
 | `check` | `tsc --noEmit` | Führt die strenge TypeScript-Typprüfung ohne Dateiausgabe aus |
-| `test:frontend` | `bun test ./tests` | Testet Einstiegspunkt, vorgerendertes HTML und dessen Übernahme durch React, Chat-Oberfläche, Navigation, Erfahrungen, Demo-Zustände, Beispieldaten, Unabhängigkeit vom Backend, Schriften, Vorladeangaben, Typografie und Stylesheet-Regeln in Happy DOM sowie die Abdeckungsmessung an Messprojekten. Der Pfad beginnt mit `./`, damit Bun ihn als Verzeichnis liest. Ohne `./` behandelt Bun `tests` als Namensfilter und führt auch Testdateien aus verschachtelten Arbeitsverzeichnissen aus, deren Pfad `tests` enthält, etwa aus einem zweiten Git-Worktree im Repository |
+| `test:frontend` | `bun test ./tests` | Testet Einstiegspunkt, vorgerendertes HTML und dessen Übernahme durch React, Chat-Oberfläche, Navigation, Erfahrungen, Demo-Zustände, Beispieldaten, Unabhängigkeit vom Backend, Schriften, Vorladeangaben, Typografie und Stylesheet-Regeln in Happy DOM, Name und Neutralität der Vorlage (`tests/template.test.ts`) sowie die Abdeckungsmessung an Messprojekten. Der Pfad beginnt mit `./`, damit Bun ihn als Verzeichnis liest. Ohne `./` behandelt Bun `tests` als Namensfilter und führt auch Testdateien aus verschachtelten Arbeitsverzeichnissen aus, deren Pfad `tests` enthält, etwa aus einem zweiten Git-Worktree im Repository |
 | `coverage` | `bun run test:frontend --coverage && bun scripts/check-coverage.mjs && bun scripts/measure-coverage.mjs` | Erzeugt zunächst mit Bun einen LCOV-Bericht und prüft, dass alle ausführbaren Dateien unter `src/` enthalten sind und vollständige Zeilen- und Funktionsabdeckung erreichen. Danach misst `scripts/measure-coverage.mjs` Frontend (`src/`) und Backend (`server/`) getrennt auf demselben Commit mit Anweisungen, Verzweigungen, Funktionen und Zeilen, auch über ungetestete Dateien, schreibt den gemeinsamen Istanbul-Bericht nach `coverage/lcov.info` und bricht unter den Schwellen ab (Abschnitt 9) |
 | `build` | `bun build ./index.html --outdir=dist --minify --define 'process.env.NODE_ENV="production"' && bun scripts/prerender.mjs` | Erzeugt den minifizierten statischen Build im Verzeichnis `dist/`, rendert die Startseite in `dist/index.html` vor (Abschnitt 2) und lässt das Stylesheet auf die vorgeladenen Schriftdateien verweisen (Abschnitt 5) |
 | `preview` | `bun scripts/serve-dist.mjs` | Liefert den Build aus `dist/` unter `http://127.0.0.1:4174` aus. Nur `/` liefert eine Seite, Assets kommen unter ihrem Dateinamen, andere Pfade ergeben `404` |
@@ -42,7 +42,7 @@ Die Website ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`. Chat
 - **Seitentitel und Beschreibung:** `index.html` setzt `<title>` und `<meta name="description">`. Beide gelten auch im gebauten HTML. Der Titel bleibt vorläufig, siehe [DESIGN.md](../DESIGN.md), Abschnitt 10.
 - **Eine Seiten-URL:** Der Build enthält genau ein HTML-Dokument, `dist/index.html`, ausgeliefert unter `/`. Alle übrigen Dateien sind gehashte Assets. Es gibt keine weiteren Routen und keine Weiterleitung unbekannter Pfade auf `index.html`. Ein Server soll für andere Pfade `404` liefern, damit keine doppelten Seiten-URLs entstehen. `vercel.json` enthält deshalb keine Rewrites. Der Parameter `?zustand=` dient nur der Prüfung der Demo-Zustände.
 - **Bei der Freigabe zur Indexierung:**
-  1. In `index.html` die Angabe `noindex, nofollow` entfernen und den Test in `tests/homepage.test.ts` anpassen.
+  1. In `index.html` die Angabe `noindex, nofollow` entfernen und den Test in `tests/document.test.ts` anpassen.
   2. `<link rel="canonical">` mit der absoluten Adresse der Startseite unter der endgültigen Domain ergänzen. Damit zeigen auch Adressen mit `?zustand=` auf die Startseite.
   3. Falls gewünscht, eine `robots.txt` und eine Sitemap ergänzen, die nur die Startseite nennt.
   4. Den endgültigen Seitentitel und die Beschreibung festlegen.
@@ -114,7 +114,7 @@ Die eingecheckte Konfiguration in `vercel.json` (validiert gegen `https://openap
 | `ignoreCommand` | `test "$VERCEL_ENV" = production` | Überspringt Deployments im Produktionskontext (Exit-Code `0` bei `production`) |
 
 ### Betriebshinweise für die Testvorschau
-- In Vercel ausschließlich das private GitHub-Repository `gesus90/Homepage` freigeben.
+- In Vercel ausschließlich den eigenen privaten GitHub-Klon (zum Beispiel `<owner>/Its_me`) freigeben.
 - Vor dem ersten Preview-Deployment unter **Deployment Protection** die **Vercel-Authentifizierung mit Standard Protection** aktivieren, damit Vorschauen nur für berechtigte Personen zugänglich sind.
 - `index.html` setzt `<meta name="robots" content="noindex, nofollow">`, damit Suchmaschinen die Vorschau nicht indexieren (Abschnitt 3).
 - Es gibt keine Rewrites. Nur `/` liefert eine Seite, andere Pfade ergeben `404`.

@@ -35,7 +35,7 @@ export { expect };
 export const DOCK_WIDTH = 1024;
 
 /** Öffnet die Startseite und wartet, bis React das vorgerenderte HTML übernommen hat und das Eingabefeld bereit ist. */
-export async function openHomePage(page: Page, search = "") {
+export async function openStartPage(page: Page, search = "") {
   await page.goto(`/${search}`);
   await expect(page.getByRole("textbox", { name: "Frage stellen" })).toBeEnabled();
 }

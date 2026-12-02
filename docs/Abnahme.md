@@ -202,7 +202,7 @@ Im ersten Durchlauf gab es zwei Abweichungen (Abschnitt 8.3). Nach den Korrektur
 | Navigation | Fünf Punkte in einer Zeile mittig über dem Chat. Kapselbreite `347px` auf dem Smartphone (Spalte `358px`), `281px` bei `320px` (Spalte `288px`), sonst `446px`. Kein Wischen nötig | bestanden |
 | Tastatur | Tab-Reihenfolge Chat → Profil → Projekte → Erfahrungen → Kontakt, Enter und Leertaste wechseln die Ansicht, Umschalt+Tab zurück, der Fokus bleibt auf dem gewählten Punkt, sichtbarer Fokusrahmen `2px` | bestanden |
 | Adresse | Nach jedem Wechsel per Tastatur und Maus und nach „Im Chat fragen“ bleibt die Adresse `/`, die Verlaufslänge bleibt gleich | bestanden |
-| Erfahrungen | Zwischenüberschriften Stationen, Fähigkeiten und Arbeitsproben, fünf Abschnitte der Arbeitsprobe HomePage, Karten innerhalb der Spalte, der Bereich beginnt oben. „Tests und CI“ zeigt nur „Prüfung“ und ist als gedrückt markiert, „Alle“ hebt die Auswahl auf | bestanden |
+| Erfahrungen | Zwischenüberschriften Stationen, Fähigkeiten und Arbeitsproben, fünf Abschnitte der ersten Arbeitsprobe (diese Website), Karten innerhalb der Spalte, der Bereich beginnt oben. „Tests und CI“ zeigt nur „Prüfung“ und ist als gedrückt markiert, „Alle“ hebt die Auswahl auf | bestanden |
 | Chat-Funktionen | Beispielfrage mit „Lädt“ und Demo-Antwort mit drei Zitaten und drei Quellenkarten. Quellenpanel angedockt (Tablet quer `360px`, Desktop `400px`, volle Höhe) bzw. als Bottom Sheet (Smartphone `523px` hoch, Tablet hoch `448px`, `320px` breit `508px`). Escape schließt mit Fokus zurück auf dem Zitat. Freie Eingabe ohne Quelle, `?zustand=fehler` mit „Erneut versuchen“, Fokus im Eingabefeld und anschließender Antwort | bestanden |
 | Datenschutz | Nur Anfragen an den eigenen Server (12 bzw. 13 je Ansicht einschließlich Favicon), keine Einträge in Local Storage, Session Storage oder Cookies | bestanden |
 | Konsole | Keine Fehler, Warnungen oder Ausnahmen, insbesondere keine Abweichung beim Übernehmen des HTML. Einzige Meldung ist das fehlende Favicon (Abschnitt 8.4) | bestanden |
@@ -239,7 +239,7 @@ Im ersten Durchlauf gab es zwei Abweichungen (Abschnitt 8.3). Nach den Korrektur
 
 ### 8.6 Nachprüfung der Arbeitsprobe
 
-Erneute lokale Abnahme vom 2. Dezember 2026, nachdem die Arbeitsprobe HomePage ergänzt wurde.
+Erneute lokale Abnahme vom 2. Dezember 2026, nachdem die erste Arbeitsprobe zu dieser Website ergänzt wurde.
 
 - **Änderungen:** Die Zusammenfassung nennt in der Ich-Form der Seite, was umgesetzt ist, wie Single-Page-Anwendung und serverseitige Anbindung aufgebaut sind und wie geprüft wird. Der Abschnitt „Prüfung“ nennt, dass Build, Tests und Seite ohne Backend auskommen. Ein neuer Test belegt, dass Code und Build keine Umgebungsvariablen, kein Qdrant-Paket und kein Skript für Qdrant oder Docker brauchen.
 - **Testskript:** `test:frontend` ruft jetzt `bun test ./tests` auf. Mit `bun test tests` liefen lokal auch die Tests eines zweiten Git-Worktrees innerhalb des Repositorys mit, weil Bun `tests` als Namensfilter liest ([docs/Konfiguration.md](./Konfiguration.md), Abschnitt 1).
