@@ -162,9 +162,75 @@ describe("Typografie", () => {
     const mono = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
       .filter((match) => match[2].includes("var(--font-mono)"))
       .map((match) => match[1].replace(/\/\*[\s\S]*?\*\//g, "").trim());
-    expect(mono).toEqual([".eyebrow", ".cat,\n.tag", ".cite", ".ok", ".use", ".hint", ".foot a,\n.foot .mode", ".ph"]);
+    expect(mono).toEqual([".pill", ".eyebrow", ".cat,\n.tag", ".cite", ".ok", ".use", ".foot a,\n.foot .mode", ".ph"]);
     // Der Datenschutzsatz in der Fußzeile ist Text; nur die Links darin sind Etiketten.
     expect(rule(".foot")).not.toContain("--font-mono");
-    expect(declarations(rule(".hint")).font).toBe("500 12px/20px var(--font-mono)");
+    expect(rule(".privacy")).not.toContain("--font-mono");
+  });
+});
+
+describe("Startansicht nach Entwurf", () => {
+  test("der Titelblock steht mittig mit den vorgegebenen Abständen, der Untertitel höchstens 34 em breit", () => {
+    expect(declarations(rule(".hero"))).toEqual({ padding: "clamp(40px, 13vh, 130px) 0 32px", "text-align": "center" });
+    expect(declarations(rule(".pills"))).toMatchObject({ "justify-content": "center", gap: "8px", "margin-bottom": "20px", "flex-wrap": "wrap" });
+    expect(declarations(rule(".lead"))).toMatchObject({ margin: "16px 0 0", color: "var(--mfg)" });
+    expect(declarations(rule(".hero .lead"))).toEqual({ "max-width": "34em", "margin-inline": "auto" });
+    expect(declarations(rule(".sug"))).toEqual({ "margin-top": "32px" });
+    // Die Spalte bleibt höchstens 760px breit und mittig.
+    expect(declarations(rule(".col"))).toMatchObject({ "max-width": "760px", margin: "0 auto" });
+  });
+
+  test("beide Pillen sind 28px hoch, gerundet, mit Rahmen, Fläche und grünem 6px-Punkt in 8px Abstand", () => {
+    expect(declarations(rule(".pill"))).toEqual({
+      display: "inline-flex",
+      "align-items": "center",
+      gap: "8px",
+      "min-height": "28px",
+      margin: "0",
+      padding: "4px 12px",
+      border: "1px solid var(--border)",
+      "border-radius": "999px",
+      background: "var(--surface)",
+      color: "var(--mfg)",
+      font: "500 12px/16px var(--font-mono)",
+    });
+    // Einzeilig ergibt sich die Höhe aus min-height, nicht aus Zeile und Polster.
+    expect(16 + 2 * 4 + 2 * 1).toBeLessThanOrEqual(28);
+    expect(declarations(rule(".dot"))).toEqual({ flex: "none", width: "6px", height: "6px", "border-radius": "999px", background: "var(--success)" });
+  });
+
+  test("die Beispielfragen behalten Raster, Abstand, Rundung und Innenabstand", () => {
+    expect(declarations(rule(".chips,\n.cards"))).toMatchObject({ gap: "12px" });
+    expect(declarations(rule(".chip"))).toMatchObject({ padding: "14px 18px", "border-radius": "20px", "text-align": "left" });
+    expect(declarations(rule("  .chips", rule("@container app (min-width: 560px)")))).toEqual({ "grid-template-columns": "repeat(3, minmax(0, 1fr))" });
+  });
+
+  test("der Senden-Knopf ist ein heller Kreis mit dunklem Pfeil und nur beim Laden blass", () => {
+    expect(declarations(rule(".send"))).toMatchObject({ width: "44px", height: "44px", "border-radius": "999px", background: "var(--ink)", color: "var(--inkfg)" });
+    expect(declarations(rule(".send:disabled"))).toEqual({ opacity: "1", cursor: "default" });
+    expect(declarations(rule(".cm.busy .send:disabled"))).toEqual({ opacity: "0.5", cursor: "not-allowed" });
+  });
+
+  test("der Textcursor ist 2 × 22 px groß mit dem Verlauf Blau, Grün, Gelb, Rot", () => {
+    expect(declarations(rule(":root"))["--caret"]).toBe("linear-gradient(#4285f4, #34a853 35%, #fbbc04 65%, #ea4335)");
+    expect(declarations(rule(".caret"))).toMatchObject({ width: "2px", height: "22px", background: "var(--caret)" });
+    expect(declarations(rule(".cm input"))["caret-color"]).toBe("transparent");
+    // Der Cursor folgt Schrift und Größe des Felds, damit er genau an der Einfügemarke steht.
+    expect(declarations(rule(".caret-line"))).toMatchObject({ "font-size": declarations(rule(".cm input"))["font-size"], "white-space": "pre", "pointer-events": "none" });
+    // Rechts um die Cursorbreite größer, damit der Cursor am rechten Feldrand nicht abgeschnitten wird.
+    expect(declarations(rule(".caret-line")).inset).toBe(`0 -${declarations(rule(".caret")).width} 0 0`);
+    expect(rule(".caret", rule("@media (prefers-reduced-motion: reduce)", css.slice(css.indexOf("@keyframes caret-blink"))))).toContain("animation: none;");
+    const forced = rule("@media (forced-colors: active)");
+    expect(forced).toContain("caret-color: auto;");
+    expect(rule("  .caret-line", forced)).toContain("display: none;");
+  });
+
+  test("Datenschutzsatz mit Schloss in der Textschrift 12/18 px, darunter getrennt die Links in der Etikettenschrift", () => {
+    expect(declarations(rule(".foot"))).toEqual({ margin: "10px 0 0", color: "var(--mfg)", "text-align": "center" });
+    expect(declarations(rule(".privacy"))).toMatchObject({ "justify-content": "center", gap: "6px", "font-size": "12px", "line-height": "18px" });
+    expect(declarations(rule(".legal"))).toMatchObject({ "justify-content": "center", gap: "0 16px" });
+    expect(declarations(rule(".foot a,\n.foot .mode"))).toEqual({ padding: "4px 0", font: "500 11.5px/16px var(--font-mono)" });
+    expect(declarations(rule(".foot a"))).toMatchObject({ "text-decoration": "none" });
+    expect(declarations(rule(".foot a:hover,\n.foot a:focus-visible"))).toEqual({ "text-decoration": "underline" });
   });
 });

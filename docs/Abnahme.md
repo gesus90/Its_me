@@ -319,3 +319,52 @@ Der Verlauf liegt jetzt nur auf „mich“ und damit an einer anderen Stelle üb
 3. Im Netzwerk-Tab nach „Font“ filtern und neu laden: genau die beiden Dateien vom eigenen Server. Unter „Elements“ → „Computed“ → „Rendered Fonts“ für Titel, Einleitung und ein Etikett „Outfit“ bzw. „Geist Mono“ prüfen.
 4. Je Größe aus Abschnitt 2 und bei `200 %` Zoom den Titel ansehen. In der Konsole testweise `document.querySelector(".hero h1").innerHTML = 'Frag <span class="spec">Jägy Öüß</span>, was du wissen möchtest: Größe, Typ, Übung, Äpfel.'` ausführen und Umlautpunkte und Unterlängen prüfen.
 5. Unter „Netzwerk“ die Drosselung „Slow 3G“ wählen, den Cache abschalten und neu laden. Der Titel darf nicht umbrechen, Einleitung und Beispielfragen dürfen beim Eintreffen der Schriften nicht springen. Im Bereich „Performance“ zeigt „Layout Shifts“ nur die Kapsel.
+
+## 10. Startansicht nach Entwurf
+
+Lokale Abnahme vom 2. Dezember 2026 nach dem Angleichen der Startansicht an den freigegebenen Entwurf ([DESIGN.md](../DESIGN.md), Abschnitt 4, Startansicht, und Abschnitt 5). Schriften, Titelverlauf, Hintergrund, Animation und Titeltext waren nicht Teil der Änderung.
+
+### 10.1 Vorgehen
+
+- **Prüfgegenstand:** Statischer Build aus `bun run build`, ausgeliefert aus `dist/` über einen lokalen Static-Server unter `127.0.0.1`. Zum Vergleich lief derselbe Build des vorherigen Stands (Commit `0f919db`).
+- **Browser:** Google Chrome 157 ohne Oberfläche, gesteuert über das Chrome DevTools Protocol, Pixeldichte 1, je Lauf ein leeres Profil. Reduzierte Bewegung war emuliert, damit Cursor und Farbflächen für die Aufnahmen stillstehen. Ansichten: Desktop `1440 × 900`, Tablet Querformat `1180 × 820`, Tablet Hochformat `820 × 1180` und Smartphone `390 × 844`.
+- **Messung:** Lage und Maße über `getBoundingClientRect` und berechnete Styles. Tastatur mit echten Tab-Ereignissen, Hover mit echter Mausbewegung. Für den Cursor: Klick ins Feld, Tippen, Pfeiltasten, Umschalt mit Pfeil und eine lange Eingabe. Die Sollposition ergibt sich aus der Textbreite bis zur Einfügemarke (Canvas `measureText` mit der Schrift des Felds) abzüglich des waagerechten Bildlaufs. Die Demo-Pille wurde im Dokument entfernt, wie es mit echten Daten der Fall ist. Die Zustände liefen über `?zustand=`, dazu eine Antwort mit geöffnetem Quellenpanel. Zusätzlich liefen die Ansicht ohne JavaScript (Skriptausführung abgeschaltet) und der Kontrastmodus (`forced-colors: active` emuliert).
+- **Sichtvergleich:** Die Aufnahmen aller vier Ansichten wurden neben die Entwurfsbilder für Desktop, Tablet und Smartphone gelegt.
+
+### 10.2 Ergebnis
+
+| Abnahmepunkt | Gemessen | Ergebnis |
+| :--- | :--- | :--- |
+| Alles mittig | In allen vier Ansichten liegt die Mitte von Pillengruppe, Titel, Untertitel und Beispielfragen auf der Spaltenmitte (`720` / `590` / `410` / `195px`). Titel und Untertitel stehen mit `text-align: center`, der Untertitel ist `544px` breit (`34em`), auf dem Smartphone `358px`. Die Beispielfragen sind `760px` breit und dreispaltig, auf dem Smartphone `358px` und einspaltig. Kein horizontaler Bildlauf | bestanden |
+| Abstände | Abstand oben `117` / `106,6` / `130` / `109,7px`, also `clamp(40px, 13vh, 130px)`. Pille zu Titel `20px`, Titel zu Untertitel `16px`, Untertitel zu Beispielfragen `32px` in allen Ansichten. Keine sichtbare Zwischenüberschrift, „Beispielfragen“ steht nur für Screenreader im Dokument | bestanden |
+| Pillen | Beide `28px` hoch, Innenabstand links `12px`, Radius `999px`, Geist Mono `12px`, Punkt `6 × 6 px` mit `8px` bis zum Text. Breiten `320,8px` und `184px`, Abstand `8px`. Auf Desktop und Tablet nebeneinander, auf dem Smartphone untereinander. Über dem Eingabefeld steht keine Zeile mehr | bestanden |
+| Demo-Pille entfernen | Desktop und Tablet: Der Titel bleibt an derselben Stelle (`235` / `224,6` / `248px` von oben), die Pille zu den freigegebenen Quellen rückt auf die Mitte. Smartphone: Die zweite Pillenzeile entfällt, der Titel rückt `36px` nach oben, die verbleibende Pille steht mittig mit `20px` Abstand zum Titel. Ein Test rendert die Pillen mit und ohne Demo-Pille | bestanden |
+| Senden-Knopf | `44 × 44 px`, Fläche `rgb(232 234 237)` (`--ink`), Pfeil `rgb(14 15 19)` (`--inkfg`). Deckkraft `1` bei leerem Feld (gesperrt) und mit Eingabe (frei), `0.5` nur im Zustand „Lädt“ | bestanden |
+| Textcursor | `2 × 22 px`, Verlauf `#4285f4`, `#34a853 35 %`, `#fbbc04 65 %`, `#ea4335`, senkrecht mittig im Feld (Abweichung `0px`), nativer Cursor transparent. Abweichung zur Sollposition höchstens `0,02px`: leer, nach 26 getippten Zeichen, nach siebenmal Pfeil links und nach einer langen Eingabe mit Bildlauf (115 Zeichen). Bei markiertem Text erscheint kein Cursor. Im Kontrastmodus gilt der native Cursor, die Verlaufsebene ist ausgeblendet | bestanden nach Korrektur (D1) |
+| Datenschutzzeile und Fußzeile | Satz in Outfit `12px` / `18px`, mittig, Schloss `13 × 13 px`. Links in Geist Mono `11,5px`, nicht unterstrichen, je `24px` hoch, `16px` Abstand, `6px` unter dem Satz. Tab erreicht „Impressum“ nach 10 und „Datenschutz“ nach 11 Schritten, beide sind dann unterstrichen und haben den `2px`-Fokusrahmen. Hover unterstreicht nur den Link unter dem Mauszeiger | bestanden |
+| Unverändert | Navigationskapsel (`436 × 46 px`, Smartphone `338,2 × 44 px`, gleiche Lage), Breite und Höhe der Antworten in „Lädt“, „Keine passende Quelle“, „Fehler“ und der Antwort mit Quellen sowie das Quellenpanel (`400 × 900`, `360 × 820`, `820 × 448,4`, `390 × 523,3px`) stimmen in allen vier Ansichten mit dem vorherigen Stand überein. Einziger Unterschied: Nach „Keine passende Quelle“ und „Fehler“ ist der Senden-Knopf bei leerem Feld nicht mehr blass (Deckkraft `1` statt `0.5`), wie für den Senden-Knopf vorgesehen | bestanden |
+| Ohne JavaScript | `(scripting: none)` erkannt. Beide Pillen sichtbar, Titelblock mittig, Beispielfragen und Eingabefeld entfallen, Datenschutzsatz und beide Links sichtbar, kein horizontaler Bildlauf | bestanden |
+
+### 10.3 Abweichung im ersten Durchlauf
+
+#### D1 – Textcursor am rechten Feldrand abgeschnitten
+
+- **Ansichten:** alle, sobald der Text länger als das Feld ist.
+- **Beobachtet:** Steht die Einfügemarke am Ende eines langen Texts, scrollt der Browser sie an den rechten Rand des Felds. Der Cursor begann dort `0,7px` vor dem Rand. Die Ebene `.caret-line` schnitt ihn mit `overflow: hidden` bis auf diesen Rest ab. Die Position stimmte (Abweichung `0,01px`), nur war der Cursor nicht zu sehen.
+- **Behebung:** Die Ebene ragt rechts um die Cursorbreite über das Feld hinaus (`inset: 0 -2px 0 0`). Ein Stylesheet-Test prüft das. In der Gegenprobe ist der Cursor am Ende des Texts vollständig sichtbar.
+
+### 10.4 Hinweise
+
+- **Oberer Abstand auf dem Smartphone:** Umgesetzt ist die Vorgabe `clamp(40px, 13vh, 130px)`, bei `390 × 844` sind das `109,7px`. Im Entwurfsbild für das Smartphone steht die Pille nur rund `38px` unter der Navigation, also nahe am Minimum von `40px`. Desktop (`117px`) und Tablet (`130px`) stimmen mit ihren Entwurfsbildern überein.
+- **Farben:** Pillentext und Kategorie-Etiketten bleiben in `--mfg`, die Fußzeilenlinks ändern beim Hover ihre Farbe nicht. Die Entwurfsbilder zeigen hellere Pillen und blaue Etiketten, Farben gehörten aber nicht zu dieser Änderung.
+- **Hinweis zu den freigegebenen Quellen:** Er steht nur noch in der Startansicht und entfällt mit dem Titelblock, sobald der Chatverlauf beginnt. Datenschutzsatz und Links bleiben in allen Zuständen sichtbar.
+- **Grenzen der Prüfung:** Smartphone und Tablet wurden emuliert. Safari und echte Geräte stehen noch aus.
+
+### 10.5 Abnahme wiederholen
+
+1. `bun ci` und `bun run build` ausführen und `dist/` mit einem lokalen Static-Server unter `127.0.0.1` ausliefern.
+2. Je Größe aus Abschnitt 2 die Startansicht neben das Entwurfsbild legen: Pillen, Titel, Untertitel und Beispielfragen stehen mittig, über dem Eingabefeld steht nichts.
+3. In der Konsole `document.querySelectorAll(".hero .pill")[1].remove()` ausführen. Auf Desktop und Tablet bleibt der Titel stehen, die verbleibende Pille steht mittig.
+4. Ins Feld klicken, tippen, mit den Pfeiltasten bewegen und einen langen Text eingeben. Der Verlaufscursor steht immer an der Einfügemarke, auch am rechten Rand. Mit Umschalt und Pfeil markieren: Der Cursor verschwindet.
+5. Mit Tab zu „Impressum“ und „Datenschutz“: unterstrichen mit Fokusrahmen. Mit der Maus darüberfahren: unterstrichen. Sonst nicht unterstrichen.
+6. `?zustand=laden` öffnen und eine Beispielfrage wählen: Der Senden-Knopf ist blass. Ohne Parameter nach einer Antwort bei leerem Feld: heller Kreis.

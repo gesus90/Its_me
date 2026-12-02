@@ -209,7 +209,9 @@ describe("Auslieferung ohne Tracking und fremde Server", () => {
     const noScript = css.slice(css.indexOf("@media (scripting: none) {"));
     expect(noScript.length).toBeGreaterThan(0);
     expect(noScript).toContain(".view.off,\n  .nojs {\n    display: block;\n  }");
-    expect(noScript).toMatch(/\.top,\n {2}\.sug,\n {2}\.hint,\n {2}\.cm,\n {2}\.ask,\n {2}\.skills,\n {2}\.skill-hint \{\n {4}display: none;/);
+    // Die Hinweis-Pillen über dem Titel sind reiner Text und bleiben ohne JavaScript sichtbar.
+    expect(noScript).toMatch(/\.top,\n {2}\.sug,\n {2}\.cm,\n {2}\.ask,\n {2}\.skills,\n {2}\.skill-hint \{\n {4}display: none;/);
+    expect(noScript).not.toContain(".pill");
     expect(noScript).toContain(".scroll {\n    overflow: visible;\n  }");
     expect(css).toContain(".nojs {\n  display: none;\n}");
     expect(css).toContain("@container app (max-width: 359px)");

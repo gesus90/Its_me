@@ -39,6 +39,12 @@ export interface SectionContent {
   question: string;
 }
 
+/**
+ * Fragen, Antworten und Quellen stammen aus den Beispieldaten in dieser Datei. Die Startansicht zeigt das als Pille
+ * „Demo · Beispieldaten“ an; mit echten Daten auf `false` setzen, dann entfällt die Pille.
+ */
+export const USES_DEMO_DATA = true;
+
 export const NAV_ITEMS: NavItem[] = [
   { id: "chat", label: "Chat" },
   { id: "profil", label: "Profil" },

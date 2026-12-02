@@ -8,7 +8,7 @@ Verbindliche Gestaltungs- und Layoutvorgaben für **HomePage** (erste Ausbaustuf
 - **Keine Anmeldung, kein Element oben links:** Die Kopfzeile enthält kein Logo links und keinen Anmelde-Button.
 - **Zentrierte Navigation:** Die fünf Bereiche **Chat**, **Profil**, **Projekte**, **Erfahrungen** und **Kontakt** stehen gleichberechtigt in einer mittigen Kapsel-Navigation (`<nav>`). **Chat** ist beim Start dezent als aktiv markiert (`background: var(--muted)`, `aria-current="page"`). Auf Smartphones bleibt dieselbe Navigation kompakt ohne Menü-Button und ohne doppelte Direktlinks.
 - **Eine Seite, eine Adresse:** Alle Bereiche sind Ansichten derselben Seite unter `/`. Die Navigationspunkte sind Schaltflächen (`<button type="button">`), keine Links. Ein Wechsel ändert weder Pfad noch Fragment und legt keinen Verlaufseintrag an. Der Fokus bleibt auf dem gewählten Navigationspunkt, der Fokusrahmen liegt innen (`outline-offset: -2px`), weil die Kapsel überstehende Ränder abschneidet.
-- **Transparenz und Datenschutz:** Vor der Eingabe steht der Hinweis „Antworten nur aus freigegebenen Quellen“, unter dem Eingabefeld der Hinweis „Kein Tracking. Der Chatverlauf wird nicht gespeichert.“ sowie Links zu Impressum und Datenschutz.
+- **Transparenz und Datenschutz:** Über dem Titel der Startansicht steht der Hinweis „Antworten nur aus freigegebenen Quellen“ als Pille, daneben, solange Beispieldaten verwendet werden, die gleich gestaltete Pille „Demo · Beispieldaten“. Unter dem Eingabefeld steht der Satz „Kein Tracking. Der Chatverlauf wird nicht gespeichert.“ mit Schloss-Symbol, darunter getrennt die Links zu Impressum und Datenschutz (Abschnitt 4, Startansicht).
 
 ## 2. Farb-Tokens (Dark Mode)
 
@@ -28,10 +28,11 @@ Orientierung an der Antigravity- / Pages-Farbpalette (`[data-theme="dark"]`):
 | `--ps` | `#1b2a47` | Hervorgehobener Flächenhintergrund (aktive Quellenkarte, Avatar) |
 | `--ink` | `#e8eaed` | Kontrastfläche (Senden-Button, primäre Panel-Schaltfläche) |
 | `--inkfg` | `#0e0f13` | Text/Icon auf `--ink` |
-| `--success` | `#34d399` | Statuspunkt „freigegebene Quellen“ und Freigabe-Tag |
+| `--success` | `#34d399` | Statuspunkt in den Hinweis-Pillen und Freigabe-Tag |
 | `--danger` | `#f28b82` | Statusmarke und Tag-Text im Zustand „Fehler“ (Kontrast auf `--surface` 7,4 : 1) |
 | `--danger-line` | `rgb(242 139 130 / 40%)` | Rahmen der Fehlerkarte |
 | `--spec` | `linear-gradient(100deg, #4285f4 10%, #9b72cb 55%, #d96570 100%)` | Hervorgehobener Titel-Verlauf und Eingaberahmen |
+| `--caret` | `linear-gradient(#4285f4, #34a853 35%, #fbbc04 65%, #ea4335)` | Textcursor im Eingabefeld (von oben nach unten Blau, Grün, Gelb, Rot) |
 | `--glow-blue` | `rgb(66 133 244 / 14%)` | Blaue Farbfläche im Hintergrund (`#4285f4` aus `--spec`) |
 | `--glow-violet` | `rgb(155 114 203 / 10%)` | Violette Farbfläche im Hintergrund (`#9b72cb` aus `--spec`) |
 | `--glow-coral` | `rgb(217 101 112 / 5%)` | Korallfarbene Farbfläche im Hintergrund (`#d96570` aus `--spec`) |
@@ -43,7 +44,7 @@ Es gibt genau zwei Schriften. Beide werden aus dem eigenen Build ausgeliefert, e
 | Schriftfamilie | Einsatzbereich | Datei (`fonts/`) |
 | :--- | :--- | :--- |
 | `Outfit` | Titel, Zwischenüberschriften, Fließtext, Chat-Antworten, Beispielfragen, Quellentitel, Navigation, Schaltflächen, Eingabe, Datenschutzsatz in der Fußzeile | `fonts/Outfit.woff2`, variabel, Gewichte `400` bis `700` |
-| `Geist Mono` | Kleine Etiketten: Eyebrow, Kategorien (zum Beispiel „PROJEKTE“, „PROFIL“, „KONTAKT“, „PROJEKT“), Status- und Stand-Tags, Freigabe-Tag, Panel-Kopf, Zitatnummern, Fähigkeitsmarken, Hinweis „Antworten nur aus freigegebenen Quellen“, Links „Impressum“ und „Datenschutz“ sowie der Demo-Zustand in der Fußzeile | `fonts/GeistMono.woff2`, variabel, Gewichte `400` bis `600` |
+| `Geist Mono` | Kleine Etiketten: Eyebrow, Kategorien (zum Beispiel „PROJEKTE“, „PROFIL“, „KONTAKT“, „PROJEKT“), Status- und Stand-Tags, Freigabe-Tag, Panel-Kopf, Zitatnummern, Fähigkeitsmarken, Hinweis-Pillen über dem Titel („Antworten nur aus freigegebenen Quellen“, „Demo · Beispieldaten“), Links „Impressum“ und „Datenschutz“ sowie der Demo-Zustand in der Fußzeile | `fonts/GeistMono.woff2`, variabel, Gewichte `400` bis `600` |
 
 Beide Dateien sind Teilmengen mit dem Latin-Zeichensatz (inklusive Umlaute, ß, typografischer Anführungszeichen, Gedankenstrich und Mittelpunkt). Die Lizenztexte (SIL Open Font License 1.1) liegen als `fonts/OFL-Outfit.txt` und `fonts/OFL-GeistMono.txt` daneben.
 
@@ -65,11 +66,12 @@ Beide Dateien sind Teilmengen mit dem Latin-Zeichensatz (inklusive Umlaute, ß, 
 | Navigation (`.nav button`) | Outfit `600` | `14px` | `13px` (unter `360px` `12px`) |
 | Schaltflächen (`.btn1`, `.btn2`, `.skill`) | Outfit `600` | `14px` | `14px` |
 | Etiketten (`.eyebrow`, `.cat`, `.tag`, `.ok`, `.ph`) | Geist Mono `500`, Großbuchstaben | `11px` bis `12px`, `letter-spacing` `0.06em` bis `0.08em` | wie Desktop |
-| Hinweis vor der Eingabe (`.hint`) | Geist Mono `500` | `12px` / `20px` | wie Desktop |
-| Fußzeile (`.foot`) | Satz in Outfit `400`, Links und Demo-Zustand in Geist Mono `500` | `11px` / `16px` | wie Desktop |
+| Hinweis-Pillen (`.pill`) | Geist Mono `500` | `12px` / `16px` | wie Desktop |
+| Datenschutzsatz (`.privacy`) | Outfit `400` | `12px` / `18px` | wie Desktop |
+| Fußzeilenlinks und Demo-Zustand (`.foot a`, `.mode`) | Geist Mono `500` | `11.5px` / `16px` | wie Desktop |
 
 - **Zeilenhöhe des Titels:** Outfit braucht mindestens `1.18`, damit Umlaute und Unterlängen nicht an die Nachbarzeile stoßen. `56 / 46` und `40 / 32` ergeben rund `1.22` und `1.25`.
-- **Großbuchstaben:** Kategorien, Status-Tags, Freigabe-Tag, Eyebrow und Panel-Kopf stehen in Großbuchstaben. Der Hinweis vor der Eingabe, die Fußzeilenlinks und die Fähigkeitsmarken behalten wie im Entwurf ihre Schreibweise.
+- **Großbuchstaben:** Kategorien, Status-Tags, Freigabe-Tag, Eyebrow und Panel-Kopf stehen in Großbuchstaben. Die Hinweis-Pillen, die Fußzeilenlinks und die Fähigkeitsmarken behalten wie im Entwurf ihre Schreibweise.
 - **Kein Fließtext in Geist Mono:** Sätze, Antworten, Beispielfragen und der Datenschutzsatz in der Fußzeile stehen immer in Outfit.
 
 ### 3.3 Titelverlauf
@@ -99,11 +101,28 @@ Die Oberfläche muss für alle vier Zielgrößen ausgelegt und abgenommen werden
   - **Desktop (`1440 × 900`) und Tablet Querformat (`1180 × 820`):** Ab `@container app (min-width: 1024px)` dockt das Quellenpanel rechts an (`width: 400px`, zwischen `1024px` und `1279px` App-Breite `360px`) und reicht bis nach oben. Die Navigation (`<header>`) sitzt in der Chat-Spalte (`.chat`), sodass sie über dem Chat zentriert bleibt.
   - **Tablet Hochformat (`820 × 1180`) und Smartphone (`390 × 844`):** Bis `@container app (max-width: 1023px)` öffnet sich das Quellenpanel als Bottom Sheet mit abgedunkeltem Hintergrund (`.scrim`), `border-radius: 28px 28px 0 0` und Griffleiste (`height: 38%` auf Tablet hoch, `62%` unter `560px` App-Breite).
 
+### Startansicht
+
+Auf allen Zielgrößen gilt dasselbe Layout. Pillen, Titel, Untertitel und Beispielfragen stehen mittig in der Spalte `.col` (höchstens `760px`), nichts hängt links.
+
+- **Titelblock (`.hero`):** `text-align: center`, Abstand oben `clamp(40px, 13vh, 130px)`, unten `32px`. Abstand Pille zu Titel `20px`, Titel zu Untertitel `16px`, Untertitel zu Beispielfragen `32px`.
+- **Hinweis-Pillen (`.pills`, `.pill`):** Über dem Titel, als Gruppe mittig mit `8px` Abstand. Passen beide nicht nebeneinander, stehen sie mittig untereinander, auf dem Smartphone (`390px`) ist das der Fall. Jede Pille ist `28px` hoch (`min-height`), hat den Innenabstand `4px 12px`, Rahmen `1px` `--border`, `border-radius: 999px`, Fläche `--surface` und Text in Geist Mono `500` `12px` / `16px` in `--mfg`. Vor dem Text steht ein Punkt `6 × 6 px` in `--success` mit `8px` Abstand. Einzeilig ergibt sich die Höhe aus `min-height`, das Polster oben und unten greift nur, wenn der Text in sehr schmalen Fenstern umbricht.
+- **Demo-Pille:** „Demo · Beispieldaten“ ist die zweite, gleich gestaltete Pille. Sie hängt an `USES_DEMO_DATA` in `src/demoData.ts` und entfällt mit echten Daten. Die Pille zu den freigegebenen Quellen bleibt dann mittig, der Abstand zum Titel bleibt `20px`. Auf Desktop und Tablet steht der Titel danach an derselben Stelle, auf dem Smartphone entfällt die zweite Pillenzeile und der Titel rückt um sie nach oben.
+- **Titel:** Größen siehe Abschnitt 3.2, mittig.
+- **Untertitel (`.hero .lead`):** mittig, höchstens `34em` breit, `16px` / `26px` (Smartphone `15px` / `24px`), Farbe `--mfg`.
+- **Beispielfragen:** Ohne sichtbare Zwischenüberschrift, die Karten tragen ihre eigenen Etiketten. Die Überschrift „Beispielfragen“ bleibt für Screenreader (`.sr-only`). Ab `560px` App-Breite drei Spalten, darunter einspaltig als Zeilen. Abstand `12px`, `border-radius: 20px`, Innenabstand `14px 18px` (einspaltig `12px 14px`). Der Kartentext bleibt linksbündig.
+- **Eingabefeld:** Darüber steht keine Zeile. Maße siehe Abschnitt 5.
+- **Datenschutzzeile und Fußzeile (`.foot`):** `10px` unter dem Eingabefeld der Satz „Kein Tracking. Der Chatverlauf wird nicht gespeichert.“ (`.privacy`) mit Schloss-Symbol `13 × 13 px` und `6px` Abstand, in Outfit `12px` / `18px`, mittig, Farbe `--mfg`. `6px` darunter getrennt die Links „Impressum“ und „Datenschutz“ (`.legal`) in Geist Mono `500` `11.5px` / `16px` mit `16px` Abstand. Die Links sind nicht unterstrichen, nur bei Hover und Tastaturfokus (`:focus-visible`, zusätzlich zum Fokusrahmen). Ein Polster von `4px` oben und unten macht sie `24px` hoch. Ein erzwungener Demo-Zustand steht in derselben Zeile hinter den Links.
+- **Abnahme mit Messwerten:** [docs/Abnahme.md](./docs/Abnahme.md), Abschnitt 10.
+
 ## 5. Radien und Komponenten-Details
 
 - **Navigation-Kapsel & Buttons:** `border-radius: 999px` (Höhe Navigations-Links `36px`, Icon-Buttons `40px`, Panel-Buttons `44px`, Senden-Button `44px`).
 - **Navigation je Breite:** Navigationspunkte mit Innenabstand `0 16px` und `14px` Schrift. Unter `560px` App-Breite `0 9px` und `13px` (Kapsel auf dem Smartphone `347px` von `358px` verfügbarer Breite), unter `360px` `0 5px`, `12px` und ohne Abstand zwischen den Punkten, damit alle fünf Punkte auch bei `320px` ohne Wischen sichtbar bleiben. Reicht die Breite trotzdem nicht, lässt sich die Kapsel seitlich wischen (`overflow-x: auto`), sie bricht nie um. Die beiden Panel-Buttons teilen sich die Breite und haben einen Innenabstand von `0 12px`, damit „Nächste Quelle“ auch bei `320px` Breite einzeilig bleibt.
 - **Eingabefeld (`.cm`):** `border-radius: 28px` (`20px` auf Smartphone), `min-height: 72px` (`60px` auf Smartphone), mit Verlauf-Rahmen (`--spec`).
+- **Senden-Button (`.send`):** Heller Kreis `44 × 44 px` mit Fläche `--ink` und dunklem Pfeil in `--inkfg`. Er sieht auch bei leerem Feld so aus, obwohl er dann gesperrt ist, weil es nichts zu senden gibt. Blass (Deckkraft `0.5`) ist er nur, während eine Antwort lädt (Abschnitt 6.2, Klasse `busy` am Formular).
+- **Textcursor (`.caret`):** `2 × 22 px`, `border-radius: 1px`, Fläche `--caret`, senkrecht mittig im Feld. Einen Verlauf kann der native Cursor nicht tragen. Er ist deshalb unsichtbar (`caret-color: transparent`), und eine Ebene über dem Feld (`.caret-line`) zeichnet den Cursor hinter einer unsichtbaren Kopie des Texts bis zur Einfügemarke. Sie folgt Tippen, Pfeiltasten, Klicks und dem waagerechten Bildlauf. Rechts ragt sie um die Cursorbreite über das Feld hinaus, damit der Cursor am Ende eines langen Texts nicht abgeschnitten wird. Der Cursor erscheint nur bei Fokus und ohne Markierung. Er blinkt im Takt `1.06s`, bei reduzierter Bewegung steht er still. Im Kontrastmodus (`forced-colors: active`) gilt wieder der native Cursor.
+- **Hinweis-Pillen:** `border-radius: 999px`, Maße siehe Abschnitt 4, Startansicht.
 - **Chips & Quellenkarten:** `border-radius: 20px` (Chips) bzw. `18px` (Quellenkarten).
 - **Zitat-Badges (`.cite`):** `20 × 20 px`, `border-radius: 6px`, aktive Quelle in `--primary` mit weißer Schrift.
 
@@ -129,7 +148,7 @@ Nach dem Absenden einer Frage durchläuft die Antwort den Zustand **Lädt** und 
 - **Statuszeile:** Drei Punkte `6 × 6 px` (`border-radius: 999px`, Abstand `4px`, Farbe `--ph`, Abstand zum Text `10px`). Sie pulsieren mit `1.2s ease-in-out` von Deckkraft `0.25` auf `1`, versetzt um `0s`, `0.15s` und `0.3s`. Text „Durchsuche die freigegebenen Demo-Quellen …“ in `--mfg`.
 - **Text-Skelett (`.skel`):** Drei Balken, `12px` hoch, `border-radius: 6px`, Abstand `8px`, Breiten `100 %`, `80 %` und `55 %`, Farbe `--muted`.
 - **Quellen-Skelett:** `16px` unter dem Text-Skelett folgen Platzhalterkarten mit `min-height: 96px`, `border-radius: 18px`, Rahmen `1px` `--border` und Hintergrund `--surface`. Das Raster folgt der Quellenkarten-Regel: ab `560px` Antwortbreite drei Spalten mit `12px` Abstand, darunter nur eine Platzhalterkarte.
-- **Bedienung:** Der Senden-Button ist gesperrt (Deckkraft `0.5`, `cursor: not-allowed`), das Eingabefeld bleibt beschreibbar. „Weitere Fragen“ sind ausgeblendet, „Im Chat fragen“ in den Bereichen ist gesperrt. Die Navigation bleibt bedienbar.
+- **Bedienung:** Der Senden-Button ist gesperrt (Deckkraft `0.5`, `cursor: not-allowed`), das Eingabefeld bleibt beschreibbar. Nur in diesem Zustand ist er blass; nach dem Laden ist er auch bei leerem Feld wieder ein heller Kreis. „Weitere Fragen“ sind ausgeblendet, „Im Chat fragen“ in den Bereichen ist gesperrt. Die Navigation bleibt bedienbar.
 
 ### 6.3 Keine passende Quelle
 
@@ -273,7 +292,7 @@ Der Build liefert die Startseite vorgerendert aus (siehe [docs/Konfiguration.md]
 
 - **Erkennung:** `@media (scripting: none)` in `src/styles.css`. Wie `prefers-reduced-motion` ist das eine Nutzereinstellung und keine Breitenregel.
 - **Alle Ansichten untereinander:** Die sonst ausgeblendeten Ansichten (`.view.off`) werden sichtbar, getrennt durch eine Linie `--border`. `.app` und `.frame` verlieren ihre feste Höhe, die Seite scrollt als Ganzes (`.scroll` mit `overflow: visible`). Die Fußzeile mit Datenschutzhinweis steht am Ende.
-- **Entfallende Bedienelemente:** Navigation (`.top`), Beispielfragen (`.sug`), Hinweis und Eingabefeld des Chats (`.hint`, `.cm`), „Im Chat fragen“ (`.ask`) sowie Fähigkeitsauswahl und Live-Region (`.skills`, `.skill-hint`). Sie brauchen JavaScript und würden sonst als funktionslose Schaltflächen in der Tab-Reihenfolge stehen.
+- **Entfallende Bedienelemente:** Navigation (`.top`), Beispielfragen (`.sug`), Eingabefeld des Chats (`.cm`), „Im Chat fragen“ (`.ask`) sowie Fähigkeitsauswahl und Live-Region (`.skills`, `.skill-hint`). Sie brauchen JavaScript und würden sonst als funktionslose Schaltflächen in der Tab-Reihenfolge stehen. Die Hinweis-Pillen über dem Titel und die Datenschutzzeile sind reiner Text und bleiben sichtbar.
 - **Ersatzinhalte (`.nojs`):** Unter der Startüberschrift steht eine Karte (`.note`) mit „Der Chat braucht JavaScript. Profil, Projekte, Erfahrungen und Kontakt stehen weiter unten auf dieser Seite.“ Unter „Fähigkeiten“ steht eine Textzeile mit allen Fähigkeiten. Mit JavaScript sind beide ausgeblendet.
 - **Keine Adressänderung:** Ohne JavaScript gibt es keine Bedienelemente, die Pfad oder Fragment ändern. Fokussierbar bleiben nur die Links zu Impressum und Datenschutz in der Fußzeile.
 - **Vor der Übernahme durch React:** Das vorgerenderte Eingabefeld ist gesperrt, bis React die Seite übernommen hat. So wird das Formular nicht ohne Skript abgeschickt.

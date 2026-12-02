@@ -3,16 +3,18 @@ import type { DemoAnswer } from "../demoData";
 
 interface SuggestionsProps {
   title: string;
+  /** Blendet die Überschrift aus, ohne sie Screenreadern zu nehmen, etwa wenn die Karten schon eigene Etiketten tragen. */
+  titleHidden?: boolean;
   answers: DemoAnswer[];
   onAsk: (question: string) => void;
 }
 
-export function Suggestions({ title, answers, onAsk }: SuggestionsProps) {
+export function Suggestions({ title, titleHidden = false, answers, onAsk }: SuggestionsProps) {
   const headingId = useId();
 
   return (
     <section className="sug" aria-labelledby={headingId}>
-      <h2 id={headingId} className="eyebrow">
+      <h2 id={headingId} className={titleHidden ? "sr-only" : "eyebrow"}>
         {title}
       </h2>
       <ul className="chips">

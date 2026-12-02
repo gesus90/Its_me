@@ -60,20 +60,100 @@ describe("Startansicht", () => {
     expect(element(container, "h1").textContent).toBe("Frag mich, was du wissen möchtest.");
     // Der Verlauf liegt nur auf dem Wort „mich“, nicht auf dem ganzen Satz.
     expect(Array.from(container.querySelectorAll("h1 .spec")).map((word) => word.textContent)).toEqual(["mich"]);
-    expect(element(container, ".hero .eyebrow").textContent).toContain("Demo");
     expect(Array.from(container.querySelectorAll(".chip .q")).map((chip) => chip.textContent)).toEqual([
       "Wer steckt hinter dieser Seite?",
       "Welche Projekte kann ich mir ansehen?",
       "Wie kann ich Kontakt aufnehmen?",
     ]);
 
-    expect(element(container, ".hint").textContent).toBe("Antworten nur aus freigegebenen Quellen");
+    // Beide Hinweise stehen als gleich gestaltete Pillen über dem Titel, nicht mehr über dem Eingabefeld.
+    const hero = element(container, ".hero");
+    expect(hero.firstElementChild?.className).toBe("pills");
+    expect(Array.from(hero.querySelectorAll(".pills > .pill")).map((pill) => [pill.textContent, pill.querySelectorAll(".dot[aria-hidden='true']").length])).toEqual([
+      ["Antworten nur aus freigegebenen Quellen", 1],
+      ["Demo · Beispieldaten", 1],
+    ]);
+    expect(element(container, ".composer").textContent).not.toContain("freigegebenen Quellen");
+    expect(element(container, ".cm").previousElementSibling).toBeNull();
+    // Die Zwischenüberschrift entfällt sichtbar, die Karten tragen eigene Etiketten. Screenreader hören sie weiterhin.
+    expect(hero.querySelector(".eyebrow")).toBeNull();
+    const heading = element(hero, ".sug h2");
+    expect([heading.textContent, heading.className]).toEqual(["Beispielfragen", "sr-only"]);
+    expect(Array.from(hero.querySelectorAll(".chip .cat")).map((label) => label.textContent)).toEqual(["Profil", "Projekte", "Kontakt"]);
+
     const foot = element(container, ".foot");
-    expect(foot.textContent).toContain("Kein Tracking. Der Chatverlauf wird nicht gespeichert.");
-    expect(Array.from(foot.querySelectorAll("a")).map((link) => link.textContent)).toEqual(["Impressum", "Datenschutz"]);
+    const privacy = element(foot, ".privacy");
+    expect(privacy.textContent).toBe("Kein Tracking. Der Chatverlauf wird nicht gespeichert.");
+    const lock = element(privacy, "svg");
+    expect([lock.getAttribute("width"), lock.getAttribute("height"), lock.getAttribute("aria-hidden")]).toEqual(["13", "13", "true"]);
+    expect(privacy.contains(foot.querySelector("a"))).toBe(false);
+    const links = Array.from(element(foot, ".legal").querySelectorAll("a"));
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Impressum", "#impressum"],
+      ["Datenschutz", "#datenschutz"],
+    ]);
+    // Per Tastatur erreichbar: echte Links ohne negativen tabindex.
+    expect(links.every((link) => !link.hasAttribute("tabindex"))).toBe(true);
     expect(foot.querySelector(".mode")).toBeNull();
+    // Bei leerem Feld gibt es nichts zu senden; der Knopf bleibt gesperrt, sieht aber nicht blass aus (Stylesheet-Test).
     expect(element<HTMLButtonElement>(container, ".send").disabled).toBe(true);
+    expect(element(container, ".cm").className).toBe("cm");
     expect(container.querySelector(".pn")).toBeNull();
+  });
+
+  test("die Demo-Pille entfällt mit echten Daten, die Pille zu den freigegebenen Quellen bleibt", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { HeroPills } = await import("../src/components/HeroPills");
+    const withDemo = renderToStaticMarkup(<HeroPills demo />);
+    const withoutDemo = renderToStaticMarkup(<HeroPills demo={false} />);
+
+    expect(withDemo).toContain("Demo · Beispieldaten");
+    expect(withoutDemo).not.toContain("Demo");
+    // Ohne Demo-Pille fehlt nur deren Element; Hülle und erste Pille bleiben unverändert.
+    expect(withDemo.startsWith(withoutDemo.slice(0, withoutDemo.lastIndexOf("</div>")))).toBe(true);
+    expect(withoutDemo.match(/class="pill"/g)).toHaveLength(1);
+  });
+});
+
+describe("Eingabefeld", () => {
+  test("zeigt bei Fokus den Verlaufscursor an der Einfügemarke und blendet ihn ohne Fokus oder bei Markierung aus", async () => {
+    const container = await renderApp("normal", 1000);
+    const input = element<HTMLInputElement>(container, ".cm input");
+    expect(container.querySelector(".caret")).toBeNull();
+
+    await act(async () => input.focus());
+    const caret = element(container, ".field .caret-line[aria-hidden='true'] .caret");
+    expect(caret.parentElement?.getAttribute("style")).toContain("translateX(0px)");
+    expect(element(container, ".caret-text").textContent).toBe("");
+
+    await typeInto(input, "Woran arbeitest du?");
+    expect(element(container, ".caret-text").textContent).toBe("Woran arbeitest du?");
+
+    await act(async () => {
+      input.setSelectionRange(5, 5);
+      input.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowLeft", bubbles: true }));
+    });
+    expect(element(container, ".caret-text").textContent).toBe("Woran");
+
+    await act(async () => {
+      input.setSelectionRange(0, 5);
+      input.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowLeft", shiftKey: true, bubbles: true }));
+    });
+    expect(container.querySelector(".caret")).toBeNull();
+
+    await act(async () => {
+      input.setSelectionRange(19, 19);
+      input.dispatchEvent(new Event("scroll"));
+    });
+    expect(element(container, ".caret-text").textContent).toBe("Woran arbeitest du?");
+
+    await act(async () => element<HTMLFormElement>(container, ".cm").requestSubmit());
+    expect(input.value).toBe("");
+    expect(element(container, ".caret-text").textContent).toBe("");
+    expect(element(container, ".cm").className).toBe("cm busy");
+
+    await act(async () => input.blur());
+    expect(container.querySelector(".caret")).toBeNull();
   });
 });
 
