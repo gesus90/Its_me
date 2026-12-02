@@ -112,7 +112,7 @@ In jedem Test gelten außerdem:
 | Falscher Schlüssel | Qdrant antwortet mit `401`, das Backend meldet `nicht-autorisiert` mit dem Hinweis auf `QDRANT_API_KEY` | ja |
 | Ausfall | An einer Adresse ohne Dienst endet der Start mit `1` und der Meldung `nicht-erreichbar` mit Adresse und Ursache, ohne den Schlüssel | nein |
 
-Ohne `QDRANT_URL`, etwa in `bun run coverage` auf dem Rechner, überspringt `bun test` die vier Fälle mit laufendem Dienst sichtbar („4 skip“). Der Ausfall läuft immer. Den Ausfall eines laufenden Dienstes zeigt zusätzlich `docker compose stop qdrant` mit anschließendem `docker compose run --rm --no-deps backend` (Exit-Code `1`). `tests/infrastructure.test.ts` prüft ohne Docker, dass `compose.yaml` und der CI-Job keinen Port veröffentlichen, dass nur das Backend im Netz von Qdrant hängt und dass Git und `.vercelignore` lokale Daten ausschließen.
+Ohne `QDRANT_URL`, etwa in `bun run coverage` auf dem Rechner, überspringt `bun test` die vier Fälle mit laufendem Dienst sichtbar („4 skip“). Der Ausfall läuft immer. Den Ausfall eines laufenden Dienstes zeigt zusätzlich `docker compose stop qdrant` mit anschließendem `docker compose run --rm --no-deps backend` (Exit-Code `1`). `tests/infrastructure.test.ts` prüft ohne Docker, dass `compose.yaml` und der CI-Job keinen Port veröffentlichen, dass nur das Backend im Netz von Qdrant hängt, dass Git und `.vercelignore` lokale Daten ausschließen und dass kein CI-Job Artefakte hochlädt. Außerdem gleicht er die Jobs des Workflows mit [Konfiguration.md](./Konfiguration.md), Abschnitt 7 ab.
 
 ### 5.2 Fehlende Tests
 

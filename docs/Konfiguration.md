@@ -91,7 +91,7 @@ Lokale Serverkonfiguration und lokale Daten sind ebenfalls ausgeschlossen (Absch
 
 ## 7. Continuous Integration (`.github/workflows/ci.yml`)
 
-Der Workflow **CI** läuft bei jedem `push` und `pull_request` mit minimalen Rechten (`contents: read`) in zwei Jobs.
+Der Workflow **CI** läuft bei jedem `push` und `pull_request` mit minimalen Rechten (`contents: read`) in drei Jobs.
 
 Job `check` auf `ubuntu-latest`:
 1. Repository auschecken (`actions/checkout@v4`)
@@ -116,6 +116,8 @@ Job `integration` im Container `oven/bun:1.4.5-slim`, höchstens 10 Minuten:
 4. Unit- und Integrationstests des Backends ausführen (`bun test ./server`). Mit `QDRANT_URL` aus dem Job laufen dabei auch die Fälle gegen die leere Instanz ([Tests.md](./Tests.md), Abschnitt 5.1)
 
 Der Job braucht keine Paketinstallation, weil das Backend nur Bun-eigene Schnittstellen nutzt. Images von Job und Service entsprechen `compose.yaml`, `tests/infrastructure.test.ts` gleicht beide ab. Bei einem Update von Bun oder Qdrant sind `package.json`, `compose.yaml` und `ci.yml` gemeinsam anzuheben.
+
+**Artefakte und Protokolle:** Kein Job lädt Artefakte hoch. Die Jobs nutzen nur `actions/checkout` und `oven-sh/setup-bun`, `tests/infrastructure.test.ts` hält das fest. `oven-sh/setup-bun` legt höchstens die Programmdatei von Bun im Cache ab. Der Checkout enthält nur versionierte Dateien, lokale Daten aus `.gitignore` gibt es in der CI also nicht. Die Qdrant-Instanz ist leer und wird mit dem Job verworfen. Die Protokolle enthalten die Meldung des Backends mit Version, Adresse und Zahl der Collections, die Testnamen und die Zugriffe auf Qdrant ohne Inhalte. Meldungen des Backends nennen den Schlüssel nie. Spuren und Berichte von Playwright entstehen nur unter `test-results/` im Arbeitsverzeichnis des Jobs und werden nicht hochgeladen.
 
 ## 8. Geschützte Testvorschau auf Vercel (`vercel.json`)
 

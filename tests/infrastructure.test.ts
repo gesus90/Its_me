@@ -43,6 +43,9 @@ const workflow = readYaml<Workflow>(".github/workflows/ci.yml");
 /** Muster für lokale Daten und Zugangsdaten, die weder in Git noch in ein Deployment gelangen. */
 const LOCAL_DATA_PATTERNS = [".env", ".env.*", "!.env.example", "/data/", "*.jsonl", "*.snapshot", "qdrant_storage/", "/storage/", "/snapshots/"];
 
+/** Zahlwörter, mit denen die Dokumentation die Zahl der CI-Jobs nennt. */
+const COUNT_WORDS: Record<string, number> = { zwei: 2, drei: 3, vier: 4, fünf: 5 };
+
 describe("Qdrant als interner Dienst (compose.yaml)", () => {
   test("es gibt genau Qdrant und das Backend, und kein Dienst veröffentlicht einen Port", () => {
     expect(Object.keys(compose.services).sort()).toEqual(["backend", "qdrant"]);
@@ -103,6 +106,23 @@ describe("Integration in der CI (.github/workflows/ci.yml)", () => {
     for (const entry of Object.values(workflow.jobs)) {
       for (const service of Object.values(entry.services ?? {})) expect(service.ports).toBeUndefined();
     }
+  });
+
+  // Ohne hochgeladene Artefakte bleibt von einem Lauf nur das Protokoll. So gelangen weder Qdrant-Daten noch Snapshots,
+  // Exporte oder Berichte mit Testdaten aus der CI hinaus. Jede weitere Action ist eine bewusste Entscheidung.
+  test("kein Job lädt Artefakte hoch: die CI nutzt nur den Checkout und die Einrichtung von Bun", () => {
+    const actions = Object.values(workflow.jobs).flatMap((entry) => entry.steps.flatMap((step) => (step.uses === undefined ? [] : [step.uses.split("@")[0]])));
+    expect(actions.length).toBeGreaterThan(0);
+    expect([...new Set(actions)].sort()).toEqual(["actions/checkout", "oven-sh/setup-bun"]);
+  });
+
+  test("docs/Konfiguration.md, Abschnitt 7 beschreibt genau die Jobs der CI", () => {
+    const docs = readFileSync(join(ROOT, "docs/Konfiguration.md"), "utf8");
+    const section = /^## 7\. [^\n]*\n([\s\S]*?)^## /m.exec(docs)?.[1] ?? "";
+    const jobs = Object.keys(workflow.jobs).sort();
+    expect(Array.from(section.matchAll(/^Job `([\w-]+)`/gm), (match) => match[1]).sort()).toEqual(jobs);
+    const count = /in (\p{L}+) Jobs/u.exec(section)?.[1] ?? "";
+    expect({ count, jobs: COUNT_WORDS[count] }).toEqual({ count, jobs: jobs.length });
   });
 });
 

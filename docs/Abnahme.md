@@ -421,8 +421,8 @@ Lokale Abnahme vom 3. Dezember 2026 für Qdrant als internen Dienst, die Verbind
 - **Start:** `docker compose up -d --wait qdrant`, danach `docker compose run --rm backend` und `docker compose run --rm backend bun test ./server`.
 - **Zugriff von außen:** Vom Rechner aus Anfragen an `127.0.0.1:6333` und an die Container-Adresse im Netz `qdrant-intern`, aus einem Container außerhalb des Netzes eine Anfrage an `http://qdrant:6333`.
 - **Ausfall:** `docker compose stop qdrant`, dann `docker compose run --rm --no-deps backend`. Außerdem ein falscher Schlüssel bei laufendem Dienst und ein Start ohne `QDRANT_URL`.
-- **CI-Job:** Der Job `integration` wurde mit denselben Images nachgestellt: Qdrant mit fiktivem Schlüssel und der Prüfung aus `--health-cmd` in einem eigenen Netz ohne Portfreigabe, das Backend in `oven/bun:1.4.5-slim` mit einem Abbild der versionierten Dateien.
-- **Lokale Daten:** Testdateien mit einem eindeutigen, fiktiven Inhalt unter `data/quellen/`, `data/exporte/`, `data/snapshots/`, `notizen/*.jsonl`, `qdrant_storage/`, `storage/`, `snapshots/` und in `.env.local`. Danach `git status`, `git check-ignore -v`, `git add -A --dry-run`, `git ls-files --others --ignored --exclude-from=.vercelignore` und `bun run build` mit Suche nach dem Inhalt und dem Schlüssel in `dist/`. Die Testdateien wurden danach gelöscht.
+- **CI-Job:** Der Job `integration` wurde mit denselben Images nachgestellt: Qdrant mit fiktivem Schlüssel und der Prüfung aus `--health-cmd` in einem eigenen Netz ohne Portfreigabe, das Backend in `oven/bun:1.4.5-slim` mit einem Abbild der versionierten Dateien (`git archive HEAD`), während die fiktiven Testdateien aus „Lokale Daten“ im Arbeitsbaum lagen. Danach wurden die Ausgabe des Jobs und das Protokoll von Qdrant nach dem Schlüssel und dem Testinhalt durchsucht und die verwendeten Actions in `ci.yml` geprüft.
+- **Lokale Daten:** Testdateien mit einem eindeutigen, fiktiven Inhalt unter `data/quellen/`, `data/exporte/`, `data/snapshots/`, `notizen/*.jsonl`, `qdrant_storage/`, `storage/`, `snapshots/` und in `.env.local`. Danach `git status`, `git check-ignore -v`, `git add -A --dry-run`, `git ls-files --others --ignored --exclude-from=.vercelignore` und `bun run build` in ein zuvor gelöschtes `dist/` mit Suche nach dem Inhalt und dem Schlüssel. Die Testdateien wurden danach gelöscht.
 
 ### 11.2 Ergebnis
 
@@ -434,6 +434,7 @@ Lokale Abnahme vom 3. Dezember 2026 für Qdrant als internen Dienst, die Verbind
 | Integrationstest | `docker compose run --rm backend bun test ./server`: 45 Tests bestanden, keiner übersprungen, darunter die fünf Fälle aus [Tests.md](./Tests.md), Abschnitt 5.1 | bestanden |
 | Ausfall | Gestopptes Qdrant: `Backend: Qdrant-Prüfung fehlgeschlagen (nicht-erreichbar). Qdrant unter http://qdrant:6333 ist nicht erreichbar (TypeError: getaddrinfo EAI_AGAIN qdrant).`, Exit-Code `1`. Falscher Schlüssel: `nicht-autorisiert` mit `HTTP 401`, Exit-Code `1`. Ohne `QDRANT_URL`: `Konfiguration unvollständig`, Exit-Code `2`. Keine Meldung enthält den Schlüssel | bestanden |
 | CI-Job nachgestellt | Qdrant meldet `healthy`, keine Portfreigabe. `bun server/main.ts` endet mit `0`, `bun test ./server` mit 45 bestandenen Tests ohne übersprungene | bestanden |
+| CI-Artefakte und Protokolle | Kein Job lädt Artefakte hoch, `ci.yml` nutzt nur `actions/checkout` und `oven-sh/setup-bun`. Das Abbild der versionierten Dateien enthält weder `data/` noch eine der Testdateien. Ausgabe des Jobs und Protokoll von Qdrant enthalten weder den Schlüssel noch den Testinhalt. Qdrant protokollierte nur lesende Zugriffe auf `/collections` (`200`, mit falschem Schlüssel `401`) | bestanden |
 | Git | `git status` zeigt keine der Testdateien, `git check-ignore -v` nennt für jede die greifende Regel aus `.gitignore`, `git add -A --dry-run` nimmt keine auf. `.env.example` bleibt versioniert | bestanden |
 | Build und Deployment | `dist/` enthält weder den Testinhalt noch den Schlüssel aus `.env` noch JSONL-, Snapshot- oder `.env`-Dateien. `.vercelignore` erfasst alle Testdateien und `.env`, nicht aber `.env.example` | bestanden |
 | Datenspeicher | Die Volumes `its-me_qdrant-storage` und `its-me_qdrant-snapshots` liegen im Datenverzeichnis von Docker, außerhalb des Git-Arbeitsbaums | bestanden |
@@ -443,6 +444,7 @@ Lokale Abnahme vom 3. Dezember 2026 für Qdrant als internen Dienst, die Verbind
 
 - **Isoliertes Netz:** Ohne die Option `isolated` hätte die Bridge eine Adresse auf dem Rechner, und Prozesse auf dem Rechner erreichten Qdrant über die Container-Adresse. Im ersten Durchlauf war das so, `/collections` antwortete dann mit `401`. Seit der Option ist auch das ausgeschlossen. Der Schlüssel bleibt als zweite Sicherung.
 - **CI auf GitHub:** Der Job `integration` wurde lokal nachgestellt. Sein erster Lauf auf GitHub Actions folgt mit dem nächsten Push.
+- **Alte Dateien in `dist/`:** `bun run build` leert `dist/` nicht. Dateien früherer Builds bleiben dort liegen, bis `dist/` gelöscht wird. Sie enthalten nur gebaute Seiten, aber die Suche nach Testinhalten ist nur in einem frisch erzeugten `dist/` aussagekräftig. Die CI baut immer in einen frischen Checkout.
 - **Antworten ohne Schlüssel:** Qdrant gibt `/`, `/healthz`, `/livez` und `/readyz` ohne Schlüssel heraus. Sie enthalten Name, Version und Zustand, keine Inhalte.
 
 ### 11.4 Abnahme wiederholen
@@ -450,4 +452,5 @@ Lokale Abnahme vom 3. Dezember 2026 für Qdrant als internen Dienst, die Verbind
 1. Die Schritte aus [Konfiguration.md](./Konfiguration.md), Abschnitt 10.5 ausführen.
 2. `docker port its-me-qdrant-1` gibt nichts aus, `curl -m 3 http://127.0.0.1:6333/` scheitert.
 3. Testdateien unter `data/` und eine Datei `*.jsonl` an anderer Stelle anlegen. `git status` zeigt sie nicht, `git check-ignore -v <Pfad>` nennt die Regel.
-4. `bun run build` ausführen und `dist/` nach dem Inhalt der Testdateien durchsuchen: kein Treffer. Danach die Testdateien löschen.
+4. `dist/` löschen, `bun run build` ausführen und `dist/` nach dem Inhalt der Testdateien durchsuchen: kein Treffer. Danach die Testdateien löschen.
+5. In `.github/workflows/ci.yml` prüfen, dass kein Schritt Artefakte hochlädt. `bun test ./tests/infrastructure.test.ts` hält das fest.
