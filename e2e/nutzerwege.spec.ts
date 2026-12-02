@@ -551,6 +551,62 @@ test.describe("Tastaturbedienung", () => {
   });
 });
 
+test.describe("Erfahrungen", () => {
+  const BLOCKS = ["Chat-Oberfläche", "Aufbau der Single-Page-Anwendung", "Backend und Qdrant", "RAG-Funktionen", "Prüfung"];
+  const STATES = ["Umgesetzt und geprüft", "Umgesetzt und geprüft", "Noch nicht umgesetzt", "Geplant", "Umgesetzt und geprüft"];
+
+  test("ist per Tastatur aus dem Hauptmenü erreichbar und zeigt Werdegang, Fähigkeiten und Arbeitsproben unter „/“", async ({ page, baseURL }) => {
+    await openStartPage(page);
+    const nav = navigation(page);
+    const menuItem = nav.getByRole("button", { name: "Erfahrungen", exact: true });
+    await expect(menuItem).toBeInViewport({ ratio: 1 });
+    const historyLength = await page.evaluate(() => history.length);
+
+    // Vom Seitenanfang mit Tab über Chat, Profil und Projekte zum Menüpunkt, dann mit Enter wählen.
+    await tabTo(page, () => document.activeElement?.closest("nav") !== null && document.activeElement?.textContent === "Erfahrungen");
+    await expect(menuItem).toBeFocused();
+    expect(await menuItem.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe("none");
+    await page.keyboard.press("Enter");
+
+    const view = visibleView(page);
+    await expect(view).toHaveAttribute("data-view", "erfahrungen");
+    await expect(menuItem).toHaveAttribute("aria-current", "page");
+    await expect(menuItem).toBeFocused();
+    await expect(view.getByRole("heading", { level: 1, name: "Erfahrungen" })).toBeInViewport();
+    await expect(view.getByRole("heading", { level: 2 })).toHaveText(["Werdegang", "Fähigkeiten", "Arbeitsproben"]);
+    await expect(view.locator(".stations .sc b")).toHaveText(["Stationen folgen"]);
+
+    // Die Website ist die erste Arbeitsprobe; Backend und Qdrant stehen als nicht umgesetzt, Suche und Modellantworten als geplant.
+    const sample = view.getByRole("article", { name: "Its me!" });
+    await expect(sample.locator(".cat").first()).toHaveText("Arbeitsprobe 1 · Diese Website");
+    await expect(sample.getByRole("heading", { level: 4 })).toHaveText(BLOCKS);
+    await expect(sample.locator(".blk .tag")).toHaveText(STATES);
+    const backend = sample.locator(".blk.offen");
+    await expect(backend).toContainText("Stand: Es gibt noch kein Backend und keine Verbindung zu Qdrant.");
+    await expect(backend).toContainText("Aufgaben des Backends:");
+    await expect(backend).toContainText("Zweck von Qdrant: Qdrant ist eine Vektordatenbank.");
+    await expect(sample.locator(".blk.geplant")).toContainText("Suche und Modellantworten sind noch nicht verfügbar");
+    await expectNoHorizontalOverflow(page);
+
+    // Eine Fähigkeit per Tastatur wählen und mit einem zweiten Druck wieder abwählen.
+    const skill = view.getByRole("button", { name: "Tests und CI", exact: true });
+    await tabTo(page, () => document.activeElement?.classList.contains("skill") === true && document.activeElement.textContent === "Tests und CI");
+    await expect(skill).toBeInViewport();
+    await page.keyboard.press(" ");
+    await expect(skill).toHaveAttribute("aria-pressed", "true");
+    await expect(sample.getByRole("heading", { level: 4 })).toHaveText(["Prüfung"]);
+    await expect(view.locator(".skill-hint")).toHaveText("„Tests und CI“ zeigt sich in 1 Abschnitt der Arbeitsproben.");
+    await page.keyboard.press("Enter");
+    await expect(skill).toHaveAttribute("aria-pressed", "false");
+    await expect(view.getByRole("button", { name: "Alle", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(sample.getByRole("heading", { level: 4 })).toHaveText(BLOCKS);
+    await expectNoHorizontalOverflow(page);
+
+    expect(page.url()).toBe(`${baseURL}/`);
+    expect(await page.evaluate(() => history.length)).toBe(historyLength);
+  });
+});
+
 test.describe("Fehlerzustände", () => {
   test("„fehler“ zeigt einen Fehler, „Erneut versuchen“ liefert die Antwort und setzt den Fokus ins Eingabefeld", async ({ page, baseURL }) => {
     await openStartPage(page, "?zustand=fehler");
@@ -811,6 +867,9 @@ test.describe("ohne JavaScript", () => {
     await expect(page.locator(".view")).toHaveCount(5);
     for (const view of await page.locator(".view").all()) await expect(view).toBeVisible();
     await expect(page.getByText("Der Chat braucht JavaScript.")).toBeVisible();
+    const experience = page.locator('[data-view="erfahrungen"]');
+    await expect(experience.getByRole("heading", { level: 2, name: "Werdegang" })).toBeVisible();
+    await expect(experience.getByText("Zweck von Qdrant: Qdrant ist eine Vektordatenbank.")).toBeVisible();
     await expect(navigation(page)).toBeHidden();
     await expect(page.getByRole("textbox", { name: "Frage stellen" })).toBeHidden();
     await expectNoHorizontalOverflow(page);

@@ -22,11 +22,11 @@ export function ExperienceView({ busy, onAsk }: ExperienceViewProps) {
       <p className="eyebrow">Erfahrungen · Lebenslauf</p>
       <h1 id="erfahrungen-title">Erfahrungen</h1>
       <p className="lead">
-        Lebenslauf mit Stationen, Fähigkeiten und Arbeitsproben. Fähigkeiten stehen hier nicht als bloße Liste, sondern an den Arbeitsproben, an denen
+        Lebenslauf mit Werdegang, Fähigkeiten und Arbeitsproben. Fähigkeiten stehen hier nicht als bloße Liste, sondern an den Arbeitsproben, an denen
         sie sich zeigen.
       </p>
 
-      <h2 className="sub">Stationen</h2>
+      <h2 className="sub">Werdegang</h2>
       <ol className="stations">
         {STATIONS.map((station) => (
           <li key={station.id} className="sc">

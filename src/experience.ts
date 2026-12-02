@@ -58,7 +58,7 @@ export const WORK_SAMPLES: WorkSample[] = [
     eyebrow: "Arbeitsprobe 1 · Diese Website",
     title: "Its me!",
     summary:
-      "Meine erste Arbeitsprobe ist diese Website mit einem Chat als Startseite. Hier steht kurz, was ich umgesetzt habe, wie die Single-Page-Anwendung und die serverseitige Anbindung aufgebaut sind und wie ich alles prüfe.",
+      "Meine erste Arbeitsprobe ist diese Website mit einem Chat als Startseite. Hier steht kurz, was ich umgesetzt habe, wie die Single-Page-Anwendung aufgebaut ist, welche Aufgaben das Backend übernehmen soll, wofür Qdrant gedacht ist und wie ich alles prüfe.",
     blocks: [
       {
         id: "oberflaeche",
@@ -75,19 +75,20 @@ export const WORK_SAMPLES: WorkSample[] = [
         title: "Aufbau der Single-Page-Anwendung",
         status: "umgesetzt",
         paragraphs: [
-          "Alles liegt auf einer einzigen Seite unter der Adresse „/“. Chat, Profil, Projekte, Erfahrungen und Kontakt wechseln innerhalb der Seite, die Adresse bleibt dabei gleich.",
-          "Bun bündelt React und TypeScript. Beim Build wird die Oberfläche einmal vorgerendert, sodass die ausgelieferte index.html Profil, Projekte und Erfahrungen schon ohne JavaScript enthält. Im Browser übernimmt React dieses HTML und macht den Chat interaktiv.",
+          "Alles liegt auf einer einzigen Seite unter der Adresse „/“. Chat, Profil, Projekte, Erfahrungen und Kontakt wechseln innerhalb der Seite, die Adresse bleibt dabei gleich und der Browserverlauf bekommt keinen neuen Eintrag.",
+          "Bun bündelt React und TypeScript. Beim Build wird die Oberfläche einmal vorgerendert, sodass die ausgelieferte index.html Profil, Projekte, Erfahrungen und Kontakt schon ohne JavaScript enthält. Im Browser übernimmt React dieses HTML und macht den Chat interaktiv.",
           "Schriften kommen vom eigenen Server. Es gibt kein Tracking, keine Anfragen an Dritte und keine Speicherung des Chatverlaufs.",
         ],
         skills: ["architektur", "frontend", "datenschutz"],
       },
       {
         id: "backend",
-        title: "Serverseitige Anbindung",
+        title: "Backend und Qdrant",
         status: "offen",
         paragraphs: [
           "Stand: Es gibt noch kein Backend und keine Verbindung zu Qdrant. Die Seite wird rein statisch ausgeliefert, der Chat antwortet ausschließlich aus Demo-Daten im Browser.",
-          "Vorgesehen: Ein eigenes Backend verbindet sich über eine serverseitig konfigurierte Adresse mit Qdrant als interner Vektordatenbank. Der Browser greift nie direkt auf Qdrant zu. Die Seite bleibt auch ohne laufenden Qdrant-Dienst baubar und nutzbar.",
+          "Aufgaben des Backends: Es soll die Fragen aus dem Chat entgegennehmen, in Qdrant die passenden Abschnitte aus den freigegebenen Quellen suchen und die Antwort mit ihren Quellen an den Browser zurückgeben. Die Adresse von Qdrant und alle Zugangsdaten stehen nur in der Konfiguration des Servers. Der Browser greift nie direkt auf Qdrant zu.",
+          "Zweck von Qdrant: Qdrant ist eine Vektordatenbank. Sie soll die freigegebenen Quellen als Vektoren ablegen, damit das Backend zu einer Frage die inhaltlich passenden Abschnitte findet, auch wenn die Frage andere Wörter verwendet. Der Dienst soll nur intern für das Backend erreichbar sein, seine Wissensbasis bleibt zu Beginn leer. Die Seite bleibt auch ohne laufenden Qdrant-Dienst baubar und nutzbar.",
         ],
         skills: ["architektur", "datenschutz"],
       },
@@ -96,7 +97,7 @@ export const WORK_SAMPLES: WorkSample[] = [
         title: "RAG-Funktionen",
         status: "geplant",
         paragraphs: [
-          "Später soll der Chat nur aus freigegebenen Quellen antworten und jede Aussage mit Quellen belegen. Suche und Modellantworten sind noch nicht verfügbar, eine Wissensbasis gibt es noch nicht.",
+          "Später soll der Chat nur aus freigegebenen Quellen antworten: Ein Sprachmodell formuliert die Antwort dann ausschließlich aus den Abschnitten, die das Backend in Qdrant gefunden hat, und belegt jede Aussage mit Quellen. Suche und Modellantworten sind noch nicht verfügbar, eine Wissensbasis gibt es noch nicht.",
           "Vorher werden die Datenquellen ausgewählt und Datenflüsse, Speicherdauer und Hosting geprüft.",
         ],
         skills: ["architektur", "datenschutz"],
@@ -106,8 +107,9 @@ export const WORK_SAMPLES: WorkSample[] = [
         title: "Prüfung",
         status: "umgesetzt",
         paragraphs: [
-          "Jede Änderung durchläuft ESLint, die strenge TypeScript-Prüfung, Frontend-Tests in Happy DOM mit vollständiger Zeilen- und Funktionsabdeckung und den statischen Build, lokal und im CI-Workflow auf GitHub Actions.",
-          "Die Oberfläche wird auf Smartphone, Tablet und Desktop mit Maus und Tastatur sowie mit und ohne JavaScript abgenommen.",
+          "Jede Änderung durchläuft ESLint, die strenge TypeScript-Prüfung, Unit- und Komponententests in Happy DOM und den statischen Build. Die Tests decken den Anwendungscode zu 100 % ab, gemessen an Anweisungen, Verzweigungen, Funktionen und Zeilen.",
+          "Browsertests mit Playwright in Chromium prüfen den gebauten Stand auf Smartphone, Tablet hoch und quer sowie Desktop: Navigation per Maus und Tastatur, Chat, Quellenpanel, Fehlerzustände, reduzierte Bewegung und die Seite ohne JavaScript. Jede Anfrage an einen fremden Server lässt sie scheitern.",
+          "Alle Prüfungen laufen lokal und stehen als CI-Workflow für GitHub Actions bereit, der bei jedem Push startet.",
           "Build, Tests und Seite brauchen kein Backend. Tests stellen sicher, dass der Anwendungscode keine Netzwerkanfragen stellt und weder Build noch Seite Umgebungsvariablen oder Dienstadressen erwarten.",
         ],
         skills: ["tests", "barrierefreiheit", "responsive"],

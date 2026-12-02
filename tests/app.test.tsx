@@ -466,14 +466,15 @@ describe("Erfahrungen", () => {
     return Array.from(view.querySelectorAll(".blk h4")).map((title) => title.textContent);
   }
 
-  test("zeigt Stationen, Fähigkeiten und die Website „Its me!“ als erste Arbeitsprobe mit unterschiedenem Stand", async () => {
+  test("zeigt Werdegang, Fähigkeiten und die Website „Its me!“ als erste Arbeitsprobe mit unterschiedenem Stand", async () => {
     const { view } = await openExperience();
 
-    expect(Array.from(view.querySelectorAll("h2")).map((title) => title.textContent)).toEqual(["Stationen", "Fähigkeiten", "Arbeitsproben"]);
+    expect(Array.from(view.querySelectorAll("h2")).map((title) => title.textContent)).toEqual(["Werdegang", "Fähigkeiten", "Arbeitsproben"]);
+    expect(element(view, ".lead").textContent).toStartWith("Lebenslauf mit Werdegang, Fähigkeiten und Arbeitsproben.");
     expect(element(view, ".stations .cat").textContent).toBe("Platzhalter");
     expect(element(view, ".sample h3").textContent).toBe("Its me!");
     expect(element(view, ".sample .cat").textContent).toBe("Arbeitsprobe 1 · Diese Website");
-    expect(blockTitles(view)).toEqual(["Chat-Oberfläche", "Aufbau der Single-Page-Anwendung", "Serverseitige Anbindung", "RAG-Funktionen", "Prüfung"]);
+    expect(blockTitles(view)).toEqual(["Chat-Oberfläche", "Aufbau der Single-Page-Anwendung", "Backend und Qdrant", "RAG-Funktionen", "Prüfung"]);
     expect(Array.from(view.querySelectorAll(".blk")).map((block) => [block.className, element(block, ".tag").textContent])).toEqual([
       ["blk umgesetzt", "Umgesetzt und geprüft"],
       ["blk umgesetzt", "Umgesetzt und geprüft"],
@@ -483,7 +484,9 @@ describe("Erfahrungen", () => {
     ]);
     const backend = element(view, ".blk.offen");
     expect(backend.textContent).toContain("Stand: Es gibt noch kein Backend und keine Verbindung zu Qdrant.");
+    expect(backend.textContent).toContain("Aufgaben des Backends: Es soll die Fragen aus dem Chat entgegennehmen");
     expect(backend.textContent).toContain("Der Browser greift nie direkt auf Qdrant zu.");
+    expect(backend.textContent).toContain("Zweck von Qdrant: Qdrant ist eine Vektordatenbank.");
     expect(element(view, ".blk.geplant").textContent).toContain("Suche und Modellantworten sind noch nicht verfügbar");
     expect(element(view, ".blk .uses").textContent).toBe("Fähigkeiten: React und TypeScriptResponsive GestaltungBarrierefreiheit");
   });
@@ -503,7 +506,7 @@ describe("Erfahrungen", () => {
     expect(hint.textContent).toBe("„Tests und CI“ zeigt sich in 1 Abschnitt der Arbeitsproben.");
 
     await click(buttonByText(skills, "Architektur"));
-    expect(blockTitles(view)).toEqual(["Aufbau der Single-Page-Anwendung", "Serverseitige Anbindung", "RAG-Funktionen"]);
+    expect(blockTitles(view)).toEqual(["Aufbau der Single-Page-Anwendung", "Backend und Qdrant", "RAG-Funktionen"]);
     expect(hint.textContent).toBe("„Architektur“ zeigt sich in 3 Abschnitten der Arbeitsproben.");
 
     await click(buttonByText(skills, "Architektur"));

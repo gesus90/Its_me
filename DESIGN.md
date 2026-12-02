@@ -257,13 +257,13 @@ Die Schwellen stehen wie alle Breitenregeln in Container Queries auf `app`. Das 
 
 ## 8. Erfahrungen
 
-Der Bereich **Erfahrungen** ist ein interaktiver Lebenslauf mit Platz für freigegebene Stationen, Fähigkeiten und Arbeitsproben. Fähigkeiten stehen nicht als bloße Liste, sondern an den Abschnitten der Arbeitsproben, die sie belegen. Inhalte stehen in `src/experience.ts`, die Ansicht in `src/components/ExperienceView.tsx`.
+Der Bereich **Erfahrungen** ist ein interaktiver Lebenslauf mit Platz für den freigegebenen Werdegang, Fähigkeiten und Arbeitsproben. Er ist auf allen Zielgrößen über den gleichnamigen Punkt der Hauptnavigation erreichbar, mit Maus, Touch und Tastatur (Tab, Enter oder Leertaste); die Adresse bleibt `/`. Fähigkeiten stehen nicht als bloße Liste, sondern an den Abschnitten der Arbeitsproben, die sie belegen. Inhalte stehen in `src/experience.ts`, die Ansicht in `src/components/ExperienceView.tsx`.
 
 ### 8.1 Aufbau
 
 - **Kopf:** Eyebrow „Erfahrungen · Lebenslauf“, Überschrift `h1` und Einleitung wie bei den übrigen Bereichen (`.sec`).
-- **Zwischenüberschriften (`.sub`):** `h2` „Stationen“, „Fähigkeiten“, „Arbeitsproben“ in `Outfit` `700` `22px` / `28px`, Abstand `40px` nach oben und `14px` nach unten.
-- **Stationen:** Liste im Stil der Bereichskarten (`.sc`). Solange keine Stationen freigegeben sind, steht dort ein Eintrag, der als „Platzhalter“ gekennzeichnet ist. Persönliche Angaben erscheinen erst nach Freigabe durch den Seitenverantwortlichen.
+- **Zwischenüberschriften (`.sub`):** `h2` „Werdegang“, „Fähigkeiten“, „Arbeitsproben“ in `Outfit` `700` `22px` / `28px`, Abstand `40px` nach oben und `14px` nach unten.
+- **Werdegang:** Liste der Stationen im Stil der Bereichskarten (`.sc`, Liste `.stations`). Solange keine Stationen freigegeben sind, steht dort ein Eintrag, der als „Platzhalter“ gekennzeichnet ist. Persönliche Angaben erscheinen erst nach Freigabe durch den Seitenverantwortlichen.
 - **Fähigkeiten (`.skills`):** Gruppe von Schaltflächen (`role="group"`) mit „Alle“ und je einer Schaltfläche pro Fähigkeit. Höhe mindestens `36px`, Innenabstand `0 14px`, `border-radius: 999px`, Rahmen `--border`, Text `--mfg` `14px` / `600`. Die gewählte Schaltfläche (`aria-pressed="true"`) hat Rahmen `--primary`, Hintergrund `--ps` und Text `--fg`. Darunter erklärt eine höfliche Live-Region (`.skill-hint`, `--mfg`, `14px` / `20px`) die Auswahl.
 - **Arbeitsproben (`.sample`):** Karte mit Hintergrund `--surface`, Rahmen `1px` `--border`, `border-radius: 18px`, Innenabstand `18px 20px 6px` (unter `560px` App-Breite `14px 16px 4px`). Kategorie in `Geist Mono`, Titel `h3` in `Outfit` `700` `22px` / `28px`, Zusammenfassung in `--mfg`.
 - **Abschnitte (`.blk`):** Durch eine Linie `--border` getrennt, Titel `h4` in `Outfit` `700` `16px` / `22px`, darunter der Stand als Tag und die Absätze. Am Ende stehen die belegten Fähigkeiten als Marken (`.use`, `Geist Mono` `500` `11px` / `18px`, Hintergrund `--muted`, Text `--mfg`).
@@ -278,7 +278,19 @@ Jeder Abschnitt nennt seinen Stand ausdrücklich als Text, die Farbe hebt ihn nu
 | `offen` | „Noch nicht umgesetzt“ | `--mfg` |
 | `geplant` | „Geplant“ | `--ph` |
 
-Die erste Arbeitsprobe ist die Website „Its me!“ selbst. Ihre Zusammenfassung nennt in der Ich-Form der Seite, was umgesetzt ist, wie Single-Page-Anwendung und serverseitige Anbindung aufgebaut sind und wie geprüft wird. Einen Namen oder andere persönliche Angaben enthält sie nicht, solange sie nicht freigegeben sind. Nur die Chat-Oberfläche, der Aufbau der Single-Page-Anwendung und die Prüfung gelten als umgesetzt. Der Abschnitt „Prüfung“ nennt auch, dass Build, Tests und Seite ohne Backend auskommen. Die serverseitige Anbindung an Qdrant ist „Noch nicht umgesetzt“: Der Text nennt zuerst den Stand (kein Backend, keine Verbindung zu Qdrant) und danach, was vorgesehen ist. RAG-Funktionen sind „Geplant“. Suche und Modellantworten werden nicht als verfügbar dargestellt.
+Die erste Arbeitsprobe ist die Website „Its me!“ selbst. Ihre Zusammenfassung nennt in der Ich-Form der Seite, was umgesetzt ist, wie die Single-Page-Anwendung aufgebaut ist, welche Aufgaben das Backend übernehmen soll, wofür Qdrant gedacht ist und wie geprüft wird. Einen Namen oder andere persönliche Angaben enthält sie nicht, solange sie nicht freigegeben sind.
+
+| Abschnitt | Stand | Inhalt |
+| :--- | :--- | :--- |
+| Chat-Oberfläche | „Umgesetzt und geprüft“ | Klickbarer Chat mit Demo-Antworten, Quellen, Zuständen, Hintergrund und Lebenslauf |
+| Aufbau der Single-Page-Anwendung | „Umgesetzt und geprüft“ | Eine Seite unter `/` ohne Verlaufseinträge, Bun-Build mit vorgerendertem HTML, Übernahme durch React, keine Anfragen an Dritte |
+| Backend und Qdrant | „Noch nicht umgesetzt“ | Drei Absätze in fester Reihenfolge: zuerst „Stand:“ (kein Backend, keine Verbindung zu Qdrant, Demo-Daten im Browser), dann „Aufgaben des Backends:“ (Fragen entgegennehmen, passende Abschnitte in Qdrant suchen, Antwort mit Quellen zurückgeben, Adresse und Zugangsdaten nur serverseitig, kein direkter Zugriff des Browsers), dann „Zweck von Qdrant:“ (Vektordatenbank für die freigegebenen Quellen, findet inhaltlich passende Abschnitte, nur intern erreichbar, Wissensbasis zu Beginn leer, Seite ohne laufenden Dienst baubar und nutzbar) |
+| RAG-Funktionen | „Geplant“ | Antworten eines Sprachmodells nur aus den gefundenen Abschnitten mit Quellen. Der Text sagt ausdrücklich, dass Suche und Modellantworten noch nicht verfügbar sind und es noch keine Wissensbasis gibt |
+| Prüfung | „Umgesetzt und geprüft“ | ESLint, TypeScript, Unit- und Komponententests mit 100 % Abdeckung, Browsertests mit Playwright auf den vier Zielgrößen, CI-Workflow für GitHub Actions, Build und Seite ohne Backend |
+
+- Was als umgesetzt gilt, erwähnt weder Qdrant noch Vektoren, RAG oder Modellantworten. Für Backend, Qdrant und RAG werden Suche und Modellantworten nicht als verfügbar dargestellt, auch nicht für eine leere Qdrant-Instanz.
+- Der Abschnitt „Prüfung“ nennt nur Prüfungen, die Skripte, Schwellen und CI-Workflow tatsächlich einrichten. `tests/chat.test.ts` gleicht den Text mit `package.json`, `scripts/coverage-config.mjs`, `playwright.config.ts` und `.github/workflows/ci.yml` ab.
+- Ändert sich der Stand, etwa durch ein Backend unter `server/` oder eine Verbindung zu Qdrant, wird der Abschnitt im selben Commit angepasst und erst nach bestandener Prüfung auf „Umgesetzt und geprüft“ gesetzt.
 
 ### 8.3 Bedienung
 

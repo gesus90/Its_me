@@ -33,7 +33,7 @@ bun run build
 bun run test:e2e
 ```
 
-`bun run coverage` misst Frontend und Backend getrennt mit Anweisungen, Verzweigungen, Funktionen und Zeilen und verlangt je Bereich 100 %. `bun run test:e2e` prüft Navigation, Chat, Quellenansicht, Tastaturbedienung, Fehlerzustände und reduzierte Bewegung auf Smartphone, Tablet und Desktop. Playwright braucht dafür einmalig den Browser (`bunx playwright install --only-shell chromium`). Details stehen in [docs/Tests.md](./docs/Tests.md).
+`bun run coverage` misst Frontend und Backend getrennt mit Anweisungen, Verzweigungen, Funktionen und Zeilen und verlangt je Bereich 100 %. `bun run test:e2e` prüft Navigation, Erfahrungen, Chat, Quellenansicht, Tastaturbedienung, Fehlerzustände und reduzierte Bewegung auf Smartphone, Tablet und Desktop. Playwright braucht dafür einmalig den Browser (`bunx playwright install --only-shell chromium`). Details stehen in [docs/Tests.md](./docs/Tests.md).
 
 Der statische Build liegt anschließend in `dist/`. `dist/index.html` enthält die vorgerenderte Startseite mit Profil, Projekten, Erfahrungen und Kontakt, im Browser übernimmt React das HTML und macht den Chat interaktiv. Für die Prüfung mit und ohne JavaScript liefert `bun run preview` den Build unter `http://127.0.0.1:4174` aus, andere Pfade ergeben `404`. Der Entwicklungsserver rendert die Seite dagegen erst im Browser.
 
@@ -51,14 +51,14 @@ Die Vorlage enthält keine persönlichen Angaben. So entsteht daraus die eigene 
    ```
 
 2. Den Paketnamen in `package.json` (Vorgabe `its-me`) sowie Dokumenttitel und Beschreibung in `index.html` (Vorgabe „Its me! – …“) anpassen.
-3. Beispielfragen, Demo-Antworten, Quellen und die Bereiche Profil, Projekte und Kontakt in `src/demoData.ts`, Stationen, Fähigkeiten und Arbeitsproben in `src/experience.ts` durch eigene, freigegebene Inhalte ersetzen. Mit echten Inhalten `USES_DEMO_DATA` in `src/demoData.ts` auf `false` setzen, dann entfällt die Pille „Demo · Beispieldaten“.
+3. Beispielfragen, Demo-Antworten, Quellen und die Bereiche Profil, Projekte und Kontakt in `src/demoData.ts`, Werdegang (Stationen), Fähigkeiten und Arbeitsproben in `src/experience.ts` durch eigene, freigegebene Inhalte ersetzen. Mit echten Inhalten `USES_DEMO_DATA` in `src/demoData.ts` auf `false` setzen, dann entfällt die Pille „Demo · Beispieldaten“.
 4. Die Tests unter `tests/` und `e2e/` an die eigenen Inhalte anpassen, vor allem `tests/document.test.ts` (Titel und Beschreibung), `tests/template.test.ts` (Name der Vorlage), `tests/app.test.tsx`, `tests/chat.test.ts` und `e2e/nutzerwege.spec.ts`. Danach alle Prüfungen aus dem Abschnitt oben ausführen.
 5. Zugangsdaten, private Rohdaten (etwa für eine spätere Wissensbasis) und maschinenspezifische Pfade nicht einchecken.
 6. Für eine geschützte Vorschau in Vercel nur den eigenen Klon freigeben (Abschnitt „Geschützte Testvorschau“).
 
 ## Klickbarer Prototyp
 
-Die Startseite öffnet als Chat im Dark Mode. Die Navigation führt innerhalb derselben Seite zu Chat, Profil, Projekten, Erfahrungen und Kontakt, die Adresse bleibt dabei `/`. Die Navigationspunkte sind Schaltflächen und lassen sich mit Tab, Enter und Leertaste bedienen. Unter „Erfahrungen“ steht ein interaktiver Lebenslauf: Eine gewählte Fähigkeit zeigt die Abschnitte der Arbeitsproben, die sie belegen. Erste Arbeitsprobe ist diese Website, mit getrennt ausgewiesenem Stand für umgesetzte, offene und geplante Teile ([DESIGN.md](./DESIGN.md), Abschnitt 8). Beispielfragen und freie Eingaben liefern Demo-Antworten aus `src/demoData.ts`. Zitatnummern und Quellenkarten öffnen das Quellenpanel. Im Hintergrund bewegen sich drei weiche Farbflächen langsam per CSS, bei reduzierter Bewegung stehen sie still ([DESIGN.md](./DESIGN.md), Abschnitt 7). Es gibt kein Tracking, keine Speicherung des Chatverlaufs und keine Anfragen an ein Sprachmodell.
+Die Startseite öffnet als Chat im Dark Mode. Die Navigation führt innerhalb derselben Seite zu Chat, Profil, Projekten, Erfahrungen und Kontakt, die Adresse bleibt dabei `/`. Die Navigationspunkte sind Schaltflächen und lassen sich mit Tab, Enter und Leertaste bedienen. Unter „Erfahrungen“ steht ein interaktiver Lebenslauf: Eine gewählte Fähigkeit zeigt die Abschnitte der Arbeitsproben, die sie belegen. Erste Arbeitsprobe ist diese Website: Sie erklärt den Aufbau der Single-Page-Anwendung, die vorgesehenen Aufgaben des Backends und den Zweck von Qdrant und weist den Stand für umgesetzte, offene und geplante Teile getrennt aus. Backend und Qdrant gibt es noch nicht, Suche und Modellantworten sind nicht verfügbar ([DESIGN.md](./DESIGN.md), Abschnitt 8). Beispielfragen und freie Eingaben liefern Demo-Antworten aus `src/demoData.ts`. Zitatnummern und Quellenkarten öffnen das Quellenpanel. Im Hintergrund bewegen sich drei weiche Farbflächen langsam per CSS, bei reduzierter Bewegung stehen sie still ([DESIGN.md](./DESIGN.md), Abschnitt 7). Es gibt kein Tracking, keine Speicherung des Chatverlaufs und keine Anfragen an ein Sprachmodell.
 
 Freie Eingaben ohne passendes Stichwort zeigen den Zustand „Keine passende Quelle“. Über den URL-Parameter `zustand` lassen sich die Zustände für jede Frage erzwingen.
 

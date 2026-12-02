@@ -119,20 +119,74 @@ describe("Lebenslauf unter Erfahrungen", () => {
 
   test("die Website „Its me!“ ist die erste Arbeitsprobe und trennt den tatsächlichen Stand der Qdrant-Anbindung von geplanten RAG-Funktionen", () => {
     expect(WORK_SAMPLES[0].title).toBe("Its me!");
-    // Die Zusammenfassung nennt, was umgesetzt ist, wie SPA und serverseitige Anbindung aufgebaut sind und wie geprüft wird.
+    // Die Zusammenfassung nennt, was umgesetzt ist, wie die SPA aufgebaut ist, was Backend und Qdrant leisten sollen und wie geprüft wird.
     expect(WORK_SAMPLES[0].summary).toContain("was ich umgesetzt habe");
-    expect(WORK_SAMPLES[0].summary).toContain("wie die Single-Page-Anwendung und die serverseitige Anbindung aufgebaut sind");
+    expect(WORK_SAMPLES[0].summary).toContain("wie die Single-Page-Anwendung aufgebaut ist");
+    expect(WORK_SAMPLES[0].summary).toContain("welche Aufgaben das Backend übernehmen soll, wofür Qdrant gedacht ist");
     expect(WORK_SAMPLES[0].summary).toContain("wie ich alles prüfe");
     expect(Object.keys(WORK_STATUS_LABELS)).toEqual(["umgesetzt", "offen", "geplant"]);
     const done = blocks.filter((block) => block.status === "umgesetzt");
     expect(done.map((block) => block.id)).toEqual(["oberflaeche", "spa", "pruefung"]);
     // Was als umgesetzt gilt, darf weder Qdrant noch Suche oder Modellantworten als verfügbar darstellen.
-    for (const block of done) expect(block.paragraphs.join(" ")).not.toMatch(/Qdrant|Vektor|RAG|Modellantwort/);
+    for (const block of done) expect(block.paragraphs.join(" ")).not.toMatch(/Qdrant|Vektor|RAG|Modellantwort|Sprachmodell/);
     const backend = blocks.find((block) => block.id === "backend");
+    expect(backend?.title).toBe("Backend und Qdrant");
     expect(backend?.status).toBe("offen");
+    // Zuerst der Stand, danach die vorgesehenen Aufgaben des Backends und der Zweck von Qdrant.
+    expect(backend?.paragraphs).toHaveLength(3);
     expect(backend?.paragraphs[0]).toStartWith("Stand: Es gibt noch kein Backend und keine Verbindung zu Qdrant.");
-    expect(backend?.paragraphs[1]).toStartWith("Vorgesehen:");
-    expect(blocks.find((block) => block.id === "rag")?.status).toBe("geplant");
+    expect(backend?.paragraphs[1]).toStartWith("Aufgaben des Backends: Es soll die Fragen aus dem Chat entgegennehmen");
+    expect(backend?.paragraphs[1]).toContain("Der Browser greift nie direkt auf Qdrant zu.");
+    expect(backend?.paragraphs[2]).toStartWith("Zweck von Qdrant: Qdrant ist eine Vektordatenbank.");
+    expect(backend?.paragraphs[2]).toContain("seine Wissensbasis bleibt zu Beginn leer");
+    expect(backend?.paragraphs[2]).toContain("Die Seite bleibt auch ohne laufenden Qdrant-Dienst baubar und nutzbar.");
+    const rag = blocks.find((block) => block.id === "rag");
+    expect(rag?.status).toBe("geplant");
+    expect(rag?.paragraphs.join(" ")).toContain("Suche und Modellantworten sind noch nicht verfügbar, eine Wissensbasis gibt es noch nicht.");
+    // Wo Suche, Antworten oder Qdrant vorkommen, stehen sie als Vorhaben, nie als vorhandene Funktion.
+    for (const block of blocks.filter((entry) => entry.status !== "umgesetzt")) {
+      expect(block.paragraphs.join(" ")).not.toMatch(/\b(ist|sind) (jetzt |bereits )?(verfügbar|angebunden|verbunden)\b/);
+    }
+  });
+
+  test("der Abschnitt „Prüfung“ nennt nur den Prüfstand, den Skripte, Schwellen und CI-Workflow tatsächlich einrichten", async () => {
+    const root = new URL("..", import.meta.url).pathname;
+    const checks = blocks.find((block) => block.id === "pruefung")?.paragraphs.join(" ") ?? "";
+    for (const part of [
+      "ESLint",
+      "TypeScript-Prüfung",
+      "Unit- und Komponententests in Happy DOM",
+      "zu 100 % ab, gemessen an Anweisungen, Verzweigungen, Funktionen und Zeilen",
+      "Playwright in Chromium",
+      "Smartphone, Tablet hoch und quer sowie Desktop",
+      "ohne JavaScript",
+      "CI-Workflow für GitHub Actions",
+      "bei jedem Push",
+      "Build, Tests und Seite brauchen kein Backend.",
+    ]) {
+      expect(checks).toContain(part);
+    }
+
+    // Jede Aussage des Texts ist durch die Projektkonfiguration gedeckt; fällt eine Prüfung weg, scheitert dieser Test.
+    // Als Text gelesen, denn ein Import zöge das Prüfwerkzeug in die Bun-eigene Abdeckung des Anwendungscodes.
+    expect(await Bun.file(`${root}scripts/coverage-config.mjs`).text()).toContain(
+      "export const THRESHOLDS = { statements: 100, branches: 100, functions: 100, lines: 100 };",
+    );
+    const manifest = (await Bun.file(`${root}package.json`).json()) as { scripts: Record<string, string> };
+    expect(manifest.scripts.lint).toContain("eslint");
+    expect(manifest.scripts.check).toBe("tsc --noEmit");
+    expect(manifest.scripts["test:e2e"]).toBe("playwright test");
+    expect(await Bun.file(`${root}tests/dom.ts`).text()).toContain('from "@happy-dom/global-registrator"');
+    const playwright = await Bun.file(`${root}playwright.config.ts`).text();
+    expect(playwright).toContain('browserName: "chromium"');
+    for (const size of ["width: 390, height: 844", "width: 820, height: 1180", "width: 1180, height: 820", "width: 1440, height: 900"]) {
+      expect(playwright).toContain(size);
+    }
+    const workflow = await Bun.file(`${root}.github/workflows/ci.yml`).text();
+    expect(workflow).toContain("on: [push, pull_request]");
+    for (const step of ["bun run lint", "bun run check", "bun run test:frontend", "bun run coverage", "bun run build", "bun run test:e2e"]) {
+      expect(workflow).toContain(`- run: ${step}`);
+    }
   });
 
   test("Stationen bleiben als Platzhalter gekennzeichnet, solange keine persönlichen Angaben freigegeben sind", () => {
