@@ -4,7 +4,7 @@ import libCoverage from "istanbul-lib-coverage";
 import { createInstrumenter } from "istanbul-lib-instrument";
 import libReport from "istanbul-lib-report";
 import reports from "istanbul-reports";
-import { AREAS, EXCEPTIONS, INSTRUMENTER_OPTIONS, METRICS, PRELOAD_TARGET, THRESHOLDS, isMeasurable, loaderFor } from "./coverage-config.mjs";
+import { AREAS, EXCEPTIONS, INSTRUMENTER_OPTIONS, METRICS, PRELOAD_TARGET, STATUS, THRESHOLDS, isMeasurable, loaderFor } from "./coverage-config.mjs";
 
 // Misst Frontend und Backend getrennt im selben Lauf auf demselben Commit, jeweils über alle messbaren Dateien des
 // Bereichs, auch über solche, die kein Test lädt. Ergebnis: coverage/<bereich>/ und coverage/summary.json.
@@ -36,7 +36,7 @@ function measureArea(area, files) {
   const directory = join(OUTPUT, area.name);
   rmSync(directory, { recursive: true, force: true });
   mkdirSync(directory, { recursive: true });
-  const result = { label: area.label, source: `${area.source}/`, files: files.length, tested: 0, testsRun: false, totals: null, incomplete: [] };
+  const result = { label: area.label, source: `${area.source}/`, status: files.length === 0 ? STATUS.noCode : STATUS.measured, files: files.length, tested: 0, testsRun: false, totals: null, incomplete: [] };
   if (files.length === 0) return result;
 
   const raw = join(directory, "raw.json");
@@ -92,8 +92,8 @@ for (const area of AREAS) {
   const result = measureArea(area, measurable);
   areas[area.name] = result;
   if (measurable.length === 0) {
-    if (area.required) problems.push(`${area.label}: keine messbaren Dateien unter ${area.source}/`);
-    console.log(`\nAbdeckung ${area.label} (${area.source}/): keine messbaren Dateien. Die Messung greift, sobald dort Code liegt.`);
+    if (area.required) problems.push(`${area.label}: ${STATUS.noCode} unter ${area.source}/`);
+    console.log(`\nAbdeckung ${area.label} (${area.source}/): ${STATUS.noCode}. Die Messung greift, sobald dort messbarer Code liegt.`);
     continue;
   }
   for (const metric of METRICS) {
@@ -109,7 +109,11 @@ writeFileSync(join(OUTPUT, "summary.json"), `${JSON.stringify(summary, null, 2)}
 
 console.log(`\nAbdeckung auf Commit ${commit}${summary.dirty ? " mit lokalen Änderungen" : ""}`);
 for (const result of Object.values(areas)) {
-  const values = result.totals === null ? "keine messbaren Dateien" : METRICS.map((metric) => `${LABELS[metric]} ${result.totals[metric].pct} %`).join(", ");
+  if (result.status === STATUS.noCode) {
+    console.log(`- ${result.label}: ${STATUS.noCode}, keine messbaren Dateien unter ${result.source}`);
+    continue;
+  }
+  const values = METRICS.map((metric) => `${LABELS[metric]} ${result.totals[metric].pct} %`).join(", ");
   console.log(`- ${result.label}: ${result.files} ${result.files === 1 ? "Datei" : "Dateien"}, davon ${result.tested} von Tests geladen. ${values}`);
   for (const { file, metrics } of result.incomplete) console.log(`  unvollständig: ${file} (${metrics.map((metric) => LABELS[metric]).join(", ")})`);
 }

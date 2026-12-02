@@ -6,7 +6,7 @@ Teststufen, Befehle, Abdeckung je Bereich, Messgrenzen, begründete Ausnahmen un
 
 | Stufe | Befehl | Umfang | Umgebung |
 | :--- | :--- | :--- | :--- |
-| Unit- und Komponententests | `bun run test:frontend` | Chat-Logik, Beispieldaten, Erfahrungen, Komponenten, Navigation, Demo-Zustände, Vorrendern, Übernahme durch React, Schriften, Stylesheet-Regeln, Unabhängigkeit vom Backend | `bun test` mit Happy DOM, Dateien unter `tests/` |
+| Unit- und Komponententests | `bun run test:frontend` | Chat-Logik, Beispieldaten, Erfahrungen, Komponenten, Navigation, Demo-Zustände, Vorrendern, Übernahme durch React, Schriften, Stylesheet-Regeln, Unabhängigkeit vom Backend, Abdeckungsmessung an Messprojekten (Abschnitt 2.3) | `bun test` mit Happy DOM, Dateien unter `tests/` |
 | Abdeckung | `bun run coverage` | Bun-eigene Zeilen- und Funktionsabdeckung und getrennte Messung von Frontend und Backend mit Anweisungen, Verzweigungen, Funktionen und Zeilen (Abschnitt 2) | wie Unit- und Komponententests |
 | Build | `bun run build` | Statischer Build mit vorgerenderter Startseite, bricht bei weiteren HTML-Dokumenten oder fehlenden Schriftdateien ab | Bun |
 | Browser-E2E | `bun run test:e2e` | Wichtigste Nutzerwege, Startansicht nach Entwurf, Schriften und Titelverlauf im gebauten Stand auf vier Zielgrößen (Abschnitt 4) | Playwright mit Chromium gegen `bun run preview` unter `http://127.0.0.1:4174` |
@@ -35,20 +35,28 @@ bun run test:e2e
 | Frontend | alle `.ts`/`.tsx`-Dateien unter `src/` | `tests/` | `coverage/frontend/` |
 | Backend | alle Code-Dateien unter `server/` außer `*.test.*` | `*.test.*` unter `server/` | `coverage/backend/` |
 
-Jeder Bereich erhält einen Textbericht in der Ausgabe, `lcov.info` und `coverage-summary.json`. `coverage/summary.json` fasst Commit, lokale Änderungen, Schwellen, Istwerte, unvollständige Dateien und Ausnahmen beider Bereiche zusammen. Die Messung bricht ab, wenn Code außerhalb der Messbereiche liegt und keine Ausnahme aus Abschnitt 3 greift. So fällt etwa ein Backend in einem anderen Verzeichnis nicht unbemerkt aus der Messung.
+Jeder Bereich mit messbaren Dateien erhält einen Textbericht in der Ausgabe, `lcov.info` und `coverage-summary.json`. `coverage/summary.json` fasst Commit, lokale Änderungen, Schwellen, Status, Istwerte, unvollständige Dateien und Ausnahmen beider Bereiche zusammen. Der Status ist „gemessen“ oder, wenn ein Bereich keine messbaren Dateien hat, „kein Anwendungscode“. Ein leerer Bereich erscheint so weder als fehlend noch mit scheinbaren 100 %. Die Messung bricht ab, wenn Code außerhalb der Messbereiche liegt und keine Ausnahme aus Abschnitt 3 greift. So fällt etwa ein Backend in einem anderen Verzeichnis nicht unbemerkt aus der Messung.
 
 ### 2.1 Schwellen
 
-Nach der ersten vollständigen Messung gelten für beide Bereiche je **100 %** für Anweisungen, Verzweigungen, Funktionen und Zeilen (`THRESHOLDS` in `scripts/coverage-config.mjs`). Die CI bricht ab, wenn ein Wert darunter fällt. Für das Backend greift die Schwelle, sobald unter `server/` messbarer Code liegt. Bis dahin meldet die Messung „keine messbaren Dateien“.
+Nach der ersten vollständigen Messung gelten für beide Bereiche je **100 %** für Anweisungen, Verzweigungen, Funktionen und Zeilen (`THRESHOLDS` in `scripts/coverage-config.mjs`). Die CI bricht ab, wenn ein Wert darunter fällt. Für das Backend greift die Schwelle, sobald unter `server/` messbarer Code liegt. Bis dahin weist die Messung das Backend als „kein Anwendungscode“ aus. Das Frontend muss messbaren Code haben, sonst bricht die Messung ab.
 
 ### 2.2 Istwerte
 
 | Bereich | Dateien | Anweisungen | Verzweigungen | Funktionen | Zeilen |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Frontend | 17, alle von Tests geladen | 100 % (214 / 214) | 100 % (123 / 123) | 100 % (104 / 104) | 100 % (189 / 189) |
-| Backend | 0, kein Backend-Code | – | – | – | – |
+| Backend | 0, kein Anwendungscode | – | – | – | – |
 
 Die erste vollständige Messung ergab im Frontend 99,18 % Verzweigungen (122 / 123): In `src/components/SourcePanel.tsx` fehlte der Fall, dass beim Öffnen des Quellenpanels kein Element den Fokus hat. Ein Komponententest deckt ihn jetzt ab. Die Bun-eigene Messung meldet für alle 17 Dateien 100 % Zeilen und Funktionen. Aktuelle Werte stehen nach jedem Lauf in `coverage/summary.json`.
+
+### 2.3 Prüfung der Messung
+
+`tests/coverage.test.ts` führt `scripts/measure-coverage.mjs` unverändert in kleinen Messprojekten aus, je einem temporären Git-Repository mit eigenem `src/`, `tests/` und bei Bedarf `server/`. Geprüft wird:
+- Ein Bereich ohne messbare Dateien steht in Ausgabe und `coverage/summary.json` als „kein Anwendungscode“, die Messung besteht.
+- Eine Datei, die kein Test lädt, geht mit leeren Zählern ein, steht als unvollständig im Bericht und lässt die Messung unter der Schwelle scheitern.
+- Backend-Code unter `server/` wird mit seinen Tests getrennt vom Frontend gemessen. Eine fehlende Verzweigung im Backend lässt nur das Backend scheitern.
+- Code außerhalb der Messbereiche ohne begründete Ausnahme bricht die Messung ab, bevor ein Bericht entsteht.
 
 ## 3. Begründete Ausnahmen
 
@@ -58,7 +66,7 @@ Diese Code-Dateien liegen bewusst außerhalb der Messbereiche (`EXCEPTIONS` in `
 | :--- | :--- |
 | `tests/` | Unit- und Komponententests samt Test-Hilfen (`tests/dom.ts`) |
 | `e2e/` | Browser-E2E-Tests |
-| `scripts/` | Build- und Prüfwerkzeuge. Die Logik des Vorrenderns liegt in `src/staticPage.tsx` und wird gemessen. `scripts/prerender.mjs` läuft bei jedem Build und bricht bei Fehlern ab |
+| `scripts/` | Build- und Prüfwerkzeuge. Die Logik des Vorrenderns liegt in `src/staticPage.tsx` und wird gemessen. `scripts/prerender.mjs` läuft bei jedem Build und bricht bei Fehlern ab. Die Abdeckungsmessung prüft `tests/coverage.test.ts` an Messprojekten (Abschnitt 2.3) |
 | `eslint.config.mjs`, `playwright.config.ts` | Werkzeugkonfiguration |
 
 Im Anwendungscode gibt es keine Ausnahmen und keine `istanbul ignore`-Kommentare.
@@ -106,7 +114,7 @@ Die Integrationstests gehören mit dem Backend unter `server/` und laufen dann i
 - **Happy DOM berechnet kein Layout:** Maße, Container Queries, Bottom Sheet, Bewegung und Fokusrahmen prüfen nur die Browser-E2E.
 - **Ein Browser:** Die Browser-E2E laufen in Chromium, nicht in Firefox oder WebKit.
 - **Stylesheet:** `src/styles.css` hat keine Abdeckung im engeren Sinn. Stylesheet-Tests in `tests/` prüfen Regeln und Tokens, die Browser-E2E berechnete Werte.
-- **Backend:** Ohne Backend-Code gibt es keine Backend-Werte. Die Messung greift von selbst, sobald unter `server/` Code liegt.
+- **Backend:** Ohne Backend-Code gibt es keine Backend-Werte, die Messung weist das Backend als „kein Anwendungscode“ aus. Sie greift von selbst, sobald unter `server/` Code liegt.
 
 ## 7. Tests mitpflegen
 

@@ -16,6 +16,12 @@ export const AREAS = [
  */
 export const THRESHOLDS = { statements: 100, branches: 100, functions: 100, lines: 100 };
 
+/**
+ * Status eines Bereichs in Ausgabe und `coverage/summary.json`. Ein Bereich ohne messbare Dateien wird ausdrücklich als
+ * „kein Anwendungscode“ ausgewiesen, damit er nicht wie ein gemessener Bereich mit 100 % aussieht.
+ */
+export const STATUS = { measured: "gemessen", noCode: "kein Anwendungscode" };
+
 /** Datei, über die scripts/measure-coverage.mjs dem Testlauf Bereich und Ausgabedatei mitteilt. */
 export const PRELOAD_TARGET = "coverage/preload-target.json";
 
