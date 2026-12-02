@@ -410,3 +410,44 @@ Lokale Abnahme vom 2. Dezember 2026 nach dem Angleichen der Startansicht an den 
 6. `?zustand=laden` öffnen und eine Beispielfrage wählen: Der Senden-Knopf ist blass. Ohne Parameter nach einer Antwort bei leerem Feld: heller Kreis.
 
 Die messbaren Punkte dieser Abnahme prüft seitdem auch die Browser-E2E auf allen vier Zielgrößen (`bun run test:e2e`, Gruppe „Startansicht“ und der Test zu `?zustand=laden`, siehe [Tests.md](./Tests.md), Abschnitt 4). Der Sichtvergleich mit den Entwurfsbildern bleibt eine Aufgabe von Hand.
+
+## 11. Qdrant-Infrastruktur für das Backend
+
+Lokale Abnahme vom 3. Dezember 2026 für Qdrant als internen Dienst, die Verbindung des Backends und die lokale Datenablage ([Konfiguration.md](./Konfiguration.md), Abschnitt 10). Die Wissensbasis blieb leer, es wurden keine Collections, Embeddings oder Inhalte angelegt.
+
+### 11.1 Vorgehen
+
+- **Umgebung:** Docker Engine 29.1 mit Compose-Plugin, Images `qdrant/qdrant:v1.20.3` und `oven/bun:1.4.5-slim`. Die lokale `.env` enthielt einen zufällig erzeugten Schlüssel.
+- **Start:** `docker compose up -d --wait qdrant`, danach `docker compose run --rm backend` und `docker compose run --rm backend bun test ./server`.
+- **Zugriff von außen:** Vom Rechner aus Anfragen an `127.0.0.1:6333` und an die Container-Adresse im Netz `qdrant-intern`, aus einem Container außerhalb des Netzes eine Anfrage an `http://qdrant:6333`.
+- **Ausfall:** `docker compose stop qdrant`, dann `docker compose run --rm --no-deps backend`. Außerdem ein falscher Schlüssel bei laufendem Dienst und ein Start ohne `QDRANT_URL`.
+- **CI-Job:** Der Job `integration` wurde mit denselben Images nachgestellt: Qdrant mit fiktivem Schlüssel und der Prüfung aus `--health-cmd` in einem eigenen Netz ohne Portfreigabe, das Backend in `oven/bun:1.4.5-slim` mit einem Abbild der versionierten Dateien.
+- **Lokale Daten:** Testdateien mit einem eindeutigen, fiktiven Inhalt unter `data/quellen/`, `data/exporte/`, `data/snapshots/`, `notizen/*.jsonl`, `qdrant_storage/`, `storage/`, `snapshots/` und in `.env.local`. Danach `git status`, `git check-ignore -v`, `git add -A --dry-run`, `git ls-files --others --ignored --exclude-from=.vercelignore` und `bun run build` mit Suche nach dem Inhalt und dem Schlüssel in `dist/`. Die Testdateien wurden danach gelöscht.
+
+### 11.2 Ergebnis
+
+| Bereich | Geprüft | Ergebnis |
+| :--- | :--- | :--- |
+| Kein öffentlicher Port | `docker compose ps` zeigt `PublishedPort` `0` für `6333` und `6334`, `docker port its-me-qdrant-1` gibt nichts aus, `HostConfig.PortBindings` ist leer. `127.0.0.1:6333` lehnt die Verbindung ab | bestanden |
+| Nur das Backend | Das Netz `its-me_qdrant-intern` ist intern und isoliert, die Bridge hat kein Gateway. Die Container-Adresse ist vom Rechner aus nicht erreichbar (Zeitüberschreitung nach 3 s). Ein Container außerhalb des Netzes kann `qdrant` nicht auflösen. Ohne Schlüssel antwortet `/collections` mit `401` | bestanden |
+| Verbindung über die Konfiguration | `Backend: Qdrant 1.20.3 unter http://qdrant:6333 ist erreichbar, 0 Collections.`, Exit-Code `0` | bestanden |
+| Integrationstest | `docker compose run --rm backend bun test ./server`: 45 Tests bestanden, keiner übersprungen, darunter die fünf Fälle aus [Tests.md](./Tests.md), Abschnitt 5.1 | bestanden |
+| Ausfall | Gestopptes Qdrant: `Backend: Qdrant-Prüfung fehlgeschlagen (nicht-erreichbar). Qdrant unter http://qdrant:6333 ist nicht erreichbar (TypeError: getaddrinfo EAI_AGAIN qdrant).`, Exit-Code `1`. Falscher Schlüssel: `nicht-autorisiert` mit `HTTP 401`, Exit-Code `1`. Ohne `QDRANT_URL`: `Konfiguration unvollständig`, Exit-Code `2`. Keine Meldung enthält den Schlüssel | bestanden |
+| CI-Job nachgestellt | Qdrant meldet `healthy`, keine Portfreigabe. `bun server/main.ts` endet mit `0`, `bun test ./server` mit 45 bestandenen Tests ohne übersprungene | bestanden |
+| Git | `git status` zeigt keine der Testdateien, `git check-ignore -v` nennt für jede die greifende Regel aus `.gitignore`, `git add -A --dry-run` nimmt keine auf. `.env.example` bleibt versioniert | bestanden |
+| Build und Deployment | `dist/` enthält weder den Testinhalt noch den Schlüssel aus `.env` noch JSONL-, Snapshot- oder `.env`-Dateien. `.vercelignore` erfasst alle Testdateien und `.env`, nicht aber `.env.example` | bestanden |
+| Datenspeicher | Die Volumes `its-me_qdrant-storage` und `its-me_qdrant-snapshots` liegen im Datenverzeichnis von Docker, außerhalb des Git-Arbeitsbaums | bestanden |
+| Seite | Der Abschnitt „Backend und Qdrant“ der Arbeitsprobe nennt den neuen Stand und bleibt „Noch nicht umgesetzt“. Im statischen Build auf den vier Zielgrößen ohne waagerechten Bildlauf, ohne Konsolenfehler und ohne fremde Anfragen. Chat und Demo-Antworten sind unverändert | bestanden |
+
+### 11.3 Hinweise
+
+- **Isoliertes Netz:** Ohne die Option `isolated` hätte die Bridge eine Adresse auf dem Rechner, und Prozesse auf dem Rechner erreichten Qdrant über die Container-Adresse. Im ersten Durchlauf war das so, `/collections` antwortete dann mit `401`. Seit der Option ist auch das ausgeschlossen. Der Schlüssel bleibt als zweite Sicherung.
+- **CI auf GitHub:** Der Job `integration` wurde lokal nachgestellt. Sein erster Lauf auf GitHub Actions folgt mit dem nächsten Push.
+- **Antworten ohne Schlüssel:** Qdrant gibt `/`, `/healthz`, `/livez` und `/readyz` ohne Schlüssel heraus. Sie enthalten Name, Version und Zustand, keine Inhalte.
+
+### 11.4 Abnahme wiederholen
+
+1. Die Schritte aus [Konfiguration.md](./Konfiguration.md), Abschnitt 10.5 ausführen.
+2. `docker port its-me-qdrant-1` gibt nichts aus, `curl -m 3 http://127.0.0.1:6333/` scheitert.
+3. Testdateien unter `data/` und eine Datei `*.jsonl` an anderer Stelle anlegen. `git status` zeigt sie nicht, `git check-ignore -v <Pfad>` nennt die Regel.
+4. `bun run build` ausführen und `dist/` nach dem Inhalt der Testdateien durchsuchen: kein Treffer. Danach die Testdateien löschen.

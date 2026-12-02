@@ -1,0 +1,63 @@
+# Lokale Infrastruktur für das Backend. Qdrant läuft als interner Dienst ohne veröffentlichten Port: Kein Dienst hat
+# einen „ports“-Eintrag, und das Netz „qdrant-intern“ ist intern und vom Rechner isoliert. Nur der Dienst „backend“
+# hängt im selben Netz und erreicht Qdrant unter http://qdrant:6333, zusätzlich verlangt Qdrant einen API-Schlüssel.
+# Die Wissensbasis bleibt leer, es werden keine Collections angelegt.
+# Start und Prüfung: docs/Konfiguration.md, Abschnitt 10.
+name: its-me
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    # Nur im Netz „qdrant-intern“ geöffnet, nicht auf dem Rechner und nicht nach außen.
+    expose:
+      - "6333"
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY fehlt. .env.example nach .env kopieren und einen eigenen Schlüssel eintragen.}
+      QDRANT__TELEMETRY_DISABLED: "true"
+    # Datenspeicher und Snapshots liegen in benannten Docker-Volumes, also außerhalb des Git-Arbeitsbaums.
+    volumes:
+      - qdrant-storage:/qdrant/storage
+      - qdrant-snapshots:/qdrant/snapshots
+    networks:
+      - qdrant-intern
+    security_opt:
+      - no-new-privileges:true
+    # Das Image enthält weder curl noch wget. Die Prüfung öffnet deshalb mit Bash eine TCP-Verbindung zum HTTP-Port.
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  backend:
+    image: oven/bun:1.4.5-slim
+    working_dir: /app
+    # Prüft beim Start die Verbindung zu Qdrant und beendet sich mit 0 (erreichbar), 1 (Ausfall) oder 2 (Konfiguration).
+    command: ["bun", "server/main.ts"]
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY fehlt. .env.example nach .env kopieren und einen eigenen Schlüssel eintragen.}
+      QDRANT_TIMEOUT_MS: ${QDRANT_TIMEOUT_MS:-2000}
+    # Nur der Backend-Code, schreibgeschützt. Lokale Daten und die übrige Arbeitskopie sieht der Container nicht.
+    volumes:
+      - ./server:/app/server:ro
+    networks:
+      - qdrant-intern
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      qdrant:
+        condition: service_healthy
+
+networks:
+  qdrant-intern:
+    # Intern: kein Weg nach außen. Isoliert (Docker Engine ab 28): Die Bridge hat keine Adresse auf dem Rechner, sodass
+    # auch Prozesse auf dem Rechner selbst Qdrant nicht über die Container-Adresse erreichen.
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+
+volumes:
+  qdrant-storage:
+  qdrant-snapshots:

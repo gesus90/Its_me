@@ -1,6 +1,6 @@
 # Konfiguration und Betrieb
 
-Dokumentation der technischen Konfiguration für **Its me** (Stand: statischer Prototyp).
+Dokumentation der technischen Konfiguration für **Its me** (Stand: statischer Prototyp mit vorbereiteter Qdrant-Infrastruktur für das Backend, Abschnitt 10).
 
 ## 1. Paketmanager und Skripte (`package.json`)
 
@@ -9,7 +9,7 @@ Das Projekt nutzt **Bun `1.4.5`** (`packageManager: "bun@1.4.5"`) als Paketmanag
 | Skript | Befehl | Zweck |
 | :--- | :--- | :--- |
 | `dev` | `bun ./index.html --port=4173 --host=127.0.0.1` | Startet den lokalen Entwicklungsserver unter `http://127.0.0.1:4173` |
-| `lint` | `bun --bun eslint src tests scripts e2e playwright.config.ts` | Prüft Anwendungs-, Test-, Skript- und E2E-Code mit der empfohlenen TypeScript-ESLint-Konfiguration |
+| `lint` | `bun --bun eslint src server tests scripts e2e playwright.config.ts` | Prüft Anwendungs-, Backend-, Test-, Skript- und E2E-Code mit der empfohlenen TypeScript-ESLint-Konfiguration |
 | `check` | `tsc --noEmit` | Führt die strenge TypeScript-Typprüfung ohne Dateiausgabe aus |
 | `test:frontend` | `bun test ./tests` | Testet Einstiegspunkt, vorgerendertes HTML und dessen Übernahme durch React, Chat-Oberfläche, Navigation, Erfahrungen, Demo-Zustände, Beispieldaten, Unabhängigkeit vom Backend, Schriften, Vorladeangaben, Typografie und Stylesheet-Regeln in Happy DOM, Name und Neutralität der Vorlage (`tests/template.test.ts`) sowie die Abdeckungsmessung an Messprojekten. Der Pfad beginnt mit `./`, damit Bun ihn als Verzeichnis liest. Ohne `./` behandelt Bun `tests` als Namensfilter und führt auch Testdateien aus verschachtelten Arbeitsverzeichnissen aus, deren Pfad `tests` enthält, etwa aus einem zweiten Git-Worktree im Repository |
 | `coverage` | `bun run test:frontend --coverage && bun scripts/check-coverage.mjs && bun scripts/measure-coverage.mjs` | Erzeugt zunächst mit Bun einen LCOV-Bericht und prüft, dass alle ausführbaren Dateien unter `src/` enthalten sind und vollständige Zeilen- und Funktionsabdeckung erreichen. Danach misst `scripts/measure-coverage.mjs` Frontend (`src/`) und Backend (`server/`) getrennt auf demselben Commit mit Anweisungen, Verzweigungen, Funktionen und Zeilen, auch über ungetestete Dateien, schreibt den gemeinsamen Istanbul-Bericht nach `coverage/lcov.info` und bricht unter den Schwellen ab (Abschnitt 9) |
@@ -23,6 +23,8 @@ Abhängigkeiten werden reproduzierbar anhand von `bun.lock` installiert:
 bun ci
 ```
 
+Die Tests des Backends laufen mit `bun test ./server` und in `bun run coverage` in der getrennten Backend-Messung. Für Qdrant und Docker gibt es bewusst kein Skript in `package.json`, damit Build und Seite davon unabhängig bleiben. Start und Prüfung des Dienstes stehen in Abschnitt 10.
+
 ## 2. Statisches HTML und Single-Page-Anwendung
 
 Die Website ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`. Chat, Profil, Projekte, Erfahrungen und Kontakt sind Ansichten derselben Seite.
@@ -34,7 +36,7 @@ Die Website ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`. Chat
 - **Übernahme im Browser:** `src/main.tsx` übernimmt vorhandenes Markup mit `hydrateRoot` und macht die Seite interaktiv. Ist der Startpunkt leer, wie beim Entwicklungsserver (`bun run dev`), rendert es mit `createRoot`. Was vom Browser abhängt, folgt erst nach der Übernahme, etwa der erzwungene Demo-Zustand aus `?zustand=` in der Fußzeile. Bis dahin ist das Eingabefeld gesperrt, damit das Formular nicht ohne Skript abgeschickt wird.
 - **Navigation:** Die Navigation wechselt nur den React-Zustand. Sie ändert weder Pfad noch Fragment und legt keine Einträge im Browserverlauf an. Nicht gewählte Ansichten blendet das Stylesheet mit `.view.off` aus.
 - **Ohne JavaScript:** Die Regel `@media (scripting: none)` in `src/styles.css` zeigt alle Ansichten untereinander auf einer normal scrollenden Seite. Navigation, Beispielfragen, Eingabefeld, „Im Chat fragen“ und die Fähigkeitsauswahl entfallen, weil sie JavaScript brauchen. Gestaltung siehe [DESIGN.md](../DESIGN.md), Abschnitt 9.
-- **Unabhängig vom Backend:** Build und Seite brauchen kein Backend und keinen Qdrant-Dienst. Es gibt beides derzeit nicht. Der Chat antwortet aus Demo-Daten im Browser. Ein Test in `tests/chat.test.ts` stellt sicher, dass der Code unter `src/` und `scripts/` keine Umgebungsvariablen liest und `package.json` weder ein Qdrant-Paket noch ein Skript für Qdrant oder Docker enthält. Ein weiterer Test schließt Netzwerkanfragen im Anwendungscode aus.
+- **Unabhängig vom Backend:** Build und Seite brauchen kein Backend und keinen Qdrant-Dienst. Vorbereitet sind nur Qdrant als interner Dienst und eine Verbindungsprüfung des Backends unter `server/` (Abschnitt 10). Die Seite nutzt beides nicht, der Chat antwortet aus Demo-Daten im Browser. `bun build` bündelt nur, was `index.html` einbindet, Code unter `server/` und lokale Daten gelangen nicht nach `dist/`. Ein Test in `tests/chat.test.ts` stellt sicher, dass der Code unter `src/` und `scripts/` keine Umgebungsvariablen liest und `package.json` weder ein Qdrant-Paket noch ein Skript für Qdrant oder Docker enthält. Ein weiterer Test schließt Netzwerkanfragen im Anwendungscode aus.
 
 ## 3. Indexierung und öffentliche Seiten-URL
 
@@ -52,7 +54,7 @@ Die Website ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`. Chat
 - **Ziel & Modulsystem:** `target: "ES2022"`, `lib: ["ES2022", "DOM"]`, `module: "ESNext"`, `moduleResolution: "Bundler"`
 - **JSX:** `react-jsx`
 - **Prüfung:** `strict: true`, `noEmit: true` (Typprüfung läuft über `tsc --noEmit`, das Bündeln übernimmt Bun)
-- **Geltungsbereich:** `include: ["src", "tests", "e2e", "playwright.config.ts"]` mit Bun-Typen für den Testläufer. Die Playwright-Typen kommen über die Importe aus `@playwright/test`
+- **Geltungsbereich:** `include: ["src", "server", "tests", "e2e", "playwright.config.ts"]` mit Bun-Typen für den Testläufer und das Backend. Die Playwright-Typen kommen über die Importe aus `@playwright/test`
 
 ## 5. Schriftarten (`fonts/`)
 
@@ -79,6 +81,14 @@ Folgende Verzeichnisse werden lokal erzeugt und sind von Git ausgeschlossen:
 - `test-results/` (Traces fehlgeschlagener Browser-E2E)
 - `.vercel/`
 
+Lokale Serverkonfiguration und lokale Daten sind ebenfalls ausgeschlossen (Abschnitt 10.4):
+- `.env` und `.env.*` mit dem Qdrant-Schlüssel, ausgenommen die Vorlage `.env.example` mit fiktiven Werten
+- `/data/` für reale Quelldateien, Exporte und Snapshots
+- `*.jsonl` und `*.snapshot` an jeder Stelle des Arbeitsbaums
+- `qdrant_storage/`, `/storage/` und `/snapshots/`, die Standardpfade von Qdrant beim direkten Start im Repository
+
+`.vercelignore` nennt dieselben Muster für lokale Daten, damit sie auch beim Hochladen der Arbeitskopie mit der Vercel CLI nicht in ein Deployment gelangen. `tests/infrastructure.test.ts` prüft beide Dateien mit `git check-ignore`.
+
 ## 7. Continuous Integration (`.github/workflows/ci.yml`)
 
 Der Workflow **CI** läuft bei jedem `push` und `pull_request` mit minimalen Rechten (`contents: read`) in zwei Jobs.
@@ -99,7 +109,13 @@ Job `e2e` im Container `mcr.microsoft.com/playwright:v1.65.2-noble`, höchstens 
 
 Das Image hat dieselbe Version wie `@playwright/test` in `bun.lock` und bringt den passenden Chromium samt Systembibliotheken mit. Bei einem Update von Playwright sind Paket und Image gemeinsam anzuheben. Die Tests laufen gegen den im Job gebauten Stand unter `127.0.0.1` und brechen jede Anfrage an andere Adressen ab. Lokal lässt sich der Job mit demselben Image nachstellen, wenn Bun `1.4.5` im Container bereitsteht.
 
-Integrationstests gibt es noch nicht, weil es keinen Backend-Code gibt ([Tests.md](./Tests.md), Abschnitt 5).
+Job `integration` im Container `oven/bun:1.4.5-slim`, höchstens 10 Minuten:
+1. Qdrant `v1.20.3` startet als Service-Container `qdrant` mit fiktivem Schlüssel und ohne Telemetrie. Der Service hat keinen `ports`-Eintrag und veröffentlicht damit keinen Port auf dem Runner. Nur der Job-Container erreicht ihn im Job-Netz unter `http://qdrant:6333`. GitHub Actions wartet, bis die Prüfung `--health-cmd` den HTTP-Port meldet.
+2. Repository auschecken (`actions/checkout@v4`)
+3. Verbindungsprüfung des Backends ausführen (`bun server/main.ts`, Exit-Code `0` nur bei erreichbarem Dienst)
+4. Unit- und Integrationstests des Backends ausführen (`bun test ./server`). Mit `QDRANT_URL` aus dem Job laufen dabei auch die Fälle gegen die leere Instanz ([Tests.md](./Tests.md), Abschnitt 5.1)
+
+Der Job braucht keine Paketinstallation, weil das Backend nur Bun-eigene Schnittstellen nutzt. Images von Job und Service entsprechen `compose.yaml`, `tests/infrastructure.test.ts` gleicht beide ab. Bei einem Update von Bun oder Qdrant sind `package.json`, `compose.yaml` und `ci.yml` gemeinsam anzuheben.
 
 ## 8. Geschützte Testvorschau auf Vercel (`vercel.json`)
 
@@ -118,6 +134,7 @@ Die eingecheckte Konfiguration in `vercel.json` (validiert gegen `https://openap
 - Vor dem ersten Preview-Deployment unter **Deployment Protection** die **Vercel-Authentifizierung mit Standard Protection** aktivieren, damit Vorschauen nur für berechtigte Personen zugänglich sind.
 - `index.html` setzt `<meta name="robots" content="noindex, nofollow">`, damit Suchmaschinen die Vorschau nicht indexieren (Abschnitt 3).
 - Es gibt keine Rewrites. Nur `/` liefert eine Seite, andere Pfade ergeben `404`.
+- `.vercelignore` schließt lokale Serverkonfiguration und lokale Daten vom Hochladen aus (Abschnitt 6).
 - Produktivhosting (z. B. eigener Server für ein späteres RAG-Backend), DSGVO- und CIS-Vorgaben sind nicht Teil dieser Vorschau-Konfiguration und werden separat festgelegt.
 
 ## 9. Tests und Abdeckung
@@ -133,3 +150,107 @@ Teststufen, Befehle, Schwellen, Istwerte, Messgrenzen, begründete Ausnahmen und
 | `scripts/coverage-preload.mjs` | Wird per `bun test --preload` geladen und instrumentiert die Quelldateien des gemessenen Bereichs mit Istanbul. Bereich und Ausgabedatei erhält es über `coverage/preload-target.json`, nicht über Umgebungsvariablen |
 | `playwright.config.ts` | Browser-E2E: vier Projekte für die Zielgrößen, Chromium, Sprache `de-DE`, Dark Mode, Trace bei Fehlern, Webserver `bun run build && bun run preview` |
 | `e2e/fixtures.ts` | Isolation je Test (Anfragen nur an den lokalen Build, keine Konsolenfehler) und gemeinsame Hilfen |
+| `server/*.test.ts` | Unit-Tests des Backends mit nachgespieltem Qdrant auf `127.0.0.1` und Integrationstest `server/qdrant.integration.test.ts` mit einer leeren Qdrant-Instanz |
+| `tests/infrastructure.test.ts` | Prüft `compose.yaml`, den CI-Job `integration`, `.gitignore`, `.vercelignore` und `.env.example` |
+
+## 10. Backend und Qdrant (`compose.yaml`, `server/`)
+
+Erster Schritt für Antworten aus freigegebenen Quellen: Qdrant läuft als interner Dienst, das Backend verbindet sich über seine Konfiguration und prüft die Erreichbarkeit. Die Wissensbasis bleibt leer. Es werden keine Collections, Embeddings oder Inhalte angelegt, es gibt keinen Import, keine Modellanbindung und keinen HTTP-Server für den Chat. Die Seite und der Chat sind davon unberührt (Abschnitt 2).
+
+### 10.1 Aufbau
+
+| Datei | Inhalt |
+| :--- | :--- |
+| `compose.yaml` | Dienste `qdrant` (`qdrant/qdrant:v1.20.3`) und `backend` (`oven/bun:1.4.5-slim`), internes Netz `qdrant-intern`, benannte Volumes für Datenspeicher und Snapshots |
+| `.env.example` | Vorlage der lokalen Serverkonfiguration mit fiktiven Werten. Die echte Datei `.env` ist von Git ignoriert |
+| `server/config.ts` | Liest `QDRANT_URL`, `QDRANT_API_KEY` und `QDRANT_TIMEOUT_MS` und weist ungültige Angaben mit Nennung der Variable ab |
+| `server/qdrant.ts` | Verbindungsprüfung: `GET /` liefert die Version, `GET /collections` die Zahl der Collections. Nur lesende Anfragen |
+| `server/start.ts`, `server/main.ts` | Start des Backends (`bun server/main.ts`): Konfiguration lesen, Verbindung prüfen, Ergebnis melden, Exit-Code setzen |
+
+### 10.2 Konfiguration des Backends
+
+| Variable | Pflicht | Bedeutung |
+| :--- | :--- | :--- |
+| `QDRANT_URL` | ja | Basisadresse von Qdrant mit `http://` oder `https://`, ohne Zugangsdaten, Abfrage oder Fragment. In `compose.yaml` fest `http://qdrant:6333` |
+| `QDRANT_API_KEY` | nein | Schlüssel, den das Backend im Kopf `api-key` mitschickt. `compose.yaml` verlangt ihn aus `.env` und setzt ihn auch für Qdrant |
+| `QDRANT_TIMEOUT_MS` | nein | Höchstdauer je Anfrage von `1` bis `60000` Millisekunden, Standard `2000`. Sie gilt für Verbindungsaufbau und Antwort |
+
+Adresse und Schlüssel stehen nur in der Serverkonfiguration. Der Browser und der Code unter `src/` kennen sie nicht. Meldungen nennen Adresse und Ursache, nie den Schlüssel.
+
+### 10.3 Zugriff nur für das Backend
+
+- **Kein veröffentlichter Port:** Kein Dienst in `compose.yaml` hat einen `ports`-Eintrag. Qdrant öffnet `6333` nur im Netz `qdrant-intern` (`expose`), `docker port` meldet nichts.
+- **Internes, isoliertes Netz:** `qdrant-intern` ist `internal: true`, es führt also kein Weg nach außen. Mit `com.docker.network.bridge.gateway_mode_ipv4` und `…_ipv6` auf `isolated` hat die Bridge zusätzlich keine Adresse auf dem Rechner. So erreichen auch Prozesse auf dem Rechner Qdrant nicht über die Container-Adresse. Das braucht Docker Engine ab 28.
+- **Nur das Backend im Netz:** Außer `qdrant` hängt nur `backend` in `qdrant-intern`. Container außerhalb des Netzes können den Namen `qdrant` nicht auflösen.
+- **Schlüssel:** Qdrant verlangt für alle Daten-Endpunkte den Schlüssel aus `.env`. Ohne gültigen Schlüssel antwortet `/collections` mit `401`. Die Antworten auf `/`, `/healthz`, `/livez` und `/readyz` gibt Qdrant ohne Schlüssel heraus. Sie enthalten keine Inhalte.
+- **Nur der eigene Code:** Der Backend-Container sieht nur `./server` und nur lesend, nicht die übrige Arbeitskopie und nicht `data/`. Beide Container laufen mit `no-new-privileges`.
+- **Keine Telemetrie:** `QDRANT__TELEMETRY_DISABLED=true`. Im internen Netz gäbe es ohnehin keinen Weg nach außen.
+
+### 10.4 Lokale Datenablage
+
+Das Repository enthält nur Infrastrukturcode, Konfigurationsvorlagen und Dokumentation, Beispieldateien verwenden ausschließlich fiktive Daten. Reale Daten bleiben auf dem eigenen Rechner:
+
+| Daten | Standardort | Schutz vor Git, Build und Deployment |
+| :--- | :--- | :--- |
+| Qdrant-Datenspeicher | Docker-Volume `its-me_qdrant-storage` (`/qdrant/storage` im Container) | Liegt im Datenverzeichnis von Docker, außerhalb des Git-Arbeitsbaums |
+| Snapshots von Qdrant | Docker-Volume `its-me_qdrant-snapshots` (`/qdrant/snapshots` im Container) | wie oben |
+| Reale Quelldateien, etwa ausgefüllte JSONL-Dateien | `data/` im Repository oder ein Ort außerhalb des Arbeitsbaums | `/data/` und `*.jsonl` in `.gitignore` und `.vercelignore` |
+| Exporte und kopierte Snapshots | `data/` | `/data/` und `*.snapshot` in `.gitignore` und `.vercelignore` |
+| Serverkonfiguration mit Schlüssel | `.env` | `.env` und `.env.*` in `.gitignore` und `.vercelignore` |
+
+`bun build` bündelt nur, was `index.html` einbindet. Weder `server/` noch `data/` noch `.env` landen in `dist/`, und nur `dist/` wird ausgeliefert. `docker volume inspect its-me_qdrant-storage` zeigt den Speicherort des Volumes. `docker compose down` behält die Volumes, erst `docker compose down --volumes` löscht Datenspeicher und Snapshots.
+
+### 10.5 Start und Prüfung
+
+Voraussetzungen: Docker Engine ab 28 mit dem Compose-Plugin. Bun ist für diese Befehle auf dem Rechner nicht nötig, das Backend läuft im Container.
+
+1. Lokale Konfiguration anlegen und einen eigenen Schlüssel eintragen:
+
+   ```sh
+   cp .env.example .env
+   # in .env: QDRANT_API_KEY=<Ausgabe von: openssl rand -hex 32>
+   ```
+
+2. Qdrant starten und warten, bis die Prüfung den HTTP-Port meldet:
+
+   ```sh
+   docker compose up -d --wait qdrant
+   docker compose ps          # qdrant: running (healthy), keine veröffentlichten Ports
+   docker port its-me-qdrant-1  # keine Ausgabe
+   ```
+
+3. Verbindung über die Konfiguration des Backends prüfen:
+
+   ```sh
+   docker compose run --rm backend
+   # Backend: Qdrant 1.20.3 unter http://qdrant:6333 ist erreichbar, 0 Collections.
+   ```
+
+4. Unit- und Integrationstests im internen Netz ausführen:
+
+   ```sh
+   docker compose run --rm backend bun test ./server
+   ```
+
+   Mit `QDRANT_URL` und `QDRANT_API_KEY` aus `compose.yaml` laufen auch die Fälle gegen die laufende, leere Instanz ([Tests.md](./Tests.md), Abschnitt 5.1).
+
+5. Ausfall nachstellen:
+
+   ```sh
+   docker compose stop qdrant
+   docker compose run --rm --no-deps backend
+   # Backend: Qdrant-Prüfung fehlgeschlagen (nicht-erreichbar). Qdrant unter http://qdrant:6333 ist nicht erreichbar (…).
+   docker compose start qdrant
+   ```
+
+6. Beenden: `docker compose down`. Die Volumes bleiben erhalten.
+
+Exit-Codes von `bun server/main.ts`:
+
+| Code | Bedeutung | Beispiel |
+| :--- | :--- | :--- |
+| `0` | Qdrant erreichbar, Schlüssel angenommen | `Backend: Qdrant 1.20.3 unter http://qdrant:6333 ist erreichbar, 0 Collections.` |
+| `1` | Ausfall oder Ablehnung: `nicht-erreichbar`, `zeitueberschreitung`, `nicht-autorisiert` oder `fehlerhafte-antwort` | `Backend: Qdrant-Prüfung fehlgeschlagen (nicht-autorisiert). Qdrant unter http://qdrant:6333 lehnt die Anfrage ab (HTTP 401). QDRANT_API_KEY prüfen.` |
+| `2` | Konfiguration unvollständig oder ungültig | `Backend: Konfiguration unvollständig. QDRANT_URL fehlt. …` |
+
+Die Integration läuft auch in der CI im Job `integration` mit einer frischen, leeren Instanz (Abschnitt 7).

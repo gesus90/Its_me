@@ -134,7 +134,12 @@ describe("Lebenslauf unter Erfahrungen", () => {
     expect(backend?.status).toBe("offen");
     // Zuerst der Stand, danach die vorgesehenen Aufgaben des Backends und der Zweck von Qdrant.
     expect(backend?.paragraphs).toHaveLength(3);
-    expect(backend?.paragraphs[0]).toStartWith("Stand: Es gibt noch kein Backend und keine Verbindung zu Qdrant.");
+    expect(backend?.paragraphs[0]).toStartWith("Stand: Vorbereitet ist nur die Infrastruktur.");
+    // Der Stand nennt die vorbereitete Verbindung zu einer leeren Instanz, aber weder Inhalte noch Antworten des Backends.
+    expect(backend?.paragraphs[0]).toContain("Qdrant läuft als interner Dienst ohne öffentlichen Port");
+    expect(backend?.paragraphs[0]).toContain("Ein Integrationstest mit einer leeren Qdrant-Instanz sichert das ab");
+    expect(backend?.paragraphs[0]).toContain("Die Wissensbasis ist leer, das Backend nimmt noch keine Fragen entgegen.");
+    expect(backend?.paragraphs[0]).toContain("der Chat antwortet ausschließlich aus Demo-Daten im Browser.");
     expect(backend?.paragraphs[1]).toStartWith("Aufgaben des Backends: Es soll die Fragen aus dem Chat entgegennehmen");
     expect(backend?.paragraphs[1]).toContain("Der Browser greift nie direkt auf Qdrant zu.");
     expect(backend?.paragraphs[2]).toStartWith("Zweck von Qdrant: Qdrant ist eine Vektordatenbank.");

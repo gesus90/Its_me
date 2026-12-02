@@ -3,3 +3,18 @@ dist/
 coverage/
 .vercel/
 test-results/
+
+# Lokale Serverkonfiguration mit Zugangsdaten. Nur die Vorlage mit fiktiven Werten wird eingecheckt.
+.env
+.env.*
+!.env.example
+
+# Lokale Daten: reale Quelldateien, Exporte und Snapshots gehören nach data/ oder außerhalb des Arbeitsbaums.
+/data/
+*.jsonl
+*.snapshot
+
+# Standardpfade von Qdrant beim direkten Start im Repository statt über compose.yaml
+qdrant_storage/
+/storage/
+/snapshots/

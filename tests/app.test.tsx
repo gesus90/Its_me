@@ -483,7 +483,7 @@ describe("Erfahrungen", () => {
       ["blk umgesetzt", "Umgesetzt und geprüft"],
     ]);
     const backend = element(view, ".blk.offen");
-    expect(backend.textContent).toContain("Stand: Es gibt noch kein Backend und keine Verbindung zu Qdrant.");
+    expect(backend.textContent).toContain("Stand: Vorbereitet ist nur die Infrastruktur.");
     expect(backend.textContent).toContain("Aufgaben des Backends: Es soll die Fragen aus dem Chat entgegennehmen");
     expect(backend.textContent).toContain("Der Browser greift nie direkt auf Qdrant zu.");
     expect(backend.textContent).toContain("Zweck von Qdrant: Qdrant ist eine Vektordatenbank.");

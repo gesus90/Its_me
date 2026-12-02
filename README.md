@@ -7,9 +7,9 @@ Klonbare Vorlage für eine persönliche Website mit interaktivem Lebenslauf, etw
 - [AGENTS.md](./AGENTS.md) – Projektkontext, Verzeichnisgrenzen und Arbeitsregeln für Agents
 - [GUIDELINES.md](./GUIDELINES.md) – Einheitliche Entwicklungs-, Stil- und Inhaltsrichtlinien
 - [DESIGN.md](./DESIGN.md) – Farb-Tokens, Typografie, Container Queries, Layout-Vorgaben, Chat-Zustände, Erfahrungen und Darstellung ohne JavaScript
-- [docs/Konfiguration.md](./docs/Konfiguration.md) – Konfiguration für Bun, Vorrendern und Single-Page-Anwendung, Indexierung, TypeScript, CI und geschützte Vercel-Vorschau
+- [docs/Konfiguration.md](./docs/Konfiguration.md) – Konfiguration für Bun, Vorrendern und Single-Page-Anwendung, Indexierung, TypeScript, CI, geschützte Vercel-Vorschau sowie Backend und Qdrant mit lokaler Datenablage
 - [docs/Tests.md](./docs/Tests.md) – Teststufen, Befehle, Abdeckung je Bereich mit Schwellen und Istwerten, Browser-E2E, Messgrenzen, Ausnahmen und noch fehlende Tests
-- [docs/Abnahme.md](./docs/Abnahme.md) – Abnahmeprotokolle des klickbaren Prototyps, der Hintergrundanimation und der Single-Page-Anwendung mit Ansichtsgrößen, Abweichungen und Reproduktionsschritten
+- [docs/Abnahme.md](./docs/Abnahme.md) – Abnahmeprotokolle des klickbaren Prototyps, der Hintergrundanimation, der Single-Page-Anwendung und der Qdrant-Infrastruktur mit Ansichtsgrößen, Abweichungen und Reproduktionsschritten
 
 ## Lokal starten und prüfen
 
@@ -37,6 +37,19 @@ bun run test:e2e
 
 Der statische Build liegt anschließend in `dist/`. `dist/index.html` enthält die vorgerenderte Startseite mit Profil, Projekten, Erfahrungen und Kontakt, im Browser übernimmt React das HTML und macht den Chat interaktiv. Für die Prüfung mit und ohne JavaScript liefert `bun run preview` den Build unter `http://127.0.0.1:4174` aus, andere Pfade ergeben `404`. Der Entwicklungsserver rendert die Seite dagegen erst im Browser.
 
+## Backend und Qdrant (vorbereitet)
+
+Für spätere Antworten aus freigegebenen Quellen ist Qdrant als interner Dienst ohne veröffentlichten Port vorbereitet. Nur das Backend unter `server/` erreicht ihn, die Wissensbasis bleibt leer. Die Seite nutzt beides nicht. Voraussetzung ist Docker Engine ab 28 mit dem Compose-Plugin.
+
+```sh
+cp .env.example .env                         # eigenen Schlüssel eintragen
+docker compose up -d --wait qdrant
+docker compose run --rm backend               # Verbindungsprüfung des Backends
+docker compose run --rm backend bun test ./server   # Unit- und Integrationstests im internen Netz
+```
+
+Konfiguration, Zugriffsschutz, Ausfall und die lokale Ablage von Datenspeicher, Snapshots und Quelldateien stehen in [docs/Konfiguration.md](./docs/Konfiguration.md), Abschnitt 10.
+
 ## Eigenen Klon einrichten
 
 Die Vorlage enthält keine persönlichen Angaben. So entsteht daraus die eigene Website:
@@ -53,12 +66,12 @@ Die Vorlage enthält keine persönlichen Angaben. So entsteht daraus die eigene 
 2. Den Paketnamen in `package.json` (Vorgabe `its-me`) sowie Dokumenttitel und Beschreibung in `index.html` (Vorgabe „Its me! – …“) anpassen.
 3. Beispielfragen, Demo-Antworten, Quellen und die Bereiche Profil, Projekte und Kontakt in `src/demoData.ts`, Werdegang (Stationen), Fähigkeiten und Arbeitsproben in `src/experience.ts` durch eigene, freigegebene Inhalte ersetzen. Mit echten Inhalten `USES_DEMO_DATA` in `src/demoData.ts` auf `false` setzen, dann entfällt die Pille „Demo · Beispieldaten“.
 4. Die Tests unter `tests/` und `e2e/` an die eigenen Inhalte anpassen, vor allem `tests/document.test.ts` (Titel und Beschreibung), `tests/template.test.ts` (Name der Vorlage), `tests/app.test.tsx`, `tests/chat.test.ts` und `e2e/nutzerwege.spec.ts`. Danach alle Prüfungen aus dem Abschnitt oben ausführen.
-5. Zugangsdaten, private Rohdaten (etwa für eine spätere Wissensbasis) und maschinenspezifische Pfade nicht einchecken.
+5. Zugangsdaten, private Rohdaten (etwa für eine spätere Wissensbasis) und maschinenspezifische Pfade nicht einchecken. Der Qdrant-Schlüssel gehört in `.env`, reale Quelldateien, Exporte und Snapshots nach `data/`. Beides ist von Git ignoriert.
 6. Für eine geschützte Vorschau in Vercel nur den eigenen Klon freigeben (Abschnitt „Geschützte Testvorschau“).
 
 ## Klickbarer Prototyp
 
-Die Startseite öffnet als Chat im Dark Mode. Die Navigation führt innerhalb derselben Seite zu Chat, Profil, Projekten, Erfahrungen und Kontakt, die Adresse bleibt dabei `/`. Die Navigationspunkte sind Schaltflächen und lassen sich mit Tab, Enter und Leertaste bedienen. Unter „Erfahrungen“ steht ein interaktiver Lebenslauf: Eine gewählte Fähigkeit zeigt die Abschnitte der Arbeitsproben, die sie belegen. Erste Arbeitsprobe ist diese Website: Sie erklärt den Aufbau der Single-Page-Anwendung, die vorgesehenen Aufgaben des Backends und den Zweck von Qdrant und weist den Stand für umgesetzte, offene und geplante Teile getrennt aus. Backend und Qdrant gibt es noch nicht, Suche und Modellantworten sind nicht verfügbar ([DESIGN.md](./DESIGN.md), Abschnitt 8). Beispielfragen und freie Eingaben liefern Demo-Antworten aus `src/demoData.ts`. Zitatnummern und Quellenkarten öffnen das Quellenpanel. Im Hintergrund bewegen sich drei weiche Farbflächen langsam per CSS, bei reduzierter Bewegung stehen sie still ([DESIGN.md](./DESIGN.md), Abschnitt 7). Es gibt kein Tracking, keine Speicherung des Chatverlaufs und keine Anfragen an ein Sprachmodell.
+Die Startseite öffnet als Chat im Dark Mode. Die Navigation führt innerhalb derselben Seite zu Chat, Profil, Projekten, Erfahrungen und Kontakt, die Adresse bleibt dabei `/`. Die Navigationspunkte sind Schaltflächen und lassen sich mit Tab, Enter und Leertaste bedienen. Unter „Erfahrungen“ steht ein interaktiver Lebenslauf: Eine gewählte Fähigkeit zeigt die Abschnitte der Arbeitsproben, die sie belegen. Erste Arbeitsprobe ist diese Website: Sie erklärt den Aufbau der Single-Page-Anwendung, die vorgesehenen Aufgaben des Backends und den Zweck von Qdrant und weist den Stand für umgesetzte, offene und geplante Teile getrennt aus. Für Backend und Qdrant ist nur die Infrastruktur mit leerer Wissensbasis vorbereitet, Suche und Modellantworten sind nicht verfügbar ([DESIGN.md](./DESIGN.md), Abschnitt 8). Beispielfragen und freie Eingaben liefern Demo-Antworten aus `src/demoData.ts`. Zitatnummern und Quellenkarten öffnen das Quellenpanel. Im Hintergrund bewegen sich drei weiche Farbflächen langsam per CSS, bei reduzierter Bewegung stehen sie still ([DESIGN.md](./DESIGN.md), Abschnitt 7). Es gibt kein Tracking, keine Speicherung des Chatverlaufs und keine Anfragen an ein Sprachmodell.
 
 Freie Eingaben ohne passendes Stichwort zeigen den Zustand „Keine passende Quelle“. Über den URL-Parameter `zustand` lassen sich die Zustände für jede Frage erzwingen.
 

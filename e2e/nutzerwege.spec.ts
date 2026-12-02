@@ -582,7 +582,7 @@ test.describe("Erfahrungen", () => {
     await expect(sample.getByRole("heading", { level: 4 })).toHaveText(BLOCKS);
     await expect(sample.locator(".blk .tag")).toHaveText(STATES);
     const backend = sample.locator(".blk.offen");
-    await expect(backend).toContainText("Stand: Es gibt noch kein Backend und keine Verbindung zu Qdrant.");
+    await expect(backend).toContainText("Stand: Vorbereitet ist nur die Infrastruktur.");
     await expect(backend).toContainText("Aufgaben des Backends:");
     await expect(backend).toContainText("Zweck von Qdrant: Qdrant ist eine Vektordatenbank.");
     await expect(sample.locator(".blk.geplant")).toContainText("Suche und Modellantworten sind noch nicht verfügbar");

@@ -5,7 +5,7 @@
   "packageManager": "bun@1.4.5",
   "scripts": {
     "dev": "bun ./index.html --port=4173 --host=127.0.0.1",
-    "lint": "bun --bun eslint src tests scripts e2e playwright.config.ts",
+    "lint": "bun --bun eslint src server tests scripts e2e playwright.config.ts",
     "check": "tsc --noEmit",
     "test:frontend": "bun test ./tests",
     "coverage": "bun run test:frontend --coverage && bun scripts/check-coverage.mjs && bun scripts/measure-coverage.mjs",

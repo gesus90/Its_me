@@ -52,8 +52,8 @@ Vor jedem Commit die Installation und die Projektprüfungen ausführen.
 3. `bun run check` führt die TypeScript-Typprüfung aus.
 4. `bun run test:frontend` führt die Unit- und Komponententests aus. `bun run coverage` misst Frontend und Backend getrennt und verlangt je Bereich 100 % für Anweisungen, Verzweigungen, Funktionen und Zeilen.
 5. `bun run build` erzeugt das statische Bundle in `dist/` und rendert die Startseite in `dist/index.html` vor.
-6. Bei Änderungen an der Oberfläche prüft `bun run test:e2e` die wichtigsten Nutzerwege im Browser auf allen vier Zielgrößen.
-7. Keine generierten Artefakte (`dist/`, `coverage/`, `test-results/`, `node_modules/`, `.vercel/`) werden eingecheckt.
+6. Bei Änderungen an der Oberfläche prüft `bun run test:e2e` die wichtigsten Nutzerwege im Browser auf allen vier Zielgrößen. Bei Änderungen an Backend oder Infrastruktur prüft `docker compose run --rm backend bun test ./server` die Integration mit einer leeren Qdrant-Instanz.
+7. Keine generierten Artefakte (`dist/`, `coverage/`, `test-results/`, `node_modules/`, `.vercel/`) und keine lokalen Daten (`.env`, `data/`, JSONL-Dateien, Snapshots, Qdrant-Datenspeicher) werden eingecheckt.
 
 ### Tests mitpflegen
 

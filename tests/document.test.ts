@@ -113,7 +113,7 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
     "Stationen folgen",
     "Arbeitsprobe 1 · Diese Website",
     "was ich umgesetzt habe, wie die Single-Page-Anwendung aufgebaut ist, welche Aufgaben das Backend übernehmen soll, wofür Qdrant gedacht ist und wie ich alles prüfe",
-    "Stand: Es gibt noch kein Backend und keine Verbindung zu Qdrant.",
+    "Stand: Vorbereitet ist nur die Infrastruktur.",
     "Aufgaben des Backends: Es soll die Fragen aus dem Chat entgegennehmen",
     "Zweck von Qdrant: Qdrant ist eine Vektordatenbank.",
     "Noch nicht umgesetzt",

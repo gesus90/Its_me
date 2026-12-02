@@ -6,13 +6,14 @@ Teststufen, Befehle, Abdeckung je Bereich, Messgrenzen, begründete Ausnahmen un
 
 | Stufe | Befehl | Umfang | Umgebung |
 | :--- | :--- | :--- | :--- |
-| Unit- und Komponententests | `bun run test:frontend` | Chat-Logik, Beispieldaten, Erfahrungen samt Abgleich des Abschnitts „Prüfung“ mit Skripten, Schwellen und CI-Workflow, Komponenten, Navigation, Demo-Zustände, Vorrendern, Übernahme durch React, Schriften, Stylesheet-Regeln, Unabhängigkeit vom Backend, Name und Neutralität der Vorlage, Abdeckungsmessung an Messprojekten (Abschnitt 2.3) | `bun test` mit Happy DOM, Dateien unter `tests/` |
+| Unit- und Komponententests | `bun run test:frontend` | Chat-Logik, Beispieldaten, Erfahrungen samt Abgleich des Abschnitts „Prüfung“ mit Skripten, Schwellen und CI-Workflow, Komponenten, Navigation, Demo-Zustände, Vorrendern, Übernahme durch React, Schriften, Stylesheet-Regeln, Unabhängigkeit vom Backend, Name und Neutralität der Vorlage, Abdeckungsmessung an Messprojekten (Abschnitt 2.3), Qdrant-Infrastruktur und Schutz lokaler Daten (`tests/infrastructure.test.ts`, Abschnitt 5.1) | `bun test` mit Happy DOM, Dateien unter `tests/` |
+| Unit-Tests des Backends | `bun test ./server` | Konfiguration, Verbindungsprüfung und Start des Backends gegen einen nachgespielten Qdrant auf `127.0.0.1`: Erfolg, Ablehnung des Schlüssels, Serverfehler, fehlerhafte Antworten, Zeitüberschreitung, Ausfall | `bun test`, Dateien `*.test.ts` unter `server/`, auch in `bun run coverage` |
 | Abdeckung | `bun run coverage` | Bun-eigene Zeilen- und Funktionsabdeckung und getrennte Messung von Frontend und Backend mit Anweisungen, Verzweigungen, Funktionen und Zeilen (Abschnitt 2) | wie Unit- und Komponententests |
 | Build | `bun run build` | Statischer Build mit vorgerenderter Startseite, bricht bei weiteren HTML-Dokumenten oder fehlenden Schriftdateien ab | Bun |
 | Browser-E2E | `bun run test:e2e` | Wichtigste Nutzerwege, Startansicht nach Entwurf, Schriften und Titelverlauf im gebauten Stand auf vier Zielgrößen (Abschnitt 4) | Playwright mit Chromium gegen `bun run preview` unter `http://127.0.0.1:4174` |
-| Integration | – | Noch keine, es gibt keinen Backend-Code (Abschnitt 5) | – |
+| Integration | `docker compose run --rm backend bun test ./server` | Verbindung des Backends über seine Konfiguration zu einer leeren Qdrant-Instanz, falscher Schlüssel, Ausfall des Dienstes (Abschnitt 5.1) | Backend-Container im internen Netz von `compose.yaml`, in der CI Job `integration` |
 
-Unit-, Komponenten-, Abdeckungs- und Build-Prüfungen laufen lokal vor jedem Commit und in der CI bei jedem Push und Pull Request. Die Browser-E2E laufen in der CI ebenfalls bei jedem Push und Pull Request, lokal bei jeder Änderung an der Oberfläche.
+Unit-, Komponenten-, Abdeckungs- und Build-Prüfungen laufen lokal vor jedem Commit und in der CI bei jedem Push und Pull Request. Die Browser-E2E und die Integration mit Qdrant laufen in der CI ebenfalls bei jedem Push und Pull Request, lokal bei jeder Änderung an der Oberfläche bzw. an Backend und Infrastruktur.
 
 Für die Browser-E2E braucht Playwright lokal einmalig den passenden Browser:
 
@@ -39,16 +40,16 @@ Der gemeinsame Istanbul-Bericht `coverage/lcov.info` enthält alle messbaren Dat
 
 ### 2.1 Schwellen
 
-Nach der ersten vollständigen Messung gelten für beide Bereiche je **100 %** für Anweisungen, Verzweigungen, Funktionen und Zeilen (`THRESHOLDS` in `scripts/coverage-config.mjs`). Die CI bricht ab, wenn ein Wert darunter fällt. Für das Backend greift die Schwelle, sobald unter `server/` messbarer Code liegt. Bis dahin weist die Messung das Backend als „kein Anwendungscode“ aus. Das Frontend muss messbaren Code haben, sonst bricht die Messung ab.
+Nach der ersten vollständigen Messung gelten für beide Bereiche je **100 %** für Anweisungen, Verzweigungen, Funktionen und Zeilen (`THRESHOLDS` in `scripts/coverage-config.mjs`). Die CI bricht ab, wenn ein Wert darunter fällt. Seit unter `server/` Code liegt, gilt die Schwelle auch für das Backend. Ohne messbaren Code würde die Messung das Backend als „kein Anwendungscode“ ausweisen. Das Frontend muss messbaren Code haben, sonst bricht die Messung ab.
 
 ### 2.2 Istwerte
 
 | Bereich | Dateien | Anweisungen | Verzweigungen | Funktionen | Zeilen |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Frontend | 17, alle von Tests geladen | 100 % (214 / 214) | 100 % (123 / 123) | 100 % (104 / 104) | 100 % (189 / 189) |
-| Backend | 0, kein Anwendungscode | – | – | – | – |
+| Backend | 4, alle von Tests geladen | 100 % (76 / 76) | 100 % (75 / 75) | 100 % (12 / 12) | 100 % (66 / 66) |
 
-Die erste vollständige Messung ergab im Frontend 99,18 % Verzweigungen (122 / 123): In `src/components/SourcePanel.tsx` fehlte der Fall, dass beim Öffnen des Quellenpanels kein Element den Fokus hat. Ein Komponententest deckt ihn jetzt ab. Die Bun-eigene Messung meldet für alle 17 Dateien 100 % Zeilen und Funktionen. Aktuelle Werte stehen nach jedem Lauf in `coverage/summary.json`.
+Die erste vollständige Messung ergab im Frontend 99,18 % Verzweigungen (122 / 123): In `src/components/SourcePanel.tsx` fehlte der Fall, dass beim Öffnen des Quellenpanels kein Element den Fokus hat. Ein Komponententest deckt ihn jetzt ab. Die Bun-eigene Messung meldet für alle 17 Dateien 100 % Zeilen und Funktionen. Das Backend (`server/config.ts`, `server/qdrant.ts`, `server/start.ts`, `server/main.ts`) erreicht die Werte mit den Unit-Tests gegen den nachgespielten Qdrant. Die Fälle mit laufendem Dienst entfallen in dieser Messung (Abschnitt 6). Aktuelle Werte stehen nach jedem Lauf in `coverage/summary.json`.
 
 ### 2.3 Prüfung der Messung
 
@@ -97,17 +98,33 @@ In jedem Test gelten außerdem:
 
 `bun run preview` (`scripts/serve-dist.mjs`) liefert `dist/` unter `127.0.0.1:4174` aus: `/` liefert die Startseite, Assets kommen unter ihrem Dateinamen, alle anderen Pfade ergeben `404`.
 
-## 5. Fehlende Tests
+## 5. Integration und fehlende Tests
+
+### 5.1 Integration mit Qdrant
+
+`server/qdrant.integration.test.ts` prüft das Backend mit einer leeren Qdrant-Instanz. Das Backend verbindet sich dabei über seine eigene Konfiguration (`QDRANT_URL`, `QDRANT_API_KEY`). Weil Qdrant keinen veröffentlichten Port hat, läuft der Test im Backend-Container im internen Netz ([Konfiguration.md](./Konfiguration.md), Abschnitt 10.5) und in der CI im Job `integration` mit einer frischen Instanz als Service-Container.
+
+| Fall | Erwartung | Braucht laufenden Dienst |
+| :--- | :--- | :--- |
+| Erreichbarkeit | `checkQdrant` meldet `ok`, die Version und `0` Collections | ja |
+| Nichts anlegen | Drei Prüfungen nacheinander, die Zahl der Collections bleibt `0` | ja |
+| Start des Backends | `startBackend` endet mit `0` und meldet „ist erreichbar, 0 Collections“ | ja |
+| Falscher Schlüssel | Qdrant antwortet mit `401`, das Backend meldet `nicht-autorisiert` mit dem Hinweis auf `QDRANT_API_KEY` | ja |
+| Ausfall | An einer Adresse ohne Dienst endet der Start mit `1` und der Meldung `nicht-erreichbar` mit Adresse und Ursache, ohne den Schlüssel | nein |
+
+Ohne `QDRANT_URL`, etwa in `bun run coverage` auf dem Rechner, überspringt `bun test` die vier Fälle mit laufendem Dienst sichtbar („4 skip“). Der Ausfall läuft immer. Den Ausfall eines laufenden Dienstes zeigt zusätzlich `docker compose stop qdrant` mit anschließendem `docker compose run --rm --no-deps backend` (Exit-Code `1`). `tests/infrastructure.test.ts` prüft ohne Docker, dass `compose.yaml` und der CI-Job keinen Port veröffentlichen, dass nur das Backend im Netz von Qdrant hängt und dass Git und `.vercelignore` lokale Daten ausschließen.
+
+### 5.2 Fehlende Tests
 
 Diese Tests verlangt die Abnahme, sie lassen sich aber erst mit der zugehörigen Funktion schreiben:
 
 | Fehlender Test | Grund |
 | :--- | :--- |
-| Integrationstests für den JSONL-Import mit fiktiven Daten: gültige Datei, fehlende Datei, ungültige Zeilen, Schutz lokaler Daten vor Git, Build und Protokollen | Es gibt keinen JSONL-Import und keinen Backend-Code |
-| Integrationstests für die Qdrant-Anbindung: Verbindung zu einem isoliert gestarteten Dienst, klarer Fehler bei Dienstausfall | Es gibt keine Qdrant-Anbindung. Ein Test in `tests/chat.test.ts` stellt sicher, dass Build und Seite davon unabhängig sind |
+| Integrationstests für den JSONL-Import mit fiktiven Daten: gültige Datei, fehlende Datei, ungültige Zeilen, Schutz lokaler Daten vor Git, Build und Protokollen | Es gibt keinen JSONL-Import |
+| Integrationstests für Suche und Antworten aus Qdrant | Es gibt keine Collections, keine Embeddings und keine Modellanbindung |
 | Browser-E2E für die Sprachwahl | Die Oberfläche hat keine Sprachwahl, sie ist nur auf Deutsch |
 
-Die Integrationstests gehören mit dem Backend unter `server/` und laufen dann in der getrennten Backend-Messung (Abschnitt 2). Für sie ist in der CI ein eigener Job mit isoliert gestartetem Dienst und ausschließlich fiktiven Daten vorzusehen.
+Weitere Integrationstests gehören mit dem Backend unter `server/`, laufen in der getrennten Backend-Messung (Abschnitt 2) und im CI-Job `integration` mit ausschließlich fiktiven Daten.
 
 ## 6. Messgrenzen
 
@@ -117,11 +134,11 @@ Die Integrationstests gehören mit dem Backend unter `server/` und laufen dann i
 - **Happy DOM berechnet kein Layout:** Maße, Container Queries, Bottom Sheet, Bewegung und Fokusrahmen prüfen nur die Browser-E2E.
 - **Ein Browser:** Die Browser-E2E laufen in Chromium, nicht in Firefox oder WebKit.
 - **Stylesheet:** `src/styles.css` hat keine Abdeckung im engeren Sinn. Stylesheet-Tests in `tests/` prüfen Regeln und Tokens, die Browser-E2E berechnete Werte.
-- **Backend:** Ohne Backend-Code gibt es keine Backend-Werte, die Messung weist das Backend als „kein Anwendungscode“ aus. Sie greift von selbst, sobald unter `server/` Code liegt.
+- **Backend:** Die Backend-Messung läuft auf dem Rechner ohne Qdrant. Die Fälle des Integrationstests mit laufendem Dienst entfallen dort und zählen nicht zur Abdeckung. Die 100 % erreichen die Unit-Tests gegen einen nachgespielten Qdrant. Ob das Backend mit echtem Qdrant zusammenarbeitet, zeigt nur die Integration (Abschnitt 5.1).
 
 ## 7. Tests mitpflegen
 
 Bei jeder Funktionsänderung und jeder Fehlerkorrektur gilt:
 1. Tests im selben Commit mitpflegen. Neue oder geänderte Wege bekommen Unit-, Komponenten- und, wenn sichtbar, Browser-E2E-Tests. Eine Fehlerkorrektur bekommt einen Test, der ohne die Korrektur scheitert.
 2. Die Fehlerursache beheben. Tests, Schwellen und Ausnahmen werden nicht aufgeweicht, um eine Prüfung zu bestehen.
-3. Auf dem finalen Stand die vollständigen relevanten Prüfungen erneut ausführen: `bun ci`, `bun run lint`, `bun run check`, `bun run test:frontend`, `bun run coverage`, `bun run build` und bei Änderungen an der Oberfläche `bun run test:e2e`.
+3. Auf dem finalen Stand die vollständigen relevanten Prüfungen erneut ausführen: `bun ci`, `bun run lint`, `bun run check`, `bun run test:frontend`, `bun run coverage`, `bun run build`, bei Änderungen an der Oberfläche `bun run test:e2e` und bei Änderungen an Backend oder Infrastruktur die Integration (`docker compose run --rm backend bun test ./server`).

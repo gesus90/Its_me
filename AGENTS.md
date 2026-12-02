@@ -4,7 +4,7 @@ Arbeitsanweisungen für Agents im Repository **Its me**.
 
 ## 1. Projektkontext
 
-**Its me** ist eine klonbare, neutrale Vorlage für eine persönliche Website mit interaktivem Lebenslauf, etwa für Bewerbungen und Präsentationen, mit einer eigenständig gestalteten Chat-Oberfläche als Startseite. Der sichtbare Name der Website lautet „Its me!“. In der ersten Ausbaustufe wird die Oberfläche als statischer, klickbarer Prototyp mit ausschließlich fiktiven Beispieldaten (Demo-Fragen, Demo-Antworten und Demo-Quellenkarten) umgesetzt. Sie ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`, deren Startseite der Build vorrendert. Ein echtes RAG-Backend (mit echten Nutzerdaten ausschließlich lokal außerhalb von Git), DSGVO-Prüfungen für echte Nutzerdaten und die konkrete CIS-Auswahl für das spätere Produktivhosting folgen in einer späteren Ausbaustufe.
+**Its me** ist eine klonbare, neutrale Vorlage für eine persönliche Website mit interaktivem Lebenslauf, etwa für Bewerbungen und Präsentationen, mit einer eigenständig gestalteten Chat-Oberfläche als Startseite. Der sichtbare Name der Website lautet „Its me!“. In der ersten Ausbaustufe wird die Oberfläche als statischer, klickbarer Prototyp mit ausschließlich fiktiven Beispieldaten (Demo-Fragen, Demo-Antworten und Demo-Quellenkarten) umgesetzt. Sie ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`, deren Startseite der Build vorrendert. Ein echtes RAG-Backend (mit echten Nutzerdaten ausschließlich lokal außerhalb von Git), DSGVO-Prüfungen für echte Nutzerdaten und die konkrete CIS-Auswahl für das spätere Produktivhosting folgen in einer späteren Ausbaustufe. Vorbereitet ist bisher nur die Infrastruktur: Qdrant als interner Dienst ohne veröffentlichten Port mit leerer Wissensbasis und eine Verbindungsprüfung des Backends unter `server/`.
 
 Verbindliche Ausgangsdokumente im Repository:
 - [README.md](./README.md) – Einstieg, lokale Befehle und Vorschau-Ablauf
@@ -22,6 +22,7 @@ Belegter Stand laut `package.json`, `tsconfig.json`, `vercel.json` und `.github/
 - **Tests:** `bun test` mit Happy DOM für Unit- und Komponententests, Istanbul für die getrennte Abdeckung von Frontend und Backend, Playwright `1.65.2` mit Chromium für die Browser-E2E
 - **Statischer Build:** `bun build` bündelt nach `dist/`, danach rendert `scripts/prerender.mjs` die Startseite mit `react-dom/server` in `dist/index.html` vor und lässt das Stylesheet auf die vorgeladenen Schriftdateien verweisen. Im Browser übernimmt `hydrateRoot` das HTML.
 - **Vorschau-Deployment:** Statischer Build nach `dist/` für geschützte Vercel Previews; Produktionsbuilds auf Vercel werden über `ignoreCommand` übersprungen.
+- **Backend-Infrastruktur:** `compose.yaml` mit Qdrant `v1.20.3` als internem Dienst ohne veröffentlichten Port und dem Backend im Image `oven/bun:1.4.5-slim`, Docker Engine ab 28 mit Compose-Plugin. Das Backend nutzt nur Bun-eigene Schnittstellen, es gibt kein Qdrant-Paket. Details in [docs/Konfiguration.md](./docs/Konfiguration.md), Abschnitt 10.
 
 ## 3. Verzeichnisstruktur und Grenzen
 
@@ -31,16 +32,19 @@ Aktuelle Struktur im Repository:
 - `fonts/` – Lokal ausgelieferte Schriftdateien (`Outfit.woff2`, `GeistMono.woff2`) mit ihren OFL-Lizenztexten
 - `tests/` – Unit- und Komponententests und gemeinsame Test-Hilfen (`tests/dom.ts`)
 - `e2e/` – Browser-E2E mit Playwright (`e2e/nutzerwege.spec.ts`, Isolation und Hilfen in `e2e/fixtures.ts`), Konfiguration in `playwright.config.ts`
-- `server/` – Vorgesehener Ort für Backend-Code und seine Tests (`*.test.*`). Noch nicht vorhanden; die Backend-Abdeckung greift, sobald dort Code liegt
+- `server/` – Backend-Code und seine Tests (`*.test.*`): Konfiguration `server/config.ts`, Verbindungsprüfung zu Qdrant `server/qdrant.ts`, Start `server/start.ts` und `server/main.ts`, Integrationstest `server/qdrant.integration.test.ts`. Gemessen in der getrennten Backend-Abdeckung
+- `compose.yaml`, `.env.example` – Qdrant und Backend im internen Netz, Vorlage der lokalen Serverkonfiguration mit fiktiven Werten
+- `.vercelignore` – Schließt lokale Serverkonfiguration und lokale Daten vom Hochladen aus
 - `scripts/` – Build- und Prüfskripte (`scripts/prerender.mjs` für das Vorrendern und die Verweise auf die Schriftdateien, `scripts/check-coverage.mjs` für die Bun-eigene Abdeckung, `scripts/measure-coverage.mjs` mit `scripts/coverage-config.mjs` und `scripts/coverage-preload.mjs` für die getrennte Abdeckung je Bereich, `scripts/serve-dist.mjs` für die lokale Auslieferung des Builds)
 - `docs/` – Technische Dokumentation und Konfigurationsbeschreibungen
 - `.github/workflows/ci.yml` – GitHub-Actions-CI-Workflow
 - `dist/`, `coverage/`, `test-results/`, `node_modules/`, `.vercel/` – Generierte bzw. lokale Verzeichnisse (in `.gitignore` ausgeschlossen)
+- `.env`, `data/` – Lokale Serverkonfiguration und lokale Daten wie reale Quelldateien, Exporte und Snapshots (in `.gitignore` und `.vercelignore` ausgeschlossen). Der Qdrant-Datenspeicher liegt in Docker-Volumes außerhalb des Arbeitsbaums
 
 Regeln für Änderungen:
 - Anwendungslogik und Komponenten gehören unter `src/`.
 - Statische Schriftarten zur lokalen Auslieferung gehören unter `fonts/` (bzw. `public/fonts/`, je nach Bundler-Konfiguration) und dürfen nicht von externen Font-CDNs geladen werden.
-- Keine Zugangsdaten, API-Schlüssel oder privaten Konfigurationswerte im Repository ablegen.
+- Keine Zugangsdaten, API-Schlüssel oder privaten Konfigurationswerte im Repository ablegen. Lokale Werte gehören in `.env`, reale Daten nach `data/` oder außerhalb des Arbeitsbaums.
 - Die Vorlage bleibt neutral: keine persönlichen Namen, echten Lebenslaufinhalte, privaten Kontaktdaten oder maschinenspezifischen Pfade in Dokumentation, Standardkonfiguration, sichtbaren Texten, Beispieldaten und Tests. Beispiele sind fiktiv, Repository-Adressen stehen als Platzhalter (zum Beispiel `<owner>/Its_me`).
 
 ## 4. Verbindliche Arbeitsregeln
@@ -66,6 +70,13 @@ bun run build
 ```
 
 Bei Änderungen an der Oberfläche zusätzlich `bun run test:e2e` ausführen (Browser-E2E auf allen vier Zielgrößen) und den lokalen Entwicklungsserver (`bun run dev` unter `http://127.0.0.1:4173`) oder den statischen Build (`bun run preview` unter `http://127.0.0.1:4174`) im Browser auf Smartphone-, Tablet- und Desktop-Breite prüfen.
+
+Bei Änderungen an Backend oder Infrastruktur zusätzlich die Integration mit einer leeren Qdrant-Instanz im internen Netz ausführen ([docs/Konfiguration.md](./docs/Konfiguration.md), Abschnitt 10.5):
+
+```sh
+docker compose up -d --wait qdrant
+docker compose run --rm backend bun test ./server
+```
 
 ## 6. Verbot von Planungsreferenzen in Projektinhalten
 

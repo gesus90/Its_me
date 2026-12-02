@@ -2,8 +2,8 @@ import { extname } from "node:path";
 
 /**
  * Messbereiche der Abdeckung. Jeder Bereich wird getrennt gemessen und bewertet, beide im selben Lauf auf demselben Commit.
- * `required` verlangt messbaren Code. Das Backend ist noch nicht umgesetzt; seine Messung greift, sobald unter `server/`
- * messbarer Code liegt. Testdateien liegen beim Frontend unter `tests/`, beim Backend als `*.test.*` unter `server/`.
+ * `required` verlangt messbaren Code. Das Backend unter `server/` wird gemessen, sobald dort messbarer Code liegt; ohne
+ * ihn gilt es als „kein Anwendungscode“. Testdateien liegen beim Frontend unter `tests/`, beim Backend als `*.test.*` unter `server/`.
  */
 export const AREAS = [
   { name: "frontend", label: "Frontend", source: "src", tests: "./tests", required: true },

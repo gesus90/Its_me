@@ -1,0 +1,11 @@
+# Lokale Serverkonfiguration und lokale Daten gelangen in kein Deployment, auch nicht beim Hochladen der Arbeitskopie
+# mit der Vercel CLI. Die Muster entsprechen den lokalen Daten in .gitignore.
+.env
+.env.*
+!.env.example
+/data/
+*.jsonl
+*.snapshot
+qdrant_storage/
+/storage/
+/snapshots/
