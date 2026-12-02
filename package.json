@@ -1,0 +1,20 @@
+{
+  "name": "homepage",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "scripts": {
+    "dev": "bun ./index.html --port=4173 --host=127.0.0.1",
+    "check": "tsc --noEmit",
+    "build": "bun build ./index.html --outdir=dist --minify --define 'process.env.NODE_ENV=\"production\"'"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "6.0.3"
+  }
+}
