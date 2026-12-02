@@ -32,7 +32,7 @@ function percent(covered, total) {
   return total === 0 ? 100 : Math.floor((covered / total) * 10000) / 100;
 }
 
-function measureArea(area, files) {
+function measureArea(area, files, combined) {
   const directory = join(OUTPUT, area.name);
   rmSync(directory, { recursive: true, force: true });
   mkdirSync(directory, { recursive: true });
@@ -64,6 +64,7 @@ function measureArea(area, files) {
     coverageMap.addFileCoverage(instrumenter.lastFileCoverage());
   }
 
+  combined.merge(coverageMap);
   const context = libReport.createContext({ dir: directory, coverageMap, defaultSummarizer: "flat" });
   console.log(`\nAbdeckung ${area.label} (${area.source}/)`);
   for (const report of ["text", "lcovonly", "json-summary"]) reports.create(report).execute(context);
@@ -87,9 +88,10 @@ if (outside.length > 0) {
 
 const areas = {};
 const problems = [];
+const combined = libCoverage.createCoverageMap({});
 for (const area of AREAS) {
   const measurable = files.filter((file) => areaOf(file) === area && isMeasurable(file));
-  const result = measureArea(area, measurable);
+  const result = measureArea(area, measurable, combined);
   areas[area.name] = result;
   if (measurable.length === 0) {
     if (area.required) problems.push(`${area.label}: ${STATUS.noCode} unter ${area.source}/`);
@@ -103,6 +105,7 @@ for (const area of AREAS) {
   }
 }
 
+reports.create("lcovonly").execute(libReport.createContext({ dir: OUTPUT, coverageMap: combined }));
 if (git("rev-parse", "HEAD") !== commit) throw new Error("HEAD hat sich während der Messung geändert.");
 const summary = { commit, dirty: git("status", "--porcelain") !== "", thresholds: THRESHOLDS, areas, exceptions: EXCEPTIONS.map(({ pattern, reason }) => ({ pattern: pattern.source, reason })) };
 writeFileSync(join(OUTPUT, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);

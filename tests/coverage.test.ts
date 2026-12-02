@@ -113,6 +113,7 @@ describe("Abdeckung je Bereich", () => {
       expect(summary?.areas.frontend).toMatchObject({ status: "gemessen", files: 2, tested: 1 });
       expect(summary?.areas.frontend.incomplete).toEqual([{ file: "src/ungetestet.ts", metrics: ["statements", "functions", "lines"] }]);
       expect(summary?.areas.frontend.totals?.functions).toEqual({ total: 2, covered: 1, pct: 50 });
+      expect(readFileSync(join(project, "coverage/lcov.info"), "utf8")).toContain("SF:src/ungetestet.ts");
       expect(output).toContain("Frontend: Funktionen 50 % unter der Schwelle von 100 %");
     },
     NESTED_TIMEOUT,
@@ -135,6 +136,10 @@ describe("Abdeckung je Bereich", () => {
       expect(summary?.areas.backend.totals?.branches).toEqual({ total: 2, covered: 1, pct: 50 });
       expect(output).toContain("Backend: Verzweigungen 50 % unter der Schwelle von 100 %");
       expect(output).not.toContain("Frontend: Verzweigungen");
+      const lcov = readFileSync(join(project, "coverage/lcov.info"), "utf8");
+      expect(lcov).toContain("SF:src/rechnen.ts");
+      expect(lcov).toContain("SF:server/antwort.ts");
+      expect(lcov).toContain("BRH:1");
     },
     NESTED_TIMEOUT,
   );

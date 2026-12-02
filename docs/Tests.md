@@ -35,7 +35,7 @@ bun run test:e2e
 | Frontend | alle `.ts`/`.tsx`-Dateien unter `src/` | `tests/` | `coverage/frontend/` |
 | Backend | alle Code-Dateien unter `server/` außer `*.test.*` | `*.test.*` unter `server/` | `coverage/backend/` |
 
-Jeder Bereich mit messbaren Dateien erhält einen Textbericht in der Ausgabe, `lcov.info` und `coverage-summary.json`. `coverage/summary.json` fasst Commit, lokale Änderungen, Schwellen, Status, Istwerte, unvollständige Dateien und Ausnahmen beider Bereiche zusammen. Der Status ist „gemessen“ oder, wenn ein Bereich keine messbaren Dateien hat, „kein Anwendungscode“. Ein leerer Bereich erscheint so weder als fehlend noch mit scheinbaren 100 %. Die Messung bricht ab, wenn Code außerhalb der Messbereiche liegt und keine Ausnahme aus Abschnitt 3 greift. So fällt etwa ein Backend in einem anderen Verzeichnis nicht unbemerkt aus der Messung.
+Der gemeinsame Istanbul-Bericht `coverage/lcov.info` enthält alle messbaren Dateien beider Bereiche einschließlich ungetesteter Dateien und ihrer Verzweigungen. Er ersetzt nach der Prüfung den Bun-Bericht. Jeder Bereich mit messbaren Dateien erhält einen Textbericht in der Ausgabe, `lcov.info` und `coverage-summary.json`. `coverage/summary.json` fasst Commit, lokale Änderungen, Schwellen, Status, Istwerte, unvollständige Dateien und Ausnahmen beider Bereiche zusammen. Der Status ist „gemessen“ oder, wenn ein Bereich keine messbaren Dateien hat, „kein Anwendungscode“. Ein leerer Bereich erscheint so weder als fehlend noch mit scheinbaren 100 %. Die Messung bricht ab, wenn Code außerhalb der Messbereiche liegt und keine Ausnahme aus Abschnitt 3 greift. So fällt etwa ein Backend in einem anderen Verzeichnis nicht unbemerkt aus der Messung.
 
 ### 2.1 Schwellen
 
@@ -55,6 +55,7 @@ Die erste vollständige Messung ergab im Frontend 99,18 % Verzweigungen (122 / 1
 `tests/coverage.test.ts` führt `scripts/measure-coverage.mjs` unverändert in kleinen Messprojekten aus, je einem temporären Git-Repository mit eigenem `src/`, `tests/` und bei Bedarf `server/`. Geprüft wird:
 - Ein Bereich ohne messbare Dateien steht in Ausgabe und `coverage/summary.json` als „kein Anwendungscode“, die Messung besteht.
 - Eine Datei, die kein Test lädt, geht mit leeren Zählern ein, steht als unvollständig im Bericht und lässt die Messung unter der Schwelle scheitern.
+- Der gemeinsame LCOV-Bericht enthält auch ungetestete Dateien und Backend-Code.
 - Backend-Code unter `server/` wird mit seinen Tests getrennt vom Frontend gemessen. Eine fehlende Verzweigung im Backend lässt nur das Backend scheitern.
 - Code außerhalb der Messbereiche ohne begründete Ausnahme bricht die Messung ab, bevor ein Bericht entsteht.
 
