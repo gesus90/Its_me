@@ -228,7 +228,7 @@ Jeder Abschnitt nennt seinen Stand ausdrücklich als Text, die Farbe hebt ihn nu
 | `offen` | „Noch nicht umgesetzt“ | `--mfg` |
 | `geplant` | „Geplant“ | `--ph` |
 
-Die erste Arbeitsprobe ist die HomePage selbst. Nur die Chat-Oberfläche, der Aufbau der Single-Page-Anwendung und die Prüfung gelten als umgesetzt. Die serverseitige Anbindung an Qdrant ist „Noch nicht umgesetzt“: Der Text nennt zuerst den Stand (kein Backend, keine Verbindung zu Qdrant) und danach, was vorgesehen ist. RAG-Funktionen sind „Geplant“. Suche und Modellantworten werden nicht als verfügbar dargestellt.
+Die erste Arbeitsprobe ist die HomePage selbst. Ihre Zusammenfassung nennt in der Ich-Form der Seite, was umgesetzt ist, wie Single-Page-Anwendung und serverseitige Anbindung aufgebaut sind und wie geprüft wird. Einen Namen oder andere persönliche Angaben enthält sie nicht, solange sie nicht freigegeben sind. Nur die Chat-Oberfläche, der Aufbau der Single-Page-Anwendung und die Prüfung gelten als umgesetzt. Der Abschnitt „Prüfung“ nennt auch, dass Build, Tests und Seite ohne Backend auskommen. Die serverseitige Anbindung an Qdrant ist „Noch nicht umgesetzt“: Der Text nennt zuerst den Stand (kein Backend, keine Verbindung zu Qdrant) und danach, was vorgesehen ist. RAG-Funktionen sind „Geplant“. Suche und Modellantworten werden nicht als verfügbar dargestellt.
 
 ### 8.3 Bedienung
 

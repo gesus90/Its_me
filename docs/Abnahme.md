@@ -236,3 +236,12 @@ Im ersten Durchlauf gab es zwei Abweichungen (Abschnitt 8.3). Nach den Korrektur
 3. Je Größe aus Abschnitt 8.1: Mit Tab durch die Navigation gehen, jeden Punkt mit Enter oder Leertaste wählen und nach jedem Wechsel Adresse und Verlauf prüfen. Unter „Erfahrungen“ eine Fähigkeit wählen und wieder „Alle“.
 4. Im Chat eine Beispielfrage stellen, ein Zitat öffnen und mit Escape schließen, eine freie Frage ohne Quelle senden, `/?zustand=fehler` mit „Erneut versuchen“ prüfen.
 5. In den Chrome-Entwicklerwerkzeugen unter „Einstellungen“ → „Debugger“ JavaScript deaktivieren und neu laden. Alle Bereiche stehen untereinander, die Adresse bleibt `/`, im Netzwerk-Tab erscheinen nur Dokument und Stylesheet.
+
+### 8.6 Nachprüfung der Arbeitsprobe
+
+Erneute lokale Abnahme vom 2. Dezember 2026, nachdem die Arbeitsprobe HomePage ergänzt wurde.
+
+- **Änderungen:** Die Zusammenfassung nennt in der Ich-Form der Seite, was umgesetzt ist, wie Single-Page-Anwendung und serverseitige Anbindung aufgebaut sind und wie geprüft wird. Der Abschnitt „Prüfung“ nennt, dass Build, Tests und Seite ohne Backend auskommen. Ein neuer Test belegt, dass Code und Build keine Umgebungsvariablen, kein Qdrant-Paket und kein Skript für Qdrant oder Docker brauchen.
+- **Testskript:** `test:frontend` ruft jetzt `bun test ./tests` auf. Mit `bun test tests` liefen lokal auch die Tests eines zweiten Git-Worktrees innerhalb des Repositorys mit, weil Bun `tests` als Namensfilter liest ([docs/Konfiguration.md](./Konfiguration.md), Abschnitt 1).
+- **Ergebnis:** `bun ci`, `lint`, `check`, `test:frontend` (47 Tests in 4 Dateien), `coverage` (vollständige Abdeckung unter `src/`) und `build` ohne Fehler. Auf dem Rechner lief dabei kein Qdrant-Dienst.
+- **Browser:** Statischer Build in Chrome 157 wie in Abschnitt 8.1, auf den vier Zielgrößen jeweils mit und ohne JavaScript. Alle 153 Prüfungen sind bestanden: Startansicht, Navigation per Tab, Enter und Leertaste, Adresse und Verlaufslänge, Erfahrungen mit Fähigkeitsauswahl, Chat mit Quellenpanel, „Keine passende Quelle“ und „Erneut versuchen“. Ohne JavaScript sind alle fünf Ansichten lesbar, und es werden nur Dokument und Stylesheet geladen. Weitere Pfade wie `/profil` und `/erfahrungen` liefern `404`.

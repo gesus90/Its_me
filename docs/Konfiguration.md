@@ -11,7 +11,7 @@ Das Projekt nutzt **Bun `1.4.5`** (`packageManager: "bun@1.4.5"`) als Paketmanag
 | `dev` | `bun ./index.html --port=4173 --host=127.0.0.1` | Startet den lokalen Entwicklungsserver unter `http://127.0.0.1:4173` |
 | `lint` | `bun --bun eslint src tests scripts` | Prüft Anwendungs- und Testcode mit der empfohlenen TypeScript-ESLint-Konfiguration |
 | `check` | `tsc --noEmit` | Führt die strenge TypeScript-Typprüfung ohne Dateiausgabe aus |
-| `test:frontend` | `bun test tests` | Testet Einstiegspunkt, vorgerendertes HTML und dessen Übernahme durch React, Chat-Oberfläche, Navigation, Erfahrungen, Demo-Zustände, Beispieldaten und Stylesheet-Regeln in Happy DOM |
+| `test:frontend` | `bun test ./tests` | Testet Einstiegspunkt, vorgerendertes HTML und dessen Übernahme durch React, Chat-Oberfläche, Navigation, Erfahrungen, Demo-Zustände, Beispieldaten, Unabhängigkeit vom Backend und Stylesheet-Regeln in Happy DOM. Der Pfad beginnt mit `./`, damit Bun ihn als Verzeichnis liest. Ohne `./` behandelt Bun `tests` als Namensfilter und führt auch Testdateien aus verschachtelten Arbeitsverzeichnissen aus, deren Pfad `tests` enthält, etwa aus einem zweiten Git-Worktree im Repository |
 | `coverage` | `bun run test:frontend --coverage && bun scripts/check-coverage.mjs` | Erzeugt `coverage/lcov.info` und prüft, dass alle ausführbaren Dateien unter `src/` enthalten sind und vollständige Zeilen-, Funktions- und, sofern ausgewiesen, Zweigabdeckung erreichen |
 | `build` | `bun build ./index.html --outdir=dist --minify --define 'process.env.NODE_ENV="production"' && bun scripts/prerender.mjs` | Erzeugt den minifizierten statischen Build im Verzeichnis `dist/` und rendert die Startseite in `dist/index.html` vor (Abschnitt 2) |
 
@@ -31,7 +31,7 @@ Die Website ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`. Chat
 - **Übernahme im Browser:** `src/main.tsx` übernimmt vorhandenes Markup mit `hydrateRoot` und macht die Seite interaktiv. Ist der Startpunkt leer, wie beim Entwicklungsserver (`bun run dev`), rendert es mit `createRoot`. Was vom Browser abhängt, folgt erst nach der Übernahme, etwa der erzwungene Demo-Zustand aus `?zustand=` in der Fußzeile. Bis dahin ist das Eingabefeld gesperrt, damit das Formular nicht ohne Skript abgeschickt wird.
 - **Navigation:** Die Navigation wechselt nur den React-Zustand. Sie ändert weder Pfad noch Fragment und legt keine Einträge im Browserverlauf an. Nicht gewählte Ansichten blendet das Stylesheet mit `.view.off` aus.
 - **Ohne JavaScript:** Die Regel `@media (scripting: none)` in `src/styles.css` zeigt alle Ansichten untereinander auf einer normal scrollenden Seite. Navigation, Beispielfragen, Eingabefeld, „Im Chat fragen“ und die Fähigkeitsauswahl entfallen, weil sie JavaScript brauchen. Gestaltung siehe [DESIGN.md](../DESIGN.md), Abschnitt 9.
-- **Unabhängig vom Backend:** Build und Seite brauchen kein Backend und keinen Qdrant-Dienst. Es gibt beides derzeit nicht. Der Chat antwortet aus Demo-Daten im Browser.
+- **Unabhängig vom Backend:** Build und Seite brauchen kein Backend und keinen Qdrant-Dienst. Es gibt beides derzeit nicht. Der Chat antwortet aus Demo-Daten im Browser. Ein Test in `tests/chat.test.ts` stellt sicher, dass der Code unter `src/` und `scripts/` keine Umgebungsvariablen liest und `package.json` weder ein Qdrant-Paket noch ein Skript für Qdrant oder Docker enthält. Ein weiterer Test schließt Netzwerkanfragen im Anwendungscode aus.
 
 ## 3. Indexierung und öffentliche Seiten-URL
 

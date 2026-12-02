@@ -7,7 +7,7 @@
     "dev": "bun ./index.html --port=4173 --host=127.0.0.1",
     "lint": "bun --bun eslint src tests scripts",
     "check": "tsc --noEmit",
-    "test:frontend": "bun test tests",
+    "test:frontend": "bun test ./tests",
     "coverage": "bun run test:frontend --coverage && bun scripts/check-coverage.mjs",
     "build": "bun build ./index.html --outdir=dist --minify --define 'process.env.NODE_ENV=\"production\"' && bun scripts/prerender.mjs"
   },

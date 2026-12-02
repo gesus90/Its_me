@@ -58,7 +58,7 @@ export const WORK_SAMPLES: WorkSample[] = [
     eyebrow: "Arbeitsprobe 1 · Diese Website",
     title: "HomePage",
     summary:
-      "Persönliche Website mit einem Chat als Startseite. Sie ist die erste Arbeitsprobe: Aufbau, Gestaltung und Prüfung lassen sich direkt auf dieser Seite nachvollziehen.",
+      "Meine erste Arbeitsprobe ist diese Website mit einem Chat als Startseite. Hier steht kurz, was ich umgesetzt habe, wie die Single-Page-Anwendung und die serverseitige Anbindung aufgebaut sind und wie ich alles prüfe.",
     blocks: [
       {
         id: "oberflaeche",
@@ -108,6 +108,7 @@ export const WORK_SAMPLES: WorkSample[] = [
         paragraphs: [
           "Jede Änderung durchläuft ESLint, die strenge TypeScript-Prüfung, Frontend-Tests in Happy DOM mit vollständiger Zeilen- und Funktionsabdeckung und den statischen Build, lokal und im CI-Workflow auf GitHub Actions.",
           "Die Oberfläche wird auf Smartphone, Tablet und Desktop mit Maus und Tastatur sowie mit und ohne JavaScript abgenommen.",
+          "Build, Tests und Seite brauchen kein Backend. Tests stellen sicher, dass der Anwendungscode keine Netzwerkanfragen stellt und weder Build noch Seite Umgebungsvariablen oder Dienstadressen erwarten.",
         ],
         skills: ["tests", "barrierefreiheit", "responsive"],
       },

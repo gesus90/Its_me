@@ -119,6 +119,10 @@ describe("Lebenslauf unter Erfahrungen", () => {
 
   test("die HomePage ist die erste Arbeitsprobe und trennt den tatsächlichen Stand der Qdrant-Anbindung von geplanten RAG-Funktionen", () => {
     expect(WORK_SAMPLES[0].title).toBe("HomePage");
+    // Die Zusammenfassung nennt, was umgesetzt ist, wie SPA und serverseitige Anbindung aufgebaut sind und wie geprüft wird.
+    expect(WORK_SAMPLES[0].summary).toContain("was ich umgesetzt habe");
+    expect(WORK_SAMPLES[0].summary).toContain("wie die Single-Page-Anwendung und die serverseitige Anbindung aufgebaut sind");
+    expect(WORK_SAMPLES[0].summary).toContain("wie ich alles prüfe");
     expect(Object.keys(WORK_STATUS_LABELS)).toEqual(["umgesetzt", "offen", "geplant"]);
     const done = blocks.filter((block) => block.status === "umgesetzt");
     expect(done.map((block) => block.id)).toEqual(["oberflaeche", "spa", "pruefung"]);
@@ -148,6 +152,27 @@ describe("Auslieferung ohne Tracking und fremde Server", () => {
       expect(content).not.toMatch(/\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|localStorage|sessionStorage|indexedDB|document\.cookie)\b/);
       expect(content).not.toMatch(/https?:\/\//);
     }
+  });
+
+  test("Build und Seite hängen weder von einem Backend noch von einem Qdrant-Dienst ab", async () => {
+    const root = new URL("..", import.meta.url).pathname;
+    const codeFiles = [
+      ...Array.from(new Bun.Glob("src/**/*.{ts,tsx}").scanSync({ cwd: root })),
+      ...Array.from(new Bun.Glob("scripts/*.mjs").scanSync({ cwd: root })),
+    ];
+    expect(codeFiles).toContain("scripts/prerender.mjs");
+    // Ohne Umgebungsvariablen braucht der Build keine Dienstadresse und keine Zugangsdaten.
+    for (const file of codeFiles) {
+      expect(await Bun.file(`${root}${file}`).text()).not.toMatch(/\b(process\.env|Bun\.env|import\.meta\.env)\b/);
+    }
+    const manifest = (await Bun.file(`${root}package.json`).json()) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+      scripts: Record<string, string>;
+    };
+    const packages = [...Object.keys(manifest.dependencies), ...Object.keys(manifest.devDependencies)];
+    expect(packages.filter((name) => /qdrant/i.test(name))).toEqual([]);
+    expect(Object.values(manifest.scripts).join(" ")).not.toMatch(/qdrant|docker/i);
   });
 
   test("die Schriften liegen als WOFF2 im Repository und werden lokal eingebunden", async () => {
