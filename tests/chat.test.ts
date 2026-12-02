@@ -116,15 +116,26 @@ describe("Auslieferung ohne Tracking und fremde Server", () => {
     }
   });
 
-  test("Chips, Quellenkarten und Quellenpanel reagieren über Container Queries", async () => {
+  test("Chips, Quellenkarten, Chat-Zustände und Quellenpanel reagieren über Container Queries", async () => {
     const css = await Bun.file(new URL("../src/styles.css", import.meta.url)).text();
     expect(css).toContain("container: app / inline-size;");
     expect(css).toContain("container: ans / inline-size;");
+    expect(css).toContain("container: reply / inline-size;");
     expect(css).toContain("@container app (min-width: 560px)");
     expect(css).toContain("@container ans (min-width: 560px)");
+    expect(css).toContain("@container reply (max-width: 559px)");
+    expect(css).toContain("@container reply (min-width: 560px)");
     expect(css).toContain("@container app (min-width: 1024px)");
     expect(css).toContain("@container app (max-width: 1023px)");
     expect(css).toContain("@container app (max-width: 559px)");
     expect(css).not.toMatch(/@media[^{]*(min|max)-width/);
+  });
+
+  test("die Zustandsfarben stehen als Dark-Mode-Tokens bereit", async () => {
+    const css = await Bun.file(new URL("../src/styles.css", import.meta.url)).text();
+    expect(css).toContain("--danger: #f28b82;");
+    expect(css).toContain("--danger-line: rgb(242 139 130 / 40%);");
+    expect(css).toContain("color: var(--danger);");
+    expect(css).toContain("border-color: var(--danger-line);");
   });
 });

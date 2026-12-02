@@ -38,6 +38,8 @@
   --ink: #e8eaed;
   --inkfg: #0e0f13;
   --success: #34d399;
+  --danger: #f28b82;
+  --danger-line: rgb(242 139 130 / 40%);
   --spec: linear-gradient(100deg, #4285f4 10%, #9b72cb 55%, #d96570 100%);
   --font-display: "Space Grotesk", system-ui, sans-serif;
   --font-text: "Manrope", system-ui, sans-serif;
@@ -285,6 +287,8 @@ h2 {
   padding: 10px 16px;
   border-radius: 20px;
   background: var(--muted);
+  /* Lange Wörter oder Adressen umbrechen, damit die Nachricht auf dem Smartphone keinen horizontalen Bildlauf erzeugt. */
+  overflow-wrap: anywhere;
 }
 
 .a {
@@ -305,6 +309,7 @@ h2 {
 }
 
 .ab {
+  container: reply / inline-size;
   min-width: 0;
   font-size: 16px;
   line-height: 27px;
@@ -404,7 +409,11 @@ h2 {
   background: var(--success);
 }
 
-/* Vorläufige Darstellung der Zustände „Lädt“, „Keine passende Quelle“ und „Fehler“ */
+/* Zustände „Lädt“, „Keine passende Quelle“ und „Fehler“ (DESIGN.md, Abschnitt 6) */
+.state {
+  overflow-wrap: anywhere;
+}
+
 .notice {
   padding: 16px 18px 4px;
   border: 1px solid var(--border);
@@ -412,12 +421,45 @@ h2 {
   background: var(--surface);
 }
 
+/* Die Statusmarke ergänzt den Tag-Text, damit der Zustand nie nur über die Farbe erkennbar ist. */
+.no-source .tag,
+.error .tag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.no-source .tag::before,
+.error .tag::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+}
+
+.no-source .tag::before {
+  border: 1.5px solid var(--mfg);
+}
+
+.error .tag {
+  color: var(--danger);
+}
+
+.error .tag::before {
+  background: var(--danger);
+}
+
 .error .notice {
-  border-color: var(--bs);
+  border-color: var(--danger-line);
 }
 
 .notice .btn2 {
   margin-bottom: 12px;
+}
+
+.status {
+  color: var(--mfg);
 }
 
 .dots {
@@ -460,6 +502,20 @@ h2 {
 
 .skel span:nth-child(3) {
   width: 55%;
+}
+
+/* Platzhalter in Form der Quellenkarten, damit die fertige Antwort ohne Sprung an ihre Stelle tritt. */
+.skel-src {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.skel-src span {
+  min-height: 96px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
 }
 
 @keyframes pulse {
@@ -662,6 +718,8 @@ h2 {
 
 .pf button {
   flex: 1;
+  /* Schmaler Innenabstand, damit „Nächste Quelle“ auch bei 320px breitem Splitscreen einzeilig bleibt. */
+  padding: 0 12px;
 }
 
 /* Container Queries: Komponenten richten sich nach dem verfügbaren Platz, nicht nach der Geräteklasse. */
@@ -680,6 +738,28 @@ h2 {
 @container sec (min-width: 560px) {
   .cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Die Zustände richten sich nach der Breite der Antwortspalte; die Schwelle entspricht der der Quellenkarten. */
+@container reply (max-width: 559px) {
+  .notice {
+    padding: 14px 16px 2px;
+  }
+
+  .notice .btn2 {
+    width: 100%;
+  }
+
+  .skel-src span + span {
+    display: none;
+  }
+}
+
+@container reply (min-width: 560px) {
+  .skel-src {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
   }
 }
 

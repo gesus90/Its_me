@@ -183,7 +183,12 @@ describe("Prüfbare Demo-Zustände", () => {
 
     await askChip(container, "Wie kann ich Kontakt aufnehmen?");
     await wait(40);
-    expect(lastReply(container).className).toContain("loading");
+    const reply = lastReply(container);
+    expect(reply.className).toContain("loading");
+    expect(element(reply, ".status").textContent).toBe("Durchsuche die freigegebenen Demo-Quellen …");
+    const sourceSkeleton = element(reply, ".skel-src");
+    expect(sourceSkeleton.getAttribute("aria-hidden")).toBe("true");
+    expect(sourceSkeleton.children).toHaveLength(3);
 
     await typeInto(element<HTMLInputElement>(container, ".cm input"), "Noch eine Frage");
     expect(element<HTMLButtonElement>(container, ".send").disabled).toBe(true);
@@ -201,7 +206,7 @@ describe("Prüfbare Demo-Zustände", () => {
     expect(lastReply(container).querySelector(".sc")).toBeNull();
   });
 
-  test("„fehler“ zeigt einen Fehler, nach dem erneuten Versuch folgt die Antwort", async () => {
+  test("„fehler“ zeigt einen Fehler, nach dem erneuten Versuch folgt die Antwort und der Fokus liegt im Eingabefeld", async () => {
     const container = await renderApp("fehler");
     expect(element(container, ".foot .mode").textContent).toBe("Demo-Zustand: Fehler");
 
@@ -213,6 +218,7 @@ describe("Prüfbare Demo-Zustände", () => {
 
     await click(buttonByText(reply, "Erneut versuchen"));
     expect(lastReply(container).className).toContain("loading");
+    expect(document.activeElement === element(container, ".cm input")).toBe(true);
     await wait();
     expect(lastReply(container).className).toContain("answer");
   });

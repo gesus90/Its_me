@@ -25,6 +25,7 @@ export function App({ demoMode, replyDelayMs = 900 }: AppProps) {
   const [openSource, setOpenSource] = useState<OpenSource | null>(null);
   const nextId = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const pending = messages.find(isPendingReply);
 
   useEffect(() => {
@@ -65,6 +66,8 @@ export function App({ demoMode, replyDelayMs = 900 }: AppProps) {
         message.id === messageId && message.role === "assistant" ? { ...message, status: "loading", attempt: message.attempt + 1 } : message,
       ),
     );
+    // Die Schaltfläche verschwindet mit dem Fehler; ohne neues Ziel landete der Tastaturfokus am Seitenanfang.
+    input.current?.focus();
   }
 
   function selectView(next: ViewId) {
@@ -104,7 +107,7 @@ export function App({ demoMode, replyDelayMs = 900 }: AppProps) {
             </div>
             <div className="dock">
               <div className="col">
-                <Composer busy={pending !== undefined} demoMode={demoMode} onSubmit={ask} />
+                <Composer busy={pending !== undefined} demoMode={demoMode} onSubmit={ask} inputRef={input} />
               </div>
             </div>
           </main>

@@ -66,7 +66,7 @@ Die Oberfläche muss für alle vier Zielgrößen ausgelegt und abgenommen werden
 
 ## 5. Radien und Komponenten-Details
 
-- **Navigation-Kapsel & Buttons:** `border-radius: 999px` (Höhe Navigations-Links `36px`, Icon-Buttons `40px`, Panel-Buttons `44px`, Senden-Button `44px`).
+- **Navigation-Kapsel & Buttons:** `border-radius: 999px` (Höhe Navigations-Links `36px`, Icon-Buttons `40px`, Panel-Buttons `44px`, Senden-Button `44px`). Die beiden Panel-Buttons teilen sich die Breite und haben einen Innenabstand von `0 12px`, damit „Nächste Quelle“ auch bei `320px` Breite einzeilig bleibt.
 - **Eingabefeld (`.cm`):** `border-radius: 28px` (`20px` auf Smartphone), `min-height: 72px` (`60px` auf Smartphone), mit Verlauf-Rahmen (`--spec`).
 - **Chips & Quellenkarten:** `border-radius: 20px` (Chips) bzw. `18px` (Quellenkarten).
 - **Zitat-Badges (`.cite`):** `20 × 20 px`, `border-radius: 6px`, aktive Quelle in `--primary` mit weißer Schrift.
@@ -134,17 +134,16 @@ Die Zustände richten sich nach der Breite der Antwortspalte (`.ab`), nicht nach
 
 Die Antwortspalte wird mit `container: reply / inline-size;` zum Container. Die Schwelle `560px` gilt für Antwortspalte, Quellenkarten und Beispielfragen gleichermaßen.
 
-### 6.7 Umsetzungshinweise
+### 6.7 Umsetzung im Prototyp
 
-Der Prototyp zeigt die Zustände bisher in einer vorläufigen Fassung. Für die verbindliche Darstellung nach diesem Abschnitt sind folgende Anpassungen nötig:
-1. `--danger` und `--danger-line` in `:root` ergänzen.
-2. `.ab` als Container `reply` anlegen und die Regeln aus 6.6 umsetzen.
-3. Statusmarken vor den Tags von `no-source` (Ring) und `error` (gefüllt) ergänzen. Fehler-Tag in `--danger`, Rahmen der Fehlerkarte `--danger-line` statt `--bs`.
-4. Statuszeile im Ladezustand in `--mfg` statt `--fg`.
-5. Quellen-Skelett unter dem Text-Skelett ergänzen.
-6. `overflow-wrap: anywhere` für Zustandstexte und `.u` setzen.
-7. Fokus nach „Erneut versuchen“ auf das Eingabefeld legen.
-8. Den Stylesheet-Test um `container: reply / inline-size;` und die beiden `@container reply`-Abfragen erweitern.
+Der Prototyp setzt diesen Abschnitt vollständig um:
+- `--danger` und `--danger-line` stehen in `:root`.
+- `.ab` ist der Container `reply` mit den Regeln aus 6.6.
+- Die Statusmarken stehen als `::before` vor den Tags von `.no-source` (Ring) und `.error` (gefüllt). Fehler-Tag in `--danger`, Rahmen der Fehlerkarte in `--danger-line`.
+- Die Statuszeile des Ladezustands (`.status`) steht in `--mfg`, das Quellen-Skelett (`.skel-src`) folgt unter dem Text-Skelett.
+- Zustandstexte (`.state`) und die Nutzer-Nachricht (`.u`) brechen mit `overflow-wrap: anywhere` um.
+- Nach „Erneut versuchen“ liegt der Fokus im Eingabefeld.
+- Der Stylesheet-Test prüft `container: reply / inline-size;` und beide `@container reply`-Abfragen. Das Abnahmeprotokoll mit Messwerten je Ansichtsgröße steht in [docs/Abnahme.md](./docs/Abnahme.md).
 
 ## 7. Offene Design-Punkte
 

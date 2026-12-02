@@ -8,6 +8,7 @@ Persönliche Website mit einer Chat-Oberfläche als Startseite. In der ersten Au
 - [GUIDELINES.md](./GUIDELINES.md) – Einheitliche Entwicklungs-, Stil- und Inhaltsrichtlinien
 - [DESIGN.md](./DESIGN.md) – Farb-Tokens, Typografie, Container Queries, Layout-Vorgaben und Chat-Zustände
 - [docs/Konfiguration.md](./docs/Konfiguration.md) – Konfiguration für Bun, TypeScript, CI und geschützte Vercel-Vorschau
+- [docs/Abnahme.md](./docs/Abnahme.md) – Abnahmeprotokoll des klickbaren Prototyps mit Ansichtsgrößen, Abweichungen und Reproduktionsschritten
 
 ## Lokal starten und prüfen
 

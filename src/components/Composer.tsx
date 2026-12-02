@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type RefObject } from "react";
 import { DEMO_MODE_LABELS, type DemoMode } from "../chat";
 import { SendIcon } from "./Icons";
 
@@ -6,9 +6,11 @@ interface ComposerProps {
   busy: boolean;
   demoMode: DemoMode;
   onSubmit: (question: string) => void;
+  /** Verweis auf das Eingabefeld, damit die App den Fokus dorthin legen kann. */
+  inputRef: RefObject<HTMLInputElement | null>;
 }
 
-export function Composer({ busy, demoMode, onSubmit }: ComposerProps) {
+export function Composer({ busy, demoMode, onSubmit, inputRef }: ComposerProps) {
   const [value, setValue] = useState("");
   const inputId = useId();
 
@@ -29,6 +31,7 @@ export function Composer({ busy, demoMode, onSubmit }: ComposerProps) {
           Frage stellen
         </label>
         <input
+          ref={inputRef}
           id={inputId}
           type="text"
           autoComplete="off"

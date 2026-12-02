@@ -28,7 +28,7 @@ function ReplyBody({ message, activeSource, onRetry, onOpenSource }: AssistantRe
     return (
       <div className="state">
         <p className="tag">Lädt</p>
-        <p>
+        <p className="status">
           <span className="dots" aria-hidden="true">
             <i />
             <i />
@@ -37,6 +37,11 @@ function ReplyBody({ message, activeSource, onRetry, onOpenSource }: AssistantRe
           Durchsuche die freigegebenen Demo-Quellen …
         </p>
         <div className="skel" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+        <div className="skel-src" aria-hidden="true">
           <span />
           <span />
           <span />
