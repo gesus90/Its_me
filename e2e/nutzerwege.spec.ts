@@ -66,6 +66,320 @@ test.describe("Navigation", () => {
   });
 });
 
+/** Ein Rechteck aus `getBoundingClientRect` als einfaches Objekt, das sich aus der Seite übertragen lässt. */
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+function center(box: Box) {
+  return (box.left + box.right) / 2;
+}
+
+/** Fasst Rechtecke mit derselben Oberkante zu Zeilen zusammen, etwa zwei Pillen nebeneinander. */
+function rowsOf(boxes: Box[]) {
+  const rows: Box[] = [];
+  for (const box of boxes) {
+    const row = rows.find((candidate) => Math.abs(candidate.top - box.top) < 1);
+    if (row === undefined) {
+      rows.push({ ...box });
+    } else {
+      row.left = Math.min(row.left, box.left);
+      row.right = Math.max(row.right, box.right);
+      row.bottom = Math.max(row.bottom, box.bottom);
+    }
+  }
+  return rows;
+}
+
+/**
+ * Vermisst die Startansicht im Browser. Für Titel und Untertitel zählt jede Textzeile einzeln, denn bei linksbündigem
+ * Text hinge jede kürzere Zeile links, auch wenn das Element selbst die ganze Spalte füllt.
+ */
+function measureStartView() {
+  const element = (selector: string) => {
+    const found = document.querySelector(selector);
+    if (found === null) throw new Error(`${selector} fehlt.`);
+    return found;
+  };
+  const box = (target: Element): Box => {
+    const { left, right, top, bottom } = target.getBoundingClientRect();
+    return { left, right, top, bottom };
+  };
+  const lines = (target: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    const rows: Box[] = [];
+    for (const rect of Array.from(range.getClientRects())) {
+      if (rect.width === 0) continue;
+      const middle = (rect.top + rect.bottom) / 2;
+      const row = rows.find((candidate) => middle > candidate.top && middle < candidate.bottom);
+      if (row === undefined) {
+        rows.push({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom });
+      } else {
+        row.left = Math.min(row.left, rect.left);
+        row.right = Math.max(row.right, rect.right);
+      }
+    }
+    return rows;
+  };
+  const scroll = element(".scroll");
+  const lead = element(".hero .lead");
+  return {
+    viewHeight: window.innerHeight,
+    appWidth: element(".app").clientWidth,
+    scrollCenter: scroll.getBoundingClientRect().left + scroll.clientLeft + scroll.clientWidth / 2,
+    column: box(element(".scroll .col")),
+    hero: box(element(".hero")),
+    pills: Array.from(document.querySelectorAll(".hero .pill"), box),
+    title: box(element(".hero h1")),
+    titleLines: lines(element(".hero h1")),
+    lead: box(lead),
+    leadLines: lines(lead),
+    leadFontSize: parseFloat(getComputedStyle(lead).fontSize),
+    chips: box(element(".hero .chips")),
+    chipTops: Array.from(document.querySelectorAll(".hero .chip"), (chip) => Math.round(chip.getBoundingClientRect().top)),
+    dock: box(element(".dock")),
+    dockPadding: parseFloat(getComputedStyle(element(".dock")).paddingTop),
+    field: box(element(".cm")),
+  };
+}
+
+test.describe("Startansicht", () => {
+  test("Pillen, Titel, Untertitel und Beispielfragen stehen mittig mit den Abständen aus dem Entwurf", async ({ page }) => {
+    await openHomePage(page);
+    await page.evaluate(() => document.fonts.ready);
+    const start = await page.evaluate(measureStartView);
+    const middle = center(start.column);
+    const phone = start.appWidth < 560;
+
+    // Die Spalte ist höchstens 760px breit und steht mittig, auf dem Smartphone mit 16px Seitenabstand.
+    expect(start.column.right - start.column.left).toBeLessThanOrEqual(760);
+    expect(Math.abs(middle - start.scrollCenter)).toBeLessThanOrEqual(0.5);
+    if (phone) expect(start.column.left).toBeCloseTo(16, 0);
+
+    for (const row of rowsOf(start.pills)) expect(Math.abs(center(row) - middle)).toBeLessThanOrEqual(0.5);
+    expect(start.titleLines.length).toBeGreaterThan(0);
+    expect(start.leadLines.length).toBeGreaterThan(0);
+    for (const line of [...start.titleLines, ...start.leadLines]) expect(Math.abs(center(line) - middle)).toBeLessThanOrEqual(1);
+    expect(Math.abs(center(start.lead) - middle)).toBeLessThanOrEqual(0.5);
+    expect(start.lead.right - start.lead.left).toBeLessThanOrEqual(34 * start.leadFontSize + 0.5);
+    await expect(page.locator(".hero h1")).toHaveCSS("font-size", phone ? "32px" : "46px");
+    await expect(page.locator(".hero h1")).toHaveCSS("line-height", phone ? "40px" : "56px");
+    await expect(page.locator(".hero .lead")).toHaveCSS("line-height", phone ? "24px" : "26px");
+    await expect(page.locator(".hero .lead")).toHaveCSS("color", "rgb(154, 160, 166)");
+
+    // Abstand oben clamp(40px, 13vh, 130px), Pille zu Titel 20px, Titel zu Untertitel 16px, Untertitel zu Beispielfragen 32px.
+    const lastPillRow = rowsOf(start.pills).at(-1);
+    if (lastPillRow === undefined) throw new Error("Die Pillen fehlen.");
+    expect(start.pills[0].top - start.hero.top).toBeCloseTo(Math.min(130, Math.max(40, 0.13 * start.viewHeight)), 0);
+    expect(start.title.top - lastPillRow.bottom).toBeCloseTo(20, 0);
+    expect(start.lead.top - start.title.bottom).toBeCloseTo(16, 0);
+    expect(start.chips.top - start.lead.bottom).toBeCloseTo(32, 0);
+
+    // Die Beispielfragen füllen die Spalte, ab 560px App-Breite dreispaltig, darunter einspaltig.
+    expect(start.chips.left).toBeCloseTo(start.column.left, 0);
+    expect(start.chips.right).toBeCloseTo(start.column.right, 0);
+    expect(new Set(start.chipTops).size).toBe(phone ? 3 : 1);
+
+    // Der Hinweis zu den Quellen steht als Pille über dem Titel, über dem Eingabefeld steht keine Zeile mehr.
+    await expect(page.locator(".hero .pill").first()).toHaveText("Antworten nur aus freigegebenen Quellen");
+    await expect(page.locator(".dock")).not.toContainText("freigegebenen Quellen");
+    expect(start.field.top - start.dock.top).toBeCloseTo(start.dockPadding, 0);
+    // Keine sichtbare Zwischenüberschrift über den Beispielfragen, sie bleibt nur für Screenreader.
+    const heading = page.getByRole("heading", { name: "Beispielfragen" });
+    await expect(heading).toHaveClass("sr-only");
+    expect((await heading.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test("die Demo-Pille ist gleich gestaltet und lässt sich entfernen, ohne die Startansicht zu verschieben", async ({ page }) => {
+    await openHomePage(page);
+    await page.evaluate(() => document.fonts.ready);
+    const pills = page.locator(".hero .pill");
+    await expect(pills).toHaveText(["Antworten nur aus freigegebenen Quellen", "Demo · Beispieldaten"]);
+    const looks = await pills.evaluateAll((elements) =>
+      elements.map((pill) => {
+        const style = getComputedStyle(pill);
+        const dot = pill.querySelector(".dot");
+        const text = Array.from(pill.childNodes).find((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "");
+        if (dot === null || text === undefined) throw new Error("Punkt oder Text der Pille fehlt.");
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const dotBox = dot.getBoundingClientRect();
+        return {
+          height: pill.getBoundingClientRect().height,
+          paddingInline: [style.paddingLeft, style.paddingRight],
+          border: [style.borderTopWidth, style.borderTopStyle, style.borderTopColor],
+          radius: style.borderTopLeftRadius,
+          background: style.backgroundColor,
+          color: style.color,
+          font: [style.fontFamily.split(",")[0], style.fontWeight, style.fontSize, style.lineHeight],
+          textTransform: style.textTransform,
+          dot: [dotBox.width, dotBox.height, getComputedStyle(dot).backgroundColor],
+          dotGap: Math.round((range.getBoundingClientRect().left - dotBox.right) * 10) / 10,
+        };
+      }),
+    );
+    expect(looks[1]).toEqual(looks[0]);
+    expect(looks[0]).toEqual({
+      height: 28,
+      paddingInline: ["12px", "12px"],
+      border: ["1px", "solid", "rgb(43, 45, 52)"],
+      radius: "999px",
+      background: "rgb(23, 24, 29)",
+      color: "rgb(154, 160, 166)",
+      font: ['"Geist Mono"', "500", "12px", "16px"],
+      textTransform: "none",
+      dot: [6, 6, "rgb(52, 211, 153)"],
+      dotGap: 8,
+    });
+
+    // Passen beide Pillen nebeneinander, stehen sie mit 8px Abstand in einer Zeile, sonst mit 8px Abstand untereinander.
+    const before = await page.evaluate(measureStartView);
+    const [first, second] = before.pills;
+    const sameRow = Math.abs(first.top - second.top) < 1;
+    const fits = first.right - first.left + 8 + (second.right - second.left) <= before.column.right - before.column.left;
+    expect(sameRow).toBe(fits);
+    expect(sameRow ? second.left - first.right : second.top - first.bottom).toBeCloseTo(8, 0);
+
+    // Mit echten Daten entfällt die Demo-Pille. Die übrige Pille bleibt mittig mit 20px Abstand zum Titel. In einer Zeile
+    // bleibt der Titelblock stehen, untereinander rückt er um die entfallene Pillenzeile samt Abstand nach oben.
+    await pills.nth(1).evaluate((pill) => pill.remove());
+    const after = await page.evaluate(measureStartView);
+    expect(after.pills).toHaveLength(1);
+    expect(Math.abs(center(after.pills[0]) - center(after.column))).toBeLessThanOrEqual(0.5);
+    expect(after.pills[0].top).toBeCloseTo(first.top, 0);
+    expect(after.title.top - after.pills[0].bottom).toBeCloseTo(20, 0);
+    const shift = sameRow ? 0 : second.bottom - first.bottom;
+    for (const key of ["title", "lead", "chips"] as const) expect(before[key].top - after[key].top).toBeCloseTo(shift, 0);
+    expect(after.field).toEqual(before.field);
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test("der Senden-Knopf ist ein heller Kreis mit dunklem Pfeil, der Textcursor ein Farbverlauf an der Einfügemarke", async ({ page }) => {
+    await openHomePage(page);
+    await page.evaluate(() => document.fonts.ready);
+    const field = page.getByRole("textbox", { name: "Frage stellen" });
+    const send = page.getByRole("button", { name: "Frage senden" });
+    const sendLook = () =>
+      send.evaluate((button) => {
+        const style = getComputedStyle(button);
+        const arrow = button.querySelector("svg");
+        const { width, height } = button.getBoundingClientRect();
+        return { width, height, radius: style.borderTopLeftRadius, background: style.backgroundColor, arrow: arrow === null ? null : getComputedStyle(arrow).color, opacity: style.opacity };
+      });
+    const circle = { width: 44, height: 44, radius: "999px", background: "rgb(232, 234, 237)", arrow: "rgb(14, 15, 19)", opacity: "1" };
+    // Auch gesperrt, solange das Feld leer ist, bleibt der Knopf ein heller Kreis.
+    await expect(send).toBeDisabled();
+    expect(await sendLook()).toEqual(circle);
+
+    await field.focus();
+    await page.keyboard.type("Wer steckt hinter dieser Seite?");
+    await expect(send).toBeEnabled();
+    expect(await sendLook()).toEqual(circle);
+
+    const caret = page.locator(".caret");
+    await expect(caret).toHaveCSS("background-image", "linear-gradient(rgb(66, 133, 244), rgb(52, 168, 83) 35%, rgb(251, 188, 4) 65%, rgb(234, 67, 53))");
+    await expect(caret).toHaveCSS("border-radius", "1px");
+    await expect(field).toHaveCSS("caret-color", "rgba(0, 0, 0, 0)");
+    // Lage des Cursors gegenüber der Einfügemarke: Textbreite bis zur Marke abzüglich des waagerechten Bildlaufs.
+    const caretPlace = () =>
+      page.evaluate(() => {
+        const input = document.querySelector<HTMLInputElement>(".cm input");
+        const mark = document.querySelector(".caret");
+        const context = document.createElement("canvas").getContext("2d");
+        if (input === null || mark === null || context === null) throw new Error("Eingabefeld oder Textcursor fehlt.");
+        context.font = getComputedStyle(input).font;
+        const fieldBox = input.getBoundingClientRect();
+        const markBox = mark.getBoundingClientRect();
+        const target = fieldBox.left + context.measureText(input.value.slice(0, input.selectionStart ?? 0)).width - input.scrollLeft;
+        return {
+          size: [markBox.width, markBox.height],
+          offset: Math.abs(markBox.left - target) <= 0.5,
+          middle: Math.abs((markBox.top + markBox.bottom) / 2 - (fieldBox.top + fieldBox.bottom) / 2) <= 0.5,
+        };
+      });
+    const placed = { size: [2, 22], offset: true, middle: true };
+    expect(await caretPlace()).toEqual(placed);
+    for (let step = 0; step < 7; step += 1) await page.keyboard.press("ArrowLeft");
+    await expect.poll(caretPlace).toEqual(placed);
+  });
+
+  test("unter dem Eingabefeld stehen der Datenschutzsatz mit Schloss und getrennt die Links, unterstrichen nur bei Hover und Fokus", async ({ page }) => {
+    await openHomePage(page);
+    await page.evaluate(() => document.fonts.ready);
+    const foot = await page.evaluate(() => {
+      const element = (selector: string) => {
+        const found = document.querySelector(selector);
+        if (found === null) throw new Error(`${selector} fehlt.`);
+        return found;
+      };
+      const privacy = element(".privacy");
+      const text = Array.from(privacy.childNodes).find((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "");
+      if (text === undefined) throw new Error("Der Datenschutzsatz fehlt.");
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const textBox = range.getBoundingClientRect();
+      const lockBox = element(".privacy svg").getBoundingClientRect();
+      const privacyBox = privacy.getBoundingClientRect();
+      const column = element(".dock .col").getBoundingClientRect();
+      const links = Array.from(document.querySelectorAll(".legal a"), (link) => link.getBoundingClientRect());
+      const style = getComputedStyle(privacy);
+      return {
+        middle: (column.left + column.right) / 2,
+        line: (lockBox.left + textBox.right) / 2,
+        gapToField: privacyBox.top - element(".cm").getBoundingClientRect().bottom,
+        font: [style.fontFamily.split(",")[0], style.fontWeight, style.fontSize, style.lineHeight],
+        lock: [lockBox.width, lockBox.height],
+        lockGap: textBox.left - lockBox.right,
+        gapToLinks: links[0].top - privacyBox.bottom,
+        linkHeights: links.map((link) => link.height),
+        linkGap: links[1].left - links[0].right,
+        links: (links[0].left + links[1].right) / 2,
+      };
+    });
+    expect(foot.gapToField).toBeCloseTo(10, 0);
+    expect(foot.font).toEqual(["Outfit", "400", "12px", "18px"]);
+    expect(Math.abs(foot.line - foot.middle)).toBeLessThanOrEqual(1);
+    expect(foot.lock).toEqual([13, 13]);
+    expect(foot.lockGap).toBeCloseTo(6, 0);
+    expect(foot.gapToLinks).toBeCloseTo(6, 0);
+    expect(foot.linkHeights).toEqual([24, 24]);
+    expect(foot.linkGap).toBeCloseTo(16, 0);
+    expect(Math.abs(foot.links - foot.middle)).toBeLessThanOrEqual(1);
+
+    const impressum = page.getByRole("link", { name: "Impressum" });
+    const privacyLink = page.getByRole("link", { name: "Datenschutz" });
+    for (const link of [impressum, privacyLink]) {
+      await expect(link).toHaveCSS("font-family", /^"Geist Mono",/);
+      await expect(link).toHaveCSS("font-size", "11.5px");
+      await expect(link).toHaveCSS("line-height", "16px");
+      await expect(link).toHaveCSS("text-decoration-line", "none");
+    }
+
+    // Hover unterstreicht nur den Link unter dem Mauszeiger.
+    await impressum.hover();
+    await expect(impressum).toHaveCSS("text-decoration-line", "underline");
+    await expect(privacyLink).toHaveCSS("text-decoration-line", "none");
+    await page.mouse.move(0, 0);
+    await expect(impressum).toHaveCSS("text-decoration-line", "none");
+
+    // Per Tastatur erreichbar, mit Fokusrahmen und zusätzlich unterstrichen.
+    await tabTo(page, () => document.activeElement?.textContent === "Impressum");
+    await expect(impressum).toBeFocused();
+    await expect(impressum).toHaveCSS("text-decoration-line", "underline");
+    await expect(impressum).not.toHaveCSS("outline-style", "none");
+    await page.keyboard.press("Tab");
+    await expect(privacyLink).toBeFocused();
+    await expect(privacyLink).toHaveCSS("text-decoration-line", "underline");
+    await expect(privacyLink).not.toHaveCSS("outline-style", "none");
+    await expect(impressum).toHaveCSS("text-decoration-line", "none");
+  });
+});
+
 test.describe("Chat", () => {
   test("eine Beispielfrage zeigt erst „Lädt“ und dann eine Demo-Antwort mit Quellenkarten", async ({ page }) => {
     await openHomePage(page);
@@ -270,6 +584,8 @@ test.describe("Fehlerzustände", () => {
 
     await page.getByRole("textbox", { name: "Frage stellen" }).fill("Woran arbeitest du gerade?");
     await expect(page.getByRole("button", { name: "Frage senden" })).toBeDisabled();
+    // Nur während eine Antwort lädt, ist der Senden-Knopf blass.
+    await expect(page.getByRole("button", { name: "Frage senden" })).toHaveCSS("opacity", "0.5");
     await expect(page.getByRole("heading", { name: "Weitere Fragen" })).toHaveCount(0);
     await navigation(page).getByRole("button", { name: "Profil" }).click();
     await expect(visibleView(page).getByRole("button", { name: /^Im Chat fragen/ })).toBeDisabled();

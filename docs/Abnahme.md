@@ -399,3 +399,5 @@ Lokale Abnahme vom 2. Dezember 2026 nach dem Angleichen der Startansicht an den 
 4. Ins Feld klicken, tippen, mit den Pfeiltasten bewegen und einen langen Text eingeben. Der Verlaufscursor steht immer an der Einfügemarke, auch am rechten Rand. Mit Umschalt und Pfeil markieren: Der Cursor verschwindet.
 5. Mit Tab zu „Impressum“ und „Datenschutz“: unterstrichen mit Fokusrahmen. Mit der Maus darüberfahren: unterstrichen. Sonst nicht unterstrichen.
 6. `?zustand=laden` öffnen und eine Beispielfrage wählen: Der Senden-Knopf ist blass. Ohne Parameter nach einer Antwort bei leerem Feld: heller Kreis.
+
+Die messbaren Punkte dieser Abnahme prüft seitdem auch die Browser-E2E auf allen vier Zielgrößen (`bun run test:e2e`, Gruppe „Startansicht“ und der Test zu `?zustand=laden`, siehe [Tests.md](./Tests.md), Abschnitt 4). Der Sichtvergleich mit den Entwurfsbildern bleibt eine Aufgabe von Hand.
