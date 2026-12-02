@@ -9,10 +9,10 @@ Das Projekt nutzt **Bun `1.4.5`** (`packageManager: "bun@1.4.5"`) als Paketmanag
 | Skript | Befehl | Zweck |
 | :--- | :--- | :--- |
 | `dev` | `bun ./index.html --port=4173 --host=127.0.0.1` | Startet den lokalen Entwicklungsserver unter `http://127.0.0.1:4173` |
-| `lint` | `bun --bun eslint src tests` | Prüft Anwendungs- und Testcode mit der empfohlenen TypeScript-ESLint-Konfiguration |
+| `lint` | `bun --bun eslint src tests scripts` | Prüft Anwendungs- und Testcode mit der empfohlenen TypeScript-ESLint-Konfiguration |
 | `check` | `tsc --noEmit` | Führt die strenge TypeScript-Typprüfung ohne Dateiausgabe aus |
 | `test:frontend` | `bun test tests` | Testet den React-Einstiegspunkt mit dem HTML-Dokument in Happy DOM |
-| `coverage` | `bun run test:frontend --coverage` | Erzeugt `coverage/lcov.info`. Für die erfassten Anwendungsdateien verlangt `bunfig.toml` vollständige Zeilen- und Funktionsabdeckung |
+| `coverage` | `bun run test:frontend --coverage && bun scripts/check-coverage.mjs` | Erzeugt `coverage/lcov.info` und prüft, dass alle ausführbaren Dateien unter `src/` enthalten sind und vollständige Zeilen-, Funktions- und, sofern ausgewiesen, Zweigabdeckung erreichen |
 | `build` | `bun build ./index.html --outdir=dist --minify --define 'process.env.NODE_ENV="production"'` | Erzeugt den minifizierten statischen Build im Verzeichnis `dist/` |
 
 Abhängigkeiten werden reproduzierbar anhand von `bun.lock` installiert:
