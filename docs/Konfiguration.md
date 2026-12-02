@@ -23,7 +23,7 @@ Abhängigkeiten werden reproduzierbar anhand von `bun.lock` installiert:
 bun ci
 ```
 
-Die Tests des Backends laufen mit `bun test ./server` und in `bun run coverage` in der getrennten Backend-Messung. Für Qdrant und Docker gibt es bewusst kein Skript in `package.json`, damit Build und Seite davon unabhängig bleiben. Start und Prüfung des Dienstes stehen in Abschnitt 10.
+Die Backend-Tests laufen mit `bun run test:backend` (`bun test ./server`) und in `bun run coverage` in der getrennten Backend-Messung. Für Qdrant und Docker gibt es bewusst kein Skript in `package.json`, damit Build und Seite davon unabhängig bleiben. Start und Prüfung des Dienstes stehen in Abschnitt 10.
 
 ## 2. Statisches HTML und Single-Page-Anwendung
 
