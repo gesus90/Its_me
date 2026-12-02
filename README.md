@@ -6,7 +6,7 @@ Persönliche Website mit einer Chat-Oberfläche als Startseite. In der ersten Au
 
 - [AGENTS.md](./AGENTS.md) – Projektkontext, Verzeichnisgrenzen und Arbeitsregeln für Agents
 - [GUIDELINES.md](./GUIDELINES.md) – Einheitliche Entwicklungs-, Stil- und Inhaltsrichtlinien
-- [DESIGN.md](./DESIGN.md) – Farb-Tokens, Typografie, Breakpoints und Layout-Vorgaben
+- [DESIGN.md](./DESIGN.md) – Farb-Tokens, Typografie, Container Queries, Layout-Vorgaben und Chat-Zustände
 - [docs/Konfiguration.md](./docs/Konfiguration.md) – Konfiguration für Bun, TypeScript, CI und geschützte Vercel-Vorschau
 
 ## Lokal starten und prüfen
@@ -44,7 +44,7 @@ Freie Eingaben ohne passendes Stichwort zeigen den Zustand „Keine passende Que
 | `http://127.0.0.1:4173/?zustand=keine-quelle` | Jede Frage endet ohne passende Quelle. |
 | `http://127.0.0.1:4173/?zustand=fehler` | Der erste Versuch jeder Frage endet mit einem Fehler, „Erneut versuchen“ liefert die Antwort. |
 
-Der erzwungene Zustand wird in der Fußzeile angezeigt. Ohne Parameter erscheint die Ladeansicht kurz vor jeder Antwort.
+Der erzwungene Zustand wird in der Fußzeile angezeigt. Ohne Parameter erscheint die Ladeansicht kurz vor jeder Antwort. Die verbindliche Gestaltung der drei Zustände mit Maßen je Zielgröße steht in [DESIGN.md](./DESIGN.md), Abschnitt 6.
 
 ## Geschützte Testvorschau
 

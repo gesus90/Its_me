@@ -8,7 +8,7 @@ Arbeitsanweisungen für Agents im Repository **HomePage**.
 
 Verbindliche Ausgangsdokumente im Repository:
 - [README.md](./README.md) – Einstieg, lokale Befehle und Vorschau-Ablauf
-- [DESIGN.md](./DESIGN.md) – Verbindliche Gestaltungs-, Farb-, Typografie- und Layoutvorgaben
+- [DESIGN.md](./DESIGN.md) – Verbindliche Gestaltungs-, Farb-, Typografie- und Layoutvorgaben einschließlich der Chat-Zustände
 - [GUIDELINES.md](./GUIDELINES.md) – Verbindliche Entwicklungs-, Stil- und Inhaltsregeln
 - [docs/Konfiguration.md](./docs/Konfiguration.md) – Details zu Bun, TypeScript, Vercel und GitHub Actions
 
@@ -73,6 +73,6 @@ Beschreibe Verhalten, Regeln und Begründungen immer direkt und aus sich heraus 
 ## 7. Offene Punkte (Stand: Prototyp-Phase)
 
 Folgende Themen sind noch nicht abschließend festgelegt und dürfen nicht eigenmächtig als gelöst angenommen werden:
-- Endgültige Formulierung des Seitentitels
-- Ausarbeitung der Chat-Zustände „Lädt“, „Keine passende Quelle“ und „Fehler“ sowie der Datenschutzseite
+- Endgültige Formulierung des Seitentitels (die aktuelle Überschrift und der Dokumenttitel sind vorläufig)
+- Ausarbeitung der Datenschutzseite
 - Konkrete Auswahl der freigegebenen RAG-Datenquellen, DSGVO-Prüfung (inkl. Datenflüsse und Speicherdauer) und CIS-Vorgaben für das spätere Produktivhosting
