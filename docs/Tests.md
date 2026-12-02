@@ -1,0 +1,114 @@
+# Tests und Abdeckung
+
+Teststufen, Befehle, Abdeckung je Bereich, Messgrenzen, begründete Ausnahmen und noch fehlende Tests für **HomePage**. Konfiguration der Skripte und der CI: [Konfiguration.md](./Konfiguration.md), Abschnitte 1 und 7.
+
+## 1. Teststufen und Befehle
+
+| Stufe | Befehl | Umfang | Umgebung |
+| :--- | :--- | :--- | :--- |
+| Unit- und Komponententests | `bun run test:frontend` | Chat-Logik, Beispieldaten, Erfahrungen, Komponenten, Navigation, Demo-Zustände, Vorrendern, Übernahme durch React, Schriften, Stylesheet-Regeln, Unabhängigkeit vom Backend | `bun test` mit Happy DOM, Dateien unter `tests/` |
+| Abdeckung | `bun run coverage` | Bun-eigene Zeilen- und Funktionsabdeckung und getrennte Messung von Frontend und Backend mit Anweisungen, Verzweigungen, Funktionen und Zeilen (Abschnitt 2) | wie Unit- und Komponententests |
+| Build | `bun run build` | Statischer Build mit vorgerenderter Startseite, bricht bei weiteren HTML-Dokumenten oder fehlenden Schriftdateien ab | Bun |
+| Browser-E2E | `bun run test:e2e` | Wichtigste Nutzerwege im gebauten Stand auf vier Zielgrößen (Abschnitt 4) | Playwright mit Chromium gegen `bun run preview` unter `http://127.0.0.1:4174` |
+| Integration | – | Noch keine, es gibt keinen Backend-Code (Abschnitt 5) | – |
+
+Unit-, Komponenten-, Abdeckungs- und Build-Prüfungen laufen lokal vor jedem Commit und in der CI bei jedem Push und Pull Request. Die Browser-E2E laufen in der CI ebenfalls bei jedem Push und Pull Request, lokal bei jeder Änderung an der Oberfläche.
+
+Für die Browser-E2E braucht Playwright lokal einmalig den passenden Browser:
+
+```sh
+bunx playwright install --only-shell chromium
+bun run test:e2e
+```
+
+`bun run test:e2e` baut vorher selbst neu. Fehlgeschlagene Tests hinterlegen einen Trace unter `test-results/e2e/` (von Git ausgeschlossen), anzusehen mit `bunx playwright show-trace <Pfad>/trace.zip`.
+
+## 2. Abdeckung je Bereich
+
+`bun run coverage` führt zwei Messungen aus:
+
+1. **Bun-eigene Messung:** `bun test ./tests --coverage` mit `coverageThreshold = 1.0` aus `bunfig.toml`, danach prüft `scripts/check-coverage.mjs`, dass jede ausführbare Datei unter `src/` im Bericht steht und vollständige Zeilen- und Funktionsabdeckung hat. Das ist die bestehende Prüfgrenze und gilt unverändert weiter.
+2. **Getrennte Messung je Bereich:** `scripts/measure-coverage.mjs` misst Frontend und Backend nacheinander im selben Lauf und hält den geprüften Commit fest. Für jeden Bereich startet es `bun test` mit `scripts/coverage-preload.mjs`. Diese Datei instrumentiert jede geladene Quelldatei des Bereichs mit Istanbul (`istanbul-lib-instrument`), weil Bun selbst keine Anweisungen und Verzweigungen zählt. Dateien, die kein Test lädt, kommen mit leeren Zählern in den Bericht, sodass ungetestete Dateien die Abdeckung senken statt zu fehlen.
+
+| Bereich | Quellcode | Tests | Ergebnis |
+| :--- | :--- | :--- | :--- |
+| Frontend | alle `.ts`/`.tsx`-Dateien unter `src/` | `tests/` | `coverage/frontend/` |
+| Backend | alle Code-Dateien unter `server/` außer `*.test.*` | `*.test.*` unter `server/` | `coverage/backend/` |
+
+Jeder Bereich erhält einen Textbericht in der Ausgabe, `lcov.info` und `coverage-summary.json`. `coverage/summary.json` fasst Commit, lokale Änderungen, Schwellen, Istwerte, unvollständige Dateien und Ausnahmen beider Bereiche zusammen. Die Messung bricht ab, wenn Code außerhalb der Messbereiche liegt und keine Ausnahme aus Abschnitt 3 greift. So fällt etwa ein Backend in einem anderen Verzeichnis nicht unbemerkt aus der Messung.
+
+### 2.1 Schwellen
+
+Nach der ersten vollständigen Messung gelten für beide Bereiche je **100 %** für Anweisungen, Verzweigungen, Funktionen und Zeilen (`THRESHOLDS` in `scripts/coverage-config.mjs`). Die CI bricht ab, wenn ein Wert darunter fällt. Für das Backend greift die Schwelle, sobald unter `server/` messbarer Code liegt. Bis dahin meldet die Messung „keine messbaren Dateien“.
+
+### 2.2 Istwerte
+
+| Bereich | Dateien | Anweisungen | Verzweigungen | Funktionen | Zeilen |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Frontend | 17, alle von Tests geladen | 100 % (214 / 214) | 100 % (123 / 123) | 100 % (104 / 104) | 100 % (189 / 189) |
+| Backend | 0, kein Backend-Code | – | – | – | – |
+
+Die erste vollständige Messung ergab im Frontend 99,18 % Verzweigungen (122 / 123): In `src/components/SourcePanel.tsx` fehlte der Fall, dass beim Öffnen des Quellenpanels kein Element den Fokus hat. Ein Komponententest deckt ihn jetzt ab. Die Bun-eigene Messung meldet für alle 17 Dateien 100 % Zeilen und Funktionen. Aktuelle Werte stehen nach jedem Lauf in `coverage/summary.json`.
+
+## 3. Begründete Ausnahmen
+
+Diese Code-Dateien liegen bewusst außerhalb der Messbereiche (`EXCEPTIONS` in `scripts/coverage-config.mjs`):
+
+| Pfad | Begründung |
+| :--- | :--- |
+| `tests/` | Unit- und Komponententests samt Test-Hilfen (`tests/dom.ts`) |
+| `e2e/` | Browser-E2E-Tests |
+| `scripts/` | Build- und Prüfwerkzeuge. Die Logik des Vorrenderns liegt in `src/staticPage.tsx` und wird gemessen. `scripts/prerender.mjs` läuft bei jedem Build und bricht bei Fehlern ab |
+| `eslint.config.mjs`, `playwright.config.ts` | Werkzeugkonfiguration |
+
+Im Anwendungscode gibt es keine Ausnahmen und keine `istanbul ignore`-Kommentare.
+
+## 4. Browser-E2E
+
+`e2e/nutzerwege.spec.ts` prüft den gebauten, vorgerenderten Stand. Jeder Test läuft in vier Playwright-Projekten mit den Zielgrößen aus [DESIGN.md](../DESIGN.md), Abschnitt 4: `smartphone` (`390 × 844`), `tablet-hoch` (`820 × 1180`), `tablet-quer` (`1180 × 820`) und `desktop` (`1440 × 900`). Smartphone und Tablets laufen mit Touch und mobilem Viewport.
+
+| Nutzerweg | Prüfung |
+| :--- | :--- |
+| Navigation | Alle fünf Punkte vollständig sichtbar, jeder Bereich erreichbar, `aria-current` am gewählten Punkt, Adresse bleibt `/`, keine Verlaufseinträge, „Im Chat fragen“ führt in den Chat |
+| Chat | Beispielfrage durchläuft „Lädt“ und endet als Demo-Antwort mit drei Quellenkarten, freie Eingabe per Schaltfläche und Enter, unbekannte Frage endet als „Keine passende Quelle“ |
+| Quellenansicht | Zitat und Karte öffnen das Panel, ab `1024px` rechts angedockt (`360px` bzw. `400px` breit, volle Höhe, Chat-Spalte bleibt `760px`), darunter als Bottom Sheet über dem Scrim (`38 %` bzw. `62 %` Höhe). Blättern, Schließen per Schaltfläche, Escape und Scrim, Fokus zurück zum Auslöser, Bereichswechsel schließt das Panel |
+| Tastaturbedienung | Tab-Reihenfolge ab der Navigation, sichtbarer Fokusrahmen, Enter und Leertaste auf Navigationspunkten, Eingabe und Absenden per Tastatur, Zitat per Umschalt+Tab und Enter, Fokus im Panel, Escape mit Fokusrückgabe |
+| Fehlerzustände | `?zustand=fehler` mit „Erneut versuchen“ und Fokus im Eingabefeld, `?zustand=keine-quelle` mit weiteren Fragen, `?zustand=laden` mit gesperrtem Senden und gesperrtem „Im Chat fragen“ |
+| Reduzierte Bewegung | Mit `prefers-reduced-motion: reduce` stehen Farbflächen, Ladepunkte und Textcursor still, ohne Einschränkung laufen ihre Animationen |
+| Ohne JavaScript | Alle fünf Ansichten untereinander sichtbar, Navigation und Eingabefeld entfallen, Hinweis zum Chat sichtbar |
+
+In jedem Test gelten außerdem:
+- **Isolation:** Jede Anfrage an eine andere Adresse als den lokalen Build wird abgebrochen und lässt den Test scheitern.
+- **Keine Konsolenfehler:** Fehler in der Browser-Konsole, etwa eine Abweichung beim Übernehmen des vorgerenderten HTML, lassen den Test scheitern.
+- **Kein waagerechter Bildlauf:** Weder die Seite noch der Scrollbereich ragen über die Ansichtsbreite hinaus.
+
+`bun run preview` (`scripts/serve-dist.mjs`) liefert `dist/` unter `127.0.0.1:4174` aus: `/` liefert die Startseite, Assets kommen unter ihrem Dateinamen, alle anderen Pfade ergeben `404`.
+
+## 5. Fehlende Tests
+
+Diese Tests verlangt die Abnahme, sie lassen sich aber erst mit der zugehörigen Funktion schreiben:
+
+| Fehlender Test | Grund |
+| :--- | :--- |
+| Integrationstests für den JSONL-Import mit fiktiven Daten: gültige Datei, fehlende Datei, ungültige Zeilen, Schutz lokaler Daten vor Git, Build und Protokollen | Es gibt keinen JSONL-Import und keinen Backend-Code |
+| Integrationstests für die Qdrant-Anbindung: Verbindung zu einem isoliert gestarteten Dienst, klarer Fehler bei Dienstausfall | Es gibt keine Qdrant-Anbindung. Ein Test in `tests/chat.test.ts` stellt sicher, dass Build und Seite davon unabhängig sind |
+| Browser-E2E für die Sprachwahl | Die Oberfläche hat keine Sprachwahl, sie ist nur auf Deutsch |
+
+Die Integrationstests gehören mit dem Backend unter `server/` und laufen dann in der getrennten Backend-Messung (Abschnitt 2). Für sie ist in der CI ein eigener Job mit isoliert gestartetem Dienst und ausschließlich fiktiven Daten vorzusehen.
+
+## 6. Messgrenzen
+
+- **Zwei Messverfahren:** Bun misst Zeilen und Funktionen über JavaScriptCore. Istanbul zählt Anweisungen, Verzweigungen, Funktionen und Zeilen an der Quelldatei. Die Werte für Zeilen und Funktionen können sich deshalb in der Zahl unterscheiden, beide Verfahren verlangen 100 %.
+- **Was als Verzweigung zählt:** Istanbul zählt `if`/`else`, ternäre Ausdrücke, `&&`, `||`, `??`, `switch` und Standardwerte von Parametern. Optionale Verkettung (`?.`) zählt nicht als Verzweigung. Reine Typangaben (`interface`, `type`) zählen nicht als Anweisungen.
+- **Nur Unit- und Komponententests zählen:** Die Browser-E2E fließen nicht in die Abdeckung ein. Sie prüfen Wege, nicht Zeilen.
+- **Happy DOM berechnet kein Layout:** Maße, Container Queries, Bottom Sheet, Bewegung und Fokusrahmen prüfen nur die Browser-E2E.
+- **Ein Browser:** Die Browser-E2E laufen in Chromium, nicht in Firefox oder WebKit.
+- **Stylesheet:** `src/styles.css` hat keine Abdeckung im engeren Sinn. Stylesheet-Tests in `tests/` prüfen Regeln und Tokens, die Browser-E2E berechnete Werte.
+- **Backend:** Ohne Backend-Code gibt es keine Backend-Werte. Die Messung greift von selbst, sobald unter `server/` Code liegt.
+
+## 7. Tests mitpflegen
+
+Bei jeder Funktionsänderung und jeder Fehlerkorrektur gilt:
+1. Tests im selben Commit mitpflegen. Neue oder geänderte Wege bekommen Unit-, Komponenten- und, wenn sichtbar, Browser-E2E-Tests. Eine Fehlerkorrektur bekommt einen Test, der ohne die Korrektur scheitert.
+2. Die Fehlerursache beheben. Tests, Schwellen und Ausnahmen werden nicht aufgeweicht, um eine Prüfung zu bestehen.
+3. Auf dem finalen Stand die vollständigen relevanten Prüfungen erneut ausführen: `bun ci`, `bun run lint`, `bun run check`, `bun run test:frontend`, `bun run coverage`, `bun run build` und bei Änderungen an der Oberfläche `bun run test:e2e`.

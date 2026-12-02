@@ -49,9 +49,17 @@ Vor jedem Commit die Installation und die Projektprüfungen ausführen.
 1. `bun ci` installiert sauber anhand von `bun.lock`.
 2. `bun run lint` prüft Anwendungs- und Testcode.
 3. `bun run check` führt die TypeScript-Typprüfung aus.
-4. `bun run test:frontend` führt die Frontend-Tests aus. `bun run coverage` erstellt den LCOV-Bericht.
+4. `bun run test:frontend` führt die Unit- und Komponententests aus. `bun run coverage` misst Frontend und Backend getrennt und verlangt je Bereich 100 % für Anweisungen, Verzweigungen, Funktionen und Zeilen.
 5. `bun run build` erzeugt das statische Bundle in `dist/` und rendert die Startseite in `dist/index.html` vor.
-6. Keine generierten Artefakte (`dist/`, `coverage/`, `node_modules/`, `.vercel/`) werden eingecheckt.
+6. Bei Änderungen an der Oberfläche prüft `bun run test:e2e` die wichtigsten Nutzerwege im Browser auf allen vier Zielgrößen.
+7. Keine generierten Artefakte (`dist/`, `coverage/`, `test-results/`, `node_modules/`, `.vercel/`) werden eingecheckt.
+
+### Tests mitpflegen
+
+Bei jeder Funktionsänderung und jeder Fehlerkorrektur gilt dauerhaft:
+- Tests im selben Commit mitpflegen. Neue oder geänderte Wege bekommen Tests, eine Fehlerkorrektur bekommt einen Test, der ohne sie scheitert.
+- Die Fehlerursache beheben. Tests, Schwellen und Ausnahmen werden nicht aufgeweicht, um eine Prüfung zu bestehen. Neue Ausnahmen von der Abdeckung brauchen eine Begründung in [docs/Tests.md](./docs/Tests.md).
+- Auf dem finalen Stand die vollständigen relevanten Prüfungen erneut ausführen, auch wenn vorher nur ein Teil geändert wurde.
 
 ## 7. Verbot von Ticket- und Planungsreferenzen
 

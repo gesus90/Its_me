@@ -292,6 +292,25 @@ describe("Quellen", () => {
     await click(element(container, ".scrim"));
     expect(container.querySelector(".pn")).toBeNull();
   });
+
+  test("ohne fokussiertes Element beim Öffnen schließt das Panel, ohne den Fokus an einen Auslöser zu geben", async () => {
+    const container = await renderApp();
+    await askChip(container, "Wer steckt hinter dieser Seite?");
+    await wait();
+    const card = element<HTMLButtonElement>(lastReply(container), ".sc");
+
+    // Ohne Fokus im Dokument melden Browser `null` statt eines Elements; dann gibt es keinen Auslöser für die Rückgabe.
+    Object.defineProperty(document, "activeElement", { configurable: true, get: () => null });
+    await click(card);
+    Reflect.deleteProperty(document, "activeElement");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Quellenpanel schließen");
+
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(container.querySelector(".pn")).toBeNull();
+    expect(document.activeElement === card).toBe(false);
+  });
 });
 
 describe("Prüfbare Demo-Zustände", () => {

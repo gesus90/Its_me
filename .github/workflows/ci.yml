@@ -18,3 +18,20 @@ jobs:
       - run: bun run test:frontend
       - run: bun run coverage
       - run: bun run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    # Offizielles Playwright-Image in derselben Version wie @playwright/test in bun.lock: Browser und Systembibliotheken
+    # sind damit festgelegt. Die Tests laufen gegen den lokal gebauten Stand unter 127.0.0.1 ohne Zugriff auf fremde Server.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # setup-bun entpackt Bun mit unzip, das im Playwright-Image fehlt.
+      - run: apt-get update && apt-get install --yes --no-install-recommends unzip
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - run: bun ci
+      - run: bun run test:e2e

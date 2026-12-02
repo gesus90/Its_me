@@ -8,6 +8,7 @@ Persönliche Website mit einer Chat-Oberfläche als Startseite. In der ersten Au
 - [GUIDELINES.md](./GUIDELINES.md) – Einheitliche Entwicklungs-, Stil- und Inhaltsrichtlinien
 - [DESIGN.md](./DESIGN.md) – Farb-Tokens, Typografie, Container Queries, Layout-Vorgaben, Chat-Zustände, Erfahrungen und Darstellung ohne JavaScript
 - [docs/Konfiguration.md](./docs/Konfiguration.md) – Konfiguration für Bun, Vorrendern und Single-Page-Anwendung, Indexierung, TypeScript, CI und geschützte Vercel-Vorschau
+- [docs/Tests.md](./docs/Tests.md) – Teststufen, Befehle, Abdeckung je Bereich mit Schwellen und Istwerten, Browser-E2E, Messgrenzen, Ausnahmen und noch fehlende Tests
 - [docs/Abnahme.md](./docs/Abnahme.md) – Abnahmeprotokolle des klickbaren Prototyps, der Hintergrundanimation und der Single-Page-Anwendung mit Ansichtsgrößen, Abweichungen und Reproduktionsschritten
 
 ## Lokal starten und prüfen
@@ -21,7 +22,7 @@ bun run dev
 
 Die lokale Vorschau öffnet unter `http://127.0.0.1:4173`.
 
-Vor jedem Commit die Projektprüfungen ausführen.
+Vor jedem Commit die Projektprüfungen ausführen. Bei Änderungen an der Oberfläche zusätzlich die Browser-E2E.
 
 ```sh
 bun run lint
@@ -29,9 +30,12 @@ bun run check
 bun run test:frontend
 bun run coverage
 bun run build
+bun run test:e2e
 ```
 
-Der statische Build liegt anschließend in `dist/`. `dist/index.html` enthält die vorgerenderte Startseite mit Profil, Projekten, Erfahrungen und Kontakt, im Browser übernimmt React das HTML und macht den Chat interaktiv. Für die Prüfung mit und ohne JavaScript `dist/` mit einem lokalen Static-Server unter `127.0.0.1` ausliefern, der für andere Pfade `404` liefert. Der Entwicklungsserver rendert die Seite dagegen erst im Browser.
+`bun run coverage` misst Frontend und Backend getrennt mit Anweisungen, Verzweigungen, Funktionen und Zeilen und verlangt je Bereich 100 %. `bun run test:e2e` prüft Navigation, Chat, Quellenansicht, Tastaturbedienung, Fehlerzustände und reduzierte Bewegung auf Smartphone, Tablet und Desktop. Playwright braucht dafür einmalig den Browser (`bunx playwright install --only-shell chromium`). Details stehen in [docs/Tests.md](./docs/Tests.md).
+
+Der statische Build liegt anschließend in `dist/`. `dist/index.html` enthält die vorgerenderte Startseite mit Profil, Projekten, Erfahrungen und Kontakt, im Browser übernimmt React das HTML und macht den Chat interaktiv. Für die Prüfung mit und ohne JavaScript liefert `bun run preview` den Build unter `http://127.0.0.1:4174` aus, andere Pfade ergeben `404`. Der Entwicklungsserver rendert die Seite dagegen erst im Browser.
 
 ## Klickbarer Prototyp
 

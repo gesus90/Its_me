@@ -11,6 +11,7 @@ Verbindliche Ausgangsdokumente im Repository:
 - [DESIGN.md](./DESIGN.md) – Verbindliche Gestaltungs-, Farb-, Typografie- und Layoutvorgaben einschließlich der Chat-Zustände, der Erfahrungen und der Darstellung ohne JavaScript
 - [GUIDELINES.md](./GUIDELINES.md) – Verbindliche Entwicklungs-, Stil- und Inhaltsregeln
 - [docs/Konfiguration.md](./docs/Konfiguration.md) – Details zu Bun, Vorrendern, Indexierung, TypeScript, Vercel und GitHub Actions
+- [docs/Tests.md](./docs/Tests.md) – Teststufen, Abdeckung je Bereich mit Schwellen und Istwerten, Browser-E2E, Messgrenzen, Ausnahmen und fehlende Tests
 
 ## 2. Tech-Stack und Konfiguration
 
@@ -18,6 +19,7 @@ Belegter Stand laut `package.json`, `tsconfig.json`, `vercel.json` und `.github/
 - **Laufzeit / Paketmanager / Bundler:** Bun `1.4.5` (`packageManager: "bun@1.4.5"`)
 - **UI-Bibliothek:** React `19.3.1` und ReactDOM `19.3.1`
 - **Sprache:** TypeScript `6.0.3` mit `"strict": true` und `"noEmit": true`
+- **Tests:** `bun test` mit Happy DOM für Unit- und Komponententests, Istanbul für die getrennte Abdeckung von Frontend und Backend, Playwright `1.65.2` mit Chromium für die Browser-E2E
 - **Statischer Build:** `bun build` bündelt nach `dist/`, danach rendert `scripts/prerender.mjs` die Startseite mit `react-dom/server` in `dist/index.html` vor und lässt das Stylesheet auf die vorgeladenen Schriftdateien verweisen. Im Browser übernimmt `hydrateRoot` das HTML.
 - **Vorschau-Deployment:** Statischer Build nach `dist/` für geschützte Vercel Previews; Produktionsbuilds auf Vercel werden über `ignoreCommand` übersprungen.
 
@@ -27,11 +29,13 @@ Aktuelle Struktur im Repository:
 - `index.html` – HTML-Einstiegspunkt (`lang="de"`, `noindex, nofollow`, bindet `src/styles.css` und `src/main.tsx` ein)
 - `src/` – TypeScript-/React-Quellcode: Einstieg `src/main.tsx`, Vorrendern `src/staticPage.tsx`, Oberfläche `src/App.tsx` und `src/components/`, Chat-Logik `src/chat.ts`, Beispieldaten `src/demoData.ts`, Inhalte der Erfahrungen `src/experience.ts`, Stylesheet `src/styles.css`
 - `fonts/` – Lokal ausgelieferte Schriftdateien (`Outfit.woff2`, `GeistMono.woff2`) mit ihren OFL-Lizenztexten
-- `tests/` – Frontend-Tests und gemeinsame Test-Hilfen (`tests/dom.ts`)
-- `scripts/` – Build- und Prüfskripte (`scripts/prerender.mjs` für das Vorrendern und die Verweise auf die Schriftdateien, `scripts/check-coverage.mjs` für die Abdeckung)
+- `tests/` – Unit- und Komponententests und gemeinsame Test-Hilfen (`tests/dom.ts`)
+- `e2e/` – Browser-E2E mit Playwright (`e2e/nutzerwege.spec.ts`, Isolation und Hilfen in `e2e/fixtures.ts`), Konfiguration in `playwright.config.ts`
+- `server/` – Vorgesehener Ort für Backend-Code und seine Tests (`*.test.*`). Noch nicht vorhanden; die Backend-Abdeckung greift, sobald dort Code liegt
+- `scripts/` – Build- und Prüfskripte (`scripts/prerender.mjs` für das Vorrendern und die Verweise auf die Schriftdateien, `scripts/check-coverage.mjs` für die Bun-eigene Abdeckung, `scripts/measure-coverage.mjs` mit `scripts/coverage-config.mjs` und `scripts/coverage-preload.mjs` für die getrennte Abdeckung je Bereich, `scripts/serve-dist.mjs` für die lokale Auslieferung des Builds)
 - `docs/` – Technische Dokumentation und Konfigurationsbeschreibungen
 - `.github/workflows/ci.yml` – GitHub-Actions-CI-Workflow
-- `dist/`, `coverage/`, `node_modules/`, `.vercel/` – Generierte bzw. lokale Verzeichnisse (in `.gitignore` ausgeschlossen)
+- `dist/`, `coverage/`, `test-results/`, `node_modules/`, `.vercel/` – Generierte bzw. lokale Verzeichnisse (in `.gitignore` ausgeschlossen)
 
 Regeln für Änderungen:
 - Anwendungslogik und Komponenten gehören unter `src/`.
@@ -45,6 +49,7 @@ Regeln für Änderungen:
 3. **Mobile, Tablet und Desktop prüfen:** Änderungen an der Oberfläche müssen für Smartphone (`390 × 844`), Tablet Hochformat (`820 × 1180`), Tablet Querformat (`1180 × 820`) und Desktop (`1440 × 900`) funktionieren.
 4. **Reines Dark-Mode-Design:** In der ersten Ausbaustufe gibt es ausschließlich Dark Mode und keine Anmeldung oder Kopfzeilen-Elemente links. Details stehen in [DESIGN.md](./DESIGN.md).
 5. **Konfigurationsänderungen dokumentieren:** Änderungen an Skripten, Compiler-Optionen, CI-Workflows oder Vercel-Einstellungen zeitgleich in [docs/Konfiguration.md](./docs/Konfiguration.md) nachziehen.
+6. **Tests mitpflegen (dauerhaft):** Bei jeder Funktionsänderung und jeder Fehlerkorrektur die Tests im selben Commit mitpflegen. Eine Fehlerkorrektur bekommt einen Test, der ohne sie scheitert. Die Fehlerursache beheben, statt Tests, Schwellen oder Ausnahmen aufzuweichen. Auf dem finalen Stand die vollständigen relevanten Prüfungen aus Abschnitt 5 erneut ausführen. Details in [docs/Tests.md](./docs/Tests.md), Abschnitt 7.
 
 ## 5. Verifikation vor Abschluss
 
@@ -59,7 +64,7 @@ bun run coverage
 bun run build
 ```
 
-Bei Änderungen an der Oberfläche zusätzlich den lokalen Entwicklungsserver (`bun run dev` unter `http://127.0.0.1:4173`) oder den statischen Build in `dist/` im Browser auf Smartphone-, Tablet- und Desktop-Breite prüfen.
+Bei Änderungen an der Oberfläche zusätzlich `bun run test:e2e` ausführen (Browser-E2E auf allen vier Zielgrößen) und den lokalen Entwicklungsserver (`bun run dev` unter `http://127.0.0.1:4173`) oder den statischen Build (`bun run preview` unter `http://127.0.0.1:4174`) im Browser auf Smartphone-, Tablet- und Desktop-Breite prüfen.
 
 ## 6. Verbot von Planungsreferenzen in Projektinhalten
 

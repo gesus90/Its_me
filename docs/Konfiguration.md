@@ -4,16 +4,18 @@ Dokumentation der technischen Konfiguration für **HomePage** (Stand: statischer
 
 ## 1. Paketmanager und Skripte (`package.json`)
 
-Das Projekt nutzt **Bun `1.4.5`** (`packageManager: "bun@1.4.5"`) als Paketmanager, Entwicklungsserver und Bundler sowie **React `19.3.1`** und **TypeScript `6.0.3`**.
+Das Projekt nutzt **Bun `1.4.5`** (`packageManager: "bun@1.4.5"`) als Paketmanager, Entwicklungsserver, Testläufer und Bundler sowie **React `19.3.1`** und **TypeScript `6.0.3`**. Für die Tests kommen **Happy DOM** (`@happy-dom/global-registrator` `21.0.4`), **Istanbul** (`istanbul-lib-instrument` `6.0.3`, `istanbul-lib-coverage` `3.2.2`, `istanbul-lib-report` `3.0.1`, `istanbul-reports` `3.2.0`) für Anweisungen und Verzweigungen sowie **Playwright** (`@playwright/test` `1.65.2`) für die Browser-E2E hinzu. Alle Versionen sind exakt festgelegt. Teststufen, Istwerte und Messgrenzen stehen in [Tests.md](./Tests.md).
 
 | Skript | Befehl | Zweck |
 | :--- | :--- | :--- |
 | `dev` | `bun ./index.html --port=4173 --host=127.0.0.1` | Startet den lokalen Entwicklungsserver unter `http://127.0.0.1:4173` |
-| `lint` | `bun --bun eslint src tests scripts` | Prüft Anwendungs- und Testcode mit der empfohlenen TypeScript-ESLint-Konfiguration |
+| `lint` | `bun --bun eslint src tests scripts e2e playwright.config.ts` | Prüft Anwendungs-, Test-, Skript- und E2E-Code mit der empfohlenen TypeScript-ESLint-Konfiguration |
 | `check` | `tsc --noEmit` | Führt die strenge TypeScript-Typprüfung ohne Dateiausgabe aus |
 | `test:frontend` | `bun test ./tests` | Testet Einstiegspunkt, vorgerendertes HTML und dessen Übernahme durch React, Chat-Oberfläche, Navigation, Erfahrungen, Demo-Zustände, Beispieldaten, Unabhängigkeit vom Backend, Schriften, Vorladeangaben, Typografie und Stylesheet-Regeln in Happy DOM. Der Pfad beginnt mit `./`, damit Bun ihn als Verzeichnis liest. Ohne `./` behandelt Bun `tests` als Namensfilter und führt auch Testdateien aus verschachtelten Arbeitsverzeichnissen aus, deren Pfad `tests` enthält, etwa aus einem zweiten Git-Worktree im Repository |
-| `coverage` | `bun run test:frontend --coverage && bun scripts/check-coverage.mjs` | Erzeugt `coverage/lcov.info` und prüft, dass alle ausführbaren Dateien unter `src/` enthalten sind und vollständige Zeilen-, Funktions- und, sofern ausgewiesen, Zweigabdeckung erreichen |
+| `coverage` | `bun run test:frontend --coverage && bun scripts/check-coverage.mjs && bun scripts/measure-coverage.mjs` | Erzeugt mit Bun `coverage/lcov.info` und prüft, dass alle ausführbaren Dateien unter `src/` enthalten sind und vollständige Zeilen- und Funktionsabdeckung erreichen. Danach misst `scripts/measure-coverage.mjs` Frontend (`src/`) und Backend (`server/`) getrennt auf demselben Commit mit Anweisungen, Verzweigungen, Funktionen und Zeilen, auch über ungetestete Dateien, und bricht unter den Schwellen ab (Abschnitt 9) |
 | `build` | `bun build ./index.html --outdir=dist --minify --define 'process.env.NODE_ENV="production"' && bun scripts/prerender.mjs` | Erzeugt den minifizierten statischen Build im Verzeichnis `dist/`, rendert die Startseite in `dist/index.html` vor (Abschnitt 2) und lässt das Stylesheet auf die vorgeladenen Schriftdateien verweisen (Abschnitt 5) |
+| `preview` | `bun scripts/serve-dist.mjs` | Liefert den Build aus `dist/` unter `http://127.0.0.1:4174` aus. Nur `/` liefert eine Seite, Assets kommen unter ihrem Dateinamen, andere Pfade ergeben `404` |
+| `test:e2e` | `playwright test` | Baut neu, startet `preview` und prüft die wichtigsten Nutzerwege in Chromium auf vier Zielgrößen (`playwright.config.ts`, Tests unter `e2e/`, Abschnitt 9) |
 
 Abhängigkeiten werden reproduzierbar anhand von `bun.lock` installiert:
 
@@ -50,7 +52,7 @@ Die Website ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`. Chat
 - **Ziel & Modulsystem:** `target: "ES2022"`, `lib: ["ES2022", "DOM"]`, `module: "ESNext"`, `moduleResolution: "Bundler"`
 - **JSX:** `react-jsx`
 - **Prüfung:** `strict: true`, `noEmit: true` (Typprüfung läuft über `tsc --noEmit`, das Bündeln übernimmt Bun)
-- **Geltungsbereich:** `include: ["src", "tests"]` mit Bun-Typen für den Testläufer
+- **Geltungsbereich:** `include: ["src", "tests", "e2e", "playwright.config.ts"]` mit Bun-Typen für den Testläufer. Die Playwright-Typen kommen über die Importe aus `@playwright/test`
 
 ## 5. Schriftarten (`fonts/`)
 
@@ -74,17 +76,30 @@ Folgende Verzeichnisse werden lokal erzeugt und sind von Git ausgeschlossen:
 - `node_modules/`
 - `dist/`
 - `coverage/`
+- `test-results/` (Traces fehlgeschlagener Browser-E2E)
 - `.vercel/`
 
 ## 7. Continuous Integration (`.github/workflows/ci.yml`)
 
-Der Workflow **CI** läuft bei jedem `push` und `pull_request` auf `ubuntu-latest` mit minimalen Rechten (`contents: read`):
+Der Workflow **CI** läuft bei jedem `push` und `pull_request` mit minimalen Rechten (`contents: read`) in zwei Jobs.
+
+Job `check` auf `ubuntu-latest`:
 1. Repository auschecken (`actions/checkout@v4`)
 2. Bun `1.4.5` einrichten (`oven-sh/setup-bun@v2`)
 3. Abhängigkeiten installieren (`bun ci`)
 4. Linting und Typprüfung ausführen (`bun run lint`, `bun run check`)
-5. Frontend-Tests und Abdeckung prüfen (`bun run test:frontend`, `bun run coverage`)
+5. Unit- und Komponententests und Abdeckung prüfen (`bun run test:frontend`, `bun run coverage`). Die Abdeckung bricht ab, wenn Frontend oder Backend eine Schwelle unterschreitet oder Code außerhalb der Messbereiche liegt
 6. Statischen Build mit vorgerenderter Startseite erzeugen (`bun run build`)
+
+Job `e2e` im Container `mcr.microsoft.com/playwright:v1.65.2-noble`, höchstens 15 Minuten:
+1. Repository auschecken (`actions/checkout@v4`)
+2. `unzip` installieren, das `oven-sh/setup-bun@v2` zum Entpacken braucht und im Image fehlt
+3. Bun `1.4.5` einrichten und Abhängigkeiten installieren (`bun ci`)
+4. Browser-E2E ausführen (`bun run test:e2e`)
+
+Das Image hat dieselbe Version wie `@playwright/test` in `bun.lock` und bringt den passenden Chromium samt Systembibliotheken mit. Bei einem Update von Playwright sind Paket und Image gemeinsam anzuheben. Die Tests laufen gegen den im Job gebauten Stand unter `127.0.0.1` und brechen jede Anfrage an andere Adressen ab. Lokal lässt sich der Job mit demselben Image nachstellen, wenn Bun `1.4.5` im Container bereitsteht.
+
+Integrationstests gibt es noch nicht, weil es keinen Backend-Code gibt ([Tests.md](./Tests.md), Abschnitt 5).
 
 ## 8. Geschützte Testvorschau auf Vercel (`vercel.json`)
 
@@ -104,3 +119,17 @@ Die eingecheckte Konfiguration in `vercel.json` (validiert gegen `https://openap
 - `index.html` setzt `<meta name="robots" content="noindex, nofollow">`, damit Suchmaschinen die Vorschau nicht indexieren (Abschnitt 3).
 - Es gibt keine Rewrites. Nur `/` liefert eine Seite, andere Pfade ergeben `404`.
 - Produktivhosting (z. B. eigener Server für ein späteres RAG-Backend), DSGVO- und CIS-Vorgaben sind nicht Teil dieser Vorschau-Konfiguration und werden separat festgelegt.
+
+## 9. Tests und Abdeckung
+
+Teststufen, Befehle, Schwellen, Istwerte, Messgrenzen, begründete Ausnahmen und noch fehlende Tests stehen in [Tests.md](./Tests.md). Die Konfiguration liegt in diesen Dateien:
+
+| Datei | Inhalt |
+| :--- | :--- |
+| `bunfig.toml` | Bun-eigene Abdeckung: Berichte `text` und `lcov`, Testdateien ausgenommen, Schwelle `1.0` für Zeilen und Funktionen |
+| `scripts/check-coverage.mjs` | Prüft den Bun-Bericht: jede ausführbare Datei unter `src/` enthalten, Zeilen und Funktionen vollständig |
+| `scripts/coverage-config.mjs` | Messbereiche Frontend (`src/`, Tests in `tests/`) und Backend (`server/`, Tests als `*.test.*` unter `server/`), Schwellen je Metrik, begründete Ausnahmen |
+| `scripts/measure-coverage.mjs` | Misst beide Bereiche im selben Lauf auf demselben Commit, ergänzt ungetestete Dateien mit leeren Zählern, schreibt `coverage/<bereich>/` und `coverage/summary.json` und prüft die Schwellen |
+| `scripts/coverage-preload.mjs` | Wird per `bun test --preload` geladen und instrumentiert die Quelldateien des gemessenen Bereichs mit Istanbul. Bereich und Ausgabedatei erhält es über `coverage/preload-target.json`, nicht über Umgebungsvariablen |
+| `playwright.config.ts` | Browser-E2E: vier Projekte für die Zielgrößen, Chromium, Sprache `de-DE`, Dark Mode, Trace bei Fehlern, Webserver `bun run build && bun run preview` |
+| `e2e/fixtures.ts` | Isolation je Test (Anfragen nur an den lokalen Build, keine Konsolenfehler) und gemeinsame Hilfen |
