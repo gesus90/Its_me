@@ -48,7 +48,7 @@ Der Workflow **CI** läuft bei jedem `push` und `pull_request` auf `ubuntu-lates
 
 ## 5. Geschützte Testvorschau auf Vercel (`vercel.json`)
 
-Die eingecheckte Konfiguration in `vercel.json` (validiert gegen `https://openapi.vercel.sh/vercel.json`) richtet Vercel für reine Preview-Deployments ein:
+Die eingecheckte Konfiguration in `vercel.json` (validiert gegen `https://openapi.vercel.sh/vercel.json`) richtet Vercel für reine Preview-Deployments ein. Die Vorschau auf Vercel ist derzeit zurückgestellt: Es gibt kein aktives Deployment und keine Vorschau-URL, Hosting wird separat entschieden. Die Datei bleibt als vorbereitete Konfiguration erhalten.
 
 | Feld | Wert | Bedeutung |
 | :--- | :--- | :--- |

@@ -34,4 +34,6 @@ Der statische Build liegt anschließend in `dist/`.
 
 ## Geschützte Testvorschau
 
+Die Vorschau auf Vercel ist derzeit zurückgestellt, es gibt kein aktives Deployment. Die folgenden Schritte gelten, sobald sie wieder aufgenommen wird.
+
 In Vercel ausschließlich das Repository `gesus90/Homepage` freigeben. Vor dem ersten Preview-Deployment unter Deployment Protection die Vercel-Authentifizierung mit Standard Protection aktivieren. Dann einen Testbranch als Preview deployen. Die eingecheckte Konfiguration in `vercel.json` überspringt Builds im Produktionskontext.
