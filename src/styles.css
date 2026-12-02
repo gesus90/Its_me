@@ -41,6 +41,11 @@
   --danger: #f28b82;
   --danger-line: rgb(242 139 130 / 40%);
   --spec: linear-gradient(100deg, #4285f4 10%, #9b72cb 55%, #d96570 100%);
+  /* Durchscheinende Varianten der drei Verlaufsfarben aus --spec für die Farbflächen im Hintergrund. Die Deckkraft ist so
+     gering, dass auch der Titelverlauf über jeder Stellung der Flächen mindestens 4,5 : 1 Kontrast behält. */
+  --glow-blue: rgb(66 133 244 / 14%);
+  --glow-violet: rgb(155 114 203 / 10%);
+  --glow-coral: rgb(217 101 112 / 5%);
   --font-display: "Space Grotesk", system-ui, sans-serif;
   --font-text: "Manrope", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -112,8 +117,84 @@ h2 {
   overflow: hidden;
 }
 
+/* Hintergrundebene: liegt unter Kopfzeile, Chat und Quellenpanel, schneidet die Farbflächen ab und fängt keine Klicks ab. */
+.bg {
+  --k: 1;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Jede Fläche ist ein weicher Kreisverlauf ohne Unschärfefilter. Animiert wird nur transform, damit der Browser die Ebene
+   auf dem Compositor bewegt, statt sie neu zu zeichnen. Die Grundregel trägt das Anfangsbild, das bei reduzierter Bewegung
+   stehen bleibt; die Keyframes geben nur das Ziel vor. Verschiedene Laufzeiten verhindern ein sichtbar wiederkehrendes Bild. */
+.glow {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+}
+
+.glow-blue {
+  top: calc(-300px * var(--k));
+  left: 8%;
+  width: calc(1000px * var(--k));
+  height: calc(700px * var(--k));
+  background: radial-gradient(closest-side, var(--glow-blue), transparent 70%);
+  transform: translate3d(-6%, 0, 0) scale(1);
+  animation: drift-blue 38s ease-in-out infinite alternate;
+}
+
+.glow-violet {
+  top: calc(-240px * var(--k));
+  right: -4%;
+  width: calc(900px * var(--k));
+  height: calc(620px * var(--k));
+  background: radial-gradient(closest-side, var(--glow-violet), transparent 70%);
+  transform: translate3d(6%, 4%, 0) scale(1.08);
+  animation: drift-violet 46s ease-in-out infinite alternate;
+}
+
+.glow-coral {
+  bottom: calc(-340px * var(--k));
+  left: 30%;
+  width: calc(900px * var(--k));
+  height: calc(520px * var(--k));
+  background: radial-gradient(closest-side, var(--glow-coral), transparent 70%);
+  transform: translate3d(-8%, 0, 0) scale(1);
+  animation: drift-coral 54s ease-in-out infinite alternate;
+}
+
+/* Prozentwerte in translate3d beziehen sich auf die Fläche selbst, kleinere Flächen legen also kürzere Wege zurück. */
+@keyframes drift-blue {
+  to {
+    transform: translate3d(10%, 8%, 0) scale(1.14);
+  }
+}
+
+@keyframes drift-violet {
+  to {
+    transform: translate3d(-12%, -2%, 0) scale(0.96);
+  }
+}
+
+@keyframes drift-coral {
+  to {
+    transform: translate3d(12%, -6%, 0) scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow {
+    animation: none;
+  }
+}
+
 .frame {
   --pw: 400px;
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
@@ -817,7 +898,18 @@ h2 {
   }
 }
 
+/* Tablet hoch und quer: Farbflächen auf 85 % der Desktopmaße verkleinert. */
+@container app (min-width: 560px) and (max-width: 1279px) {
+  .bg {
+    --k: 0.85;
+  }
+}
+
 @container app (max-width: 559px) {
+  .bg {
+    --k: 0.7;
+  }
+
   .top {
     padding: 12px 16px 4px;
   }

@@ -67,6 +67,34 @@ describe("Startansicht", () => {
   });
 });
 
+describe("Hintergrund", () => {
+  test("liegt als stumme Ebene vor dem Inhalt und bleibt bei Quellenpanel, Zuständen und Bereichen dieselbe", async () => {
+    const container = await renderApp("fehler");
+    const app = element(container, ".app");
+    const layer = element(app, ".bg");
+    expect(app.firstElementChild === layer).toBe(true);
+    expect(layer.getAttribute("aria-hidden")).toBe("true");
+    expect(layer.textContent).toBe("");
+    expect(Array.from(layer.children).map((glow) => glow.className)).toEqual(["glow glow-blue", "glow glow-violet", "glow glow-coral"]);
+    expect(element(app, ".frame").contains(layer)).toBe(false);
+
+    await askChip(container, "Wer steckt hinter dieser Seite?");
+    await wait();
+    expect(lastReply(container).className).toContain("error");
+    expect(element(container, ".app").firstElementChild === layer).toBe(true);
+
+    await click(buttonByText(lastReply(container), "Erneut versuchen"));
+    await wait();
+    await click(element(lastReply(container), ".cite"));
+    expect(element(container, ".app").className).toBe("app open");
+    expect(element(container, ".app").firstElementChild === layer).toBe(true);
+
+    await click(buttonByText(element(container, "nav"), "Profil"));
+    expect(element(container, ".app").firstElementChild === layer).toBe(true);
+    expect(container.querySelectorAll(".bg")).toHaveLength(1);
+  });
+});
+
 describe("Chat mit Demo-Antworten", () => {
   test("eine Beispielfrage zeigt erst „Lädt“ und dann eine Demo-Antwort mit Quellenkarten", async () => {
     const container = await renderApp("normal", 30);

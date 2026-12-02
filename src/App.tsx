@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isPendingReply, resolveReply, type ChatMessage, type DemoMode } from "./chat";
+import { Backdrop } from "./components/Backdrop";
 import { ChatView, type ActiveSource } from "./components/ChatView";
 import { Composer } from "./components/Composer";
 import { Navigation } from "./components/Navigation";
@@ -83,6 +84,7 @@ export function App({ demoMode, replyDelayMs = 900 }: AppProps) {
 
   return (
     <div className={openSource === null ? "app" : "app open"}>
+      <Backdrop />
       <div className="frame">
         <div className="chat">
           <header className="top">

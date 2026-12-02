@@ -119,3 +119,64 @@ Ergebnis im Ausgangsstand: 475 von 550 Prüfungen bestanden. 73 Fehlschläge geh
 5. Je Größe `/?zustand=laden`, `/?zustand=keine-quelle` und `/?zustand=fehler` öffnen, eine Beispielfrage stellen und die Maße mit [DESIGN.md](../DESIGN.md), Abschnitt 6.5, vergleichen.
 6. Die Tastaturfolge aus Abschnitt 3 nur mit Tab, Umschalt+Tab, Enter, Leertaste und Escape durchgehen.
 7. Im Netzwerk-Tab prüfen, dass nur der eigene Server angefragt wird. Unter „Anwendung“ prüfen, dass Local Storage, Session Storage, Cookies, IndexedDB, Cache Storage und Service Worker leer bleiben. Danach neu laden und prüfen, dass der Chatverlauf leer ist.
+
+## 7. Hintergrundanimation
+
+Lokale Abnahme der Farbflächen im Hintergrund ([DESIGN.md](../DESIGN.md), Abschnitt 7) vom 2. Dezember 2026.
+
+### 7.1 Vorgehen
+
+- **Prüfgegenstand:** Statischer Build aus `bun run build`, ausgeliefert aus `dist/` unter `127.0.0.1`. Google Chrome 157 ohne Oberfläche, gesteuert über das Chrome DevTools Protocol, Pixeldichte 1. Smartphone und Tablet liefen mit Geräteemulation.
+- **Ansichten:** Smartphone `390 × 844`, Tablet Hochformat `820 × 1180`, Tablet Querformat `1180 × 820` und Desktop `1440 × 900`.
+- **Kontrast:** Der Inhalt wurde ausgeblendet (`.frame { visibility: hidden; }`), die Animationen angehalten und auf feste Zeitpunkte gestellt. Gemessen wurde auf echten Pixeln des reinen Hintergrunds:
+  - Fließtext (`--fg`, `--mfg`, `--ph`): hellste Hintergrundstelle in der Textspalte von der Kopfzeile bis unter die Fußzeile. Dort kann beim Scrollen jeder Text stehen.
+  - Titelverlauf: pixelgenau. Zwei Zusatzaufnahmen liefern die Glyphenmaske und die Verlaufsfarbe je Pixel. Jeder Glyphenpixel wird gegen den Hintergrund an derselben Stelle gerechnet.
+  - Zeitpunkte: `0s` und `38s` für alle Loops gemeinsam, dazu 125 Kombinationen unabhängiger Phasen der drei Flächen (je `0`, `25`, `50`, `75` und `100 %` des Loops).
+- **Bewegung und Zeichnen:** Laufende Animationen über die Web-Animations-Schnittstelle, Compositing-Gründe der Flächen aus dem Layer-Baum, 6 Sekunden Performance-Trace bei laufender Animation.
+
+### 7.2 Abweichung von den Beispielwerten
+
+Mit den Deckkräften aus dem Entwurf (`28 %`, `20 %`, `10 %`) wurde die Vorgabe von mindestens `4,5 : 1` verfehlt:
+
+| Ansicht | Titelverlauf `0s` | Titelverlauf `38s` | `--mfg` ungünstigste Stellung |
+| :--- | :--- | :--- | :--- |
+| Tablet Hochformat | `4,42 : 1` | `4,40 : 1` | `4,01 : 1` |
+| Tablet Querformat | `4,74 : 1` | `4,05 : 1` | `4,63 : 1` |
+| Desktop | `4,72 : 1` | `3,94 : 1` | `4,77 : 1` |
+
+Der Titelverlauf hat schon auf dem leeren Seitenhintergrund nur rund `5 : 1`, jede Fläche hinter dem Titel kostet also Kontrast. Getestet wurden die Stufen `22/16/8 %`, `20/14/7 %` und `16/11/6 %`. Sie bestanden nicht: Am Desktop blieb der Titel in der ungünstigsten Stellung bei `4,23`, `4,30` bzw. `4,47 : 1`. Erst mit der halben Deckkraft (`14 %`, `10 %`, `5 %`) besteht jede Stellung. Das Verhältnis der drei Flächen zueinander bleibt dabei erhalten.
+
+### 7.3 Ergebnis mit `14 %`, `10 %`, `5 %`
+
+| Ansicht | Faktor `--k` | Blaue Fläche | Titelverlauf `0s` / `38s` / ungünstigste | `--mfg` `0s` / `38s` / ungünstigste | `--fg` ungünstigste | Spitzengeschwindigkeit |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Smartphone | `0.7` | `700 × 490 px` | `5,03` / `5,03` / `5,02` | `6,30` / `6,58` / `6,30` | `13,77` | `5,4 px/s` |
+| Tablet Hochformat | `0.85` | `850 × 595 px` | `4,80` / `4,79` / `4,63` | `5,84` / `6,08` / `5,56` | `12,34` | `6,5 px/s` |
+| Tablet Querformat | `0.85` | `850 × 595 px` | `4,95` / `4,67` / `4,67` | `6,40` / `5,99` / `5,98` | `13,09` | `6,5 px/s` |
+| Desktop | `1` | `1000 × 700 px` | `4,95` / `4,59` / `4,59` | `6,32` / `6,08` / `6,03` | `13,18` | `7,7 px/s` |
+
+Alle Kontrastwerte als Verhältnis zu `1`. Die Spitzengeschwindigkeit ist der größte Weg einer Fläche je Sekunde in der Mitte des Loops.
+
+| Bereich | Geprüft | Ergebnis |
+| :--- | :--- | :--- |
+| Aufbau | `.bg` ist erstes Kind von `.app`, `aria-hidden`, `position: absolute`, `inset: 0`, `overflow: hidden`, `pointer-events: none`, `z-index: 0`. `.frame` mit `z-index: 1` darüber. Flächenmaße entsprechen `--k` je Ansicht | bestanden |
+| Layout | Dokument, `body` und `.app` genau so groß wie der Viewport, kein Scrollbalken, kein horizontaler Bildlauf | bestanden |
+| Animationen | Genau drei laufende Animationen `drift-blue`, `drift-violet`, `drift-coral` mit `38s`, `46s`, `54s`, `ease-in-out`, `alternate`, unendlich. Die Keyframes enthalten nur `transform`. Deckkraft der Flächen konstant `1`, kein `filter` | bestanden |
+| Zeichnen | Die drei Flächen sind eigene Compositor-Ebenen (`ActiveTransformAnimation`, `WillChangeTransform`). Im 6-Sekunden-Trace gab es in keiner Ansicht ein `Paint`-Ereignis. Auf dem Smartphone trat einmalig ein `Layout` mit drei Objekten auf, das sich nicht wiederholte | bestanden |
+| Quellenpanel | Angedockt (Desktop, Tablet quer) und als Bottom Sheet (Tablet hoch, Smartphone): Panel deckend in `--surface` (`rgb(23, 24, 29)`), Flächen unverändert und weiter animiert | bestanden |
+| Zustände | Mit `?zustand=laden`, `?zustand=keine-quelle` und `?zustand=fehler` bleiben Maße und Verläufe der Flächen gleich, die Animationen laufen, kein Scrollbalken | bestanden |
+| Reduzierte Bewegung | Mit `prefers-reduced-motion: reduce` keine Animation an den Flächen (`animation-name: none`), die Lage entspricht dem Anfangsbild bei `0s`, zwei Aufnahmen im Abstand von 2,5 Sekunden sind identisch | bestanden |
+
+### 7.4 Hinweise
+
+- **Verdeckter Tab:** Dass der Browser CSS-Animationen in verdeckten Tabs anhält, ist Browserverhalten und wurde nicht gesondert gemessen. Die Seite enthält dafür kein Skript.
+- **Ladepunkte:** Die Ladepunkte im Zustand „Lädt“ animieren weiterhin ihre Deckkraft (DESIGN.md, Abschnitt 6.2). Das betrifft nicht die Hintergrundebene.
+- **Grenzen der Prüfung:** Wie in Abschnitt 5 wurden Smartphone und Tablet emuliert. Die Sichtprüfung auf echten Geräten und die Feinabstimmung von Geschwindigkeit und Stärke stehen noch aus.
+
+### 7.5 Abnahme wiederholen
+
+1. `bun ci` und `bun run build` ausführen und `dist/` lokal unter `127.0.0.1` ausliefern.
+2. In den Chrome-Entwicklerwerkzeugen unter „Rendering“ „Paint flashing“ einschalten. Die Hintergrundebene darf nicht aufblinken. Im Bereich „Layers“ erscheinen die drei Flächen als eigene Ebenen.
+3. Im Bereich „Animations“ die drei Animationen anhalten und auf `0s` und `38s` stellen. An beiden Stellen den Kontrast von Titel, Einleitung und Fußzeile prüfen.
+4. Unter „Rendering“ `prefers-reduced-motion: reduce` emulieren und neu laden. Die Flächen stehen still.
+5. Je Ansichtsgröße aus Abschnitt 2 ein Zitat öffnen und `/?zustand=laden`, `/?zustand=keine-quelle` und `/?zustand=fehler` aufrufen. Der Hintergrund bleibt gleich, das Panel deckend.

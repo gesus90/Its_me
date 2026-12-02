@@ -31,6 +31,9 @@ Orientierung an der Antigravity- / Pages-Farbpalette (`[data-theme="dark"]`):
 | `--danger` | `#f28b82` | Statusmarke und Tag-Text im Zustand „Fehler“ (Kontrast auf `--surface` 7,4 : 1) |
 | `--danger-line` | `rgb(242 139 130 / 40%)` | Rahmen der Fehlerkarte |
 | `--spec` | `linear-gradient(100deg, #4285f4 10%, #9b72cb 55%, #d96570 100%)` | Hervorgehobener Titel-Verlauf und Eingaberahmen |
+| `--glow-blue` | `rgb(66 133 244 / 14%)` | Blaue Farbfläche im Hintergrund (`#4285f4` aus `--spec`) |
+| `--glow-violet` | `rgb(155 114 203 / 10%)` | Violette Farbfläche im Hintergrund (`#9b72cb` aus `--spec`) |
+| `--glow-coral` | `rgb(217 101 112 / 5%)` | Korallfarbene Farbfläche im Hintergrund (`#d96570` aus `--spec`) |
 
 ## 3. Typografie und Schriften
 
@@ -84,7 +87,7 @@ Nach dem Absenden einer Frage durchläuft die Antwort den Zustand **Lädt** und 
 - **Zustandskarte (`.notice`):** Nur „Keine passende Quelle“ und „Fehler“ stehen in einer Karte: Hintergrund `--surface`, Rahmen `1px`, `border-radius: 18px` wie Quellenkarten, Innenabstand `16px 18px 4px` (mit dem Absatzabstand von `12px` ergibt sich unten `16px`).
 - **Eingabe und Hinweise:** Eingabefeld, Datenschutzhinweise und Navigation bleiben in allen Zuständen sichtbar.
 - **Barrierefreiheit:** Zustandswechsel werden über den Chatverlauf (`role="log"`, höfliche Ansage) vorgelesen. Ladepunkte, Skelette und Statusmarken sind `aria-hidden`.
-- **Bewegung:** Nur die Ladepunkte bewegen sich. Bei `prefers-reduced-motion: reduce` stehen sie still mit Deckkraft `0.8`.
+- **Bewegung:** Im Vordergrund bewegen sich nur die Ladepunkte. Bei `prefers-reduced-motion: reduce` stehen sie still mit Deckkraft `0.8`. Die Farbflächen im Hintergrund folgen Abschnitt 7 und ändern sich mit den Zuständen nicht.
 
 ### 6.2 Lädt
 
@@ -145,7 +148,62 @@ Der Prototyp setzt diesen Abschnitt vollständig um:
 - Nach „Erneut versuchen“ liegt der Fokus im Eingabefeld.
 - Der Stylesheet-Test prüft `container: reply / inline-size;` und beide `@container reply`-Abfragen. Das Abnahmeprotokoll mit Messwerten je Ansichtsgröße steht in [docs/Abnahme.md](./docs/Abnahme.md).
 
-## 7. Offene Design-Punkte
+## 7. Hintergrund
+
+Hinter allem Inhalt liegen drei weiche Farbflächen, die sich langsam bewegen. Die Bewegung soll kaum als Bewegung wahrnehmbar sein und nicht vom Chat ablenken. Sie ist reines CSS mit `@keyframes`, ohne Skript, Bilder, Canvas, WebGL oder Bibliothek.
+
+### 7.1 Aufbau
+
+- **Ebene (`.bg`):** Erstes Kind von `.app`, `aria-hidden="true"`, mit `position: absolute`, `inset: 0`, `overflow: hidden`, `pointer-events: none` und `z-index: 0`. Das Raster `.frame` mit Kopfzeile, Chat und Quellenpanel liegt mit `position: relative` und `z-index: 1` darüber. Die Ebene erzeugt keinen Scrollbalken und verschiebt kein Layout.
+- **Flächen (`.glow`):** Drei `span`-Elemente mit `border-radius: 50%` und `background: radial-gradient(closest-side, Farbe, transparent 70%)`. Es gibt kein `filter: blur`.
+- **Farben:** Nur die drei Verlaufsfarben aus `--spec`, als durchscheinende Tokens `--glow-blue`, `--glow-violet` und `--glow-coral`. Die Deckkraft bleibt konstant.
+
+### 7.2 Flächen
+
+Desktopmaße. Die Größen und Abstände nach oben bzw. unten werden mit dem Faktor `--k` skaliert.
+
+| Fläche | Token | Größe | Position | Loop |
+| :--- | :--- | :--- | :--- | :--- |
+| Blau | `--glow-blue` (`14 %`) | `1000 × 700 px` | `left: 8%`, `top: -300px` | `38s` |
+| Violett | `--glow-violet` (`10 %`) | `900 × 620 px` | `right: -4%`, `top: -240px` | `46s` |
+| Koralle | `--glow-coral` (`5 %`) | `900 × 520 px` | `left: 30%`, `bottom: -340px` | `54s` |
+
+| Zielgröße | App-Breite | `--k` |
+| :--- | :--- | :--- |
+| Desktop | ab `1280px` | `1` |
+| Tablet hoch und quer | `560px` bis `1279px` | `0.85` |
+| Smartphone | unter `560px` | `0.7` |
+
+Die Schwellen stehen wie alle Breitenregeln in Container Queries auf `app`. Das Quellenpanel ändert die App-Breite nicht, die Flächen bleiben deshalb auch bei geöffnetem Panel gleich.
+
+### 7.3 Bewegung
+
+- Animiert wird ausschließlich `transform` (`translate3d` und `scale`), mit `will-change: transform`. Der Browser bewegt die Flächen so auf dem Compositor, ohne die Ebene neu zu zeichnen.
+- Alle drei Loops laufen mit `ease-in-out`, `infinite` und `alternate`. Durch die unterschiedlichen Laufzeiten wiederholt sich das Gesamtbild nicht sichtbar.
+
+| Fläche | Anfangsbild (Grundregel) | Wendepunkt (`to`) |
+| :--- | :--- | :--- |
+| Blau | `translate3d(-6%, 0, 0) scale(1)` | `translate3d(10%, 8%, 0) scale(1.14)` |
+| Violett | `translate3d(6%, 4%, 0) scale(1.08)` | `translate3d(-12%, -2%, 0) scale(0.96)` |
+| Koralle | `translate3d(-8%, 0, 0) scale(1)` | `translate3d(12%, -6%, 0) scale(1.12)` |
+
+- Die Prozentwerte beziehen sich auf die Fläche selbst. Auf Tablet und Smartphone verkürzen sich die Wege deshalb im selben Verhältnis wie die Flächen.
+- Am Desktop legt eine Fläche in der schnellsten Phase rund `8px` pro Sekunde zurück.
+
+### 7.4 Ruhe und Zugänglichkeit
+
+- **Reduzierte Bewegung:** Bei `prefers-reduced-motion: reduce` gilt `animation: none`. Die Flächen stehen dann auf dem Anfangsbild aus der Grundregel still.
+- **Verdeckter Tab:** Der Browser hält CSS-Animationen in verdeckten Tabs von sich aus an. Dafür gibt es kein Skript.
+- **Vordergrund:** Text, Beispielfragen, Eingabefeld samt Verlaufsrand, Navigation und Quellenkarten bewegen sich nicht. Es gibt keinen Schalter für die Animation.
+- **Kontrast:** Die Deckkräfte sind so gewählt, dass jeder Text über jeder Stellung der Flächen mindestens `4,5 : 1` Kontrast behält. Das gilt auch für die dunkelste Stelle des Titelverlaufs. Die Beispielwerte aus dem Entwurf (`28 %`, `20 %`, `10 %`) erreichten das nicht. Bei ihnen fiel der Titelverlauf am Desktop bei `38s` auf `3,94 : 1` und `--mfg` auf dem Tablet im Hochformat auf `4,01 : 1`. Deshalb gilt die halbe Deckkraft bei gleichem Verhältnis der Flächen. Messwerte stehen in [docs/Abnahme.md](./docs/Abnahme.md), Abschnitt 7.
+- **Datenschutz:** Die Ebene setzt keine Cookies, stellt keine Anfragen und lädt nichts nach.
+
+### 7.5 Umsetzung im Prototyp
+
+- Die Ebene rendert `src/components/Backdrop.tsx`, Maße, Farben und Bewegung stehen in `src/styles.css`.
+- `tests/background.test.ts` prüft die Ebene, die Farb-Tokens gegen `--spec`, die Kreisverläufe, die Keyframes (nur `transform`), Laufzeiten und Richtung, die Regel für reduzierte Bewegung und die Faktoren je Zielgröße. `tests/app.test.tsx` prüft, dass die Ebene bei Quellenpanel, Zuständen und Bereichen dieselbe bleibt.
+
+## 8. Offene Design-Punkte
 
 Noch auszuarbeiten bzw. final abzustimmen:
 - Entwurf für eine eigenständige **Datenschutzseite**

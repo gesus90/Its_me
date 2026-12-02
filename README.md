@@ -35,7 +35,7 @@ Der statische Build liegt anschließend in `dist/`.
 
 ## Klickbarer Prototyp
 
-Die Startseite öffnet als Chat im Dark Mode. Die Navigation führt zu Chat, Profil, Projekten und Kontakt. Beispielfragen und freie Eingaben liefern Demo-Antworten aus `src/demoData.ts`. Zitatnummern und Quellenkarten öffnen das Quellenpanel. Es gibt kein Tracking, keine Speicherung des Chatverlaufs und keine Anfragen an ein Sprachmodell.
+Die Startseite öffnet als Chat im Dark Mode. Die Navigation führt zu Chat, Profil, Projekten und Kontakt. Beispielfragen und freie Eingaben liefern Demo-Antworten aus `src/demoData.ts`. Zitatnummern und Quellenkarten öffnen das Quellenpanel. Im Hintergrund bewegen sich drei weiche Farbflächen langsam per CSS, bei reduzierter Bewegung stehen sie still ([DESIGN.md](./DESIGN.md), Abschnitt 7). Es gibt kein Tracking, keine Speicherung des Chatverlaufs und keine Anfragen an ein Sprachmodell.
 
 Freie Eingaben ohne passendes Stichwort zeigen den Zustand „Keine passende Quelle“. Über den URL-Parameter `zustand` lassen sich die Zustände für jede Frage erzwingen.
 
