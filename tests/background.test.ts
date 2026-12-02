@@ -65,8 +65,8 @@ describe("Hintergrundebene", () => {
     }
     expect(rule(".glow")).toContain("border-radius: 50%;");
     expect(css).not.toMatch(/\bfilter\s*:|blur\(/);
-    // Die einzigen Adressen im Stylesheet sind die drei lokalen Schriftdateien; die Ebene lädt nichts nach.
-    expect(css.match(/url\(/g)).toHaveLength(3);
+    // Die einzigen Adressen im Stylesheet sind die beiden lokalen Schriftdateien; die Ebene lädt nichts nach.
+    expect(css.match(/url\(/g)).toHaveLength(2);
   });
 
   test("animiert nur transform mit unterschiedlich langen, wechselnden Loops", () => {

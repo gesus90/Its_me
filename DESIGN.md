@@ -38,15 +38,46 @@ Orientierung an der Antigravity- / Pages-Farbpalette (`[data-theme="dark"]`):
 
 ## 3. Typografie und Schriften
 
-Alle drei Schriftarten werden lokal ausgeliefert (kein externes CDN):
+Es gibt genau zwei Schriften. Beide werden aus dem eigenen Build ausgeliefert, es gibt keine Anfrage an Google Fonts oder ein anderes CDN:
 
 | Schriftfamilie | Einsatzbereich | Datei (`fonts/`) |
 | :--- | :--- | :--- |
-| `Space Grotesk` | Überschriften (`h1`, `h2`), Kartentitel (`.sc b`) | `fonts/SpaceGrotesk.woff2` (`400 700`) |
-| `Manrope` | Fließtext (`15px` / `24px`), Chat-Antworten (`16px` / `27px`), Eingabe, Chips | `fonts/Manrope.woff2` (`400 700`) |
-| `JetBrains Mono` | Eyebrow, Kategorien, Quellen-Tags, Panel-Kopf, Fußzeile | `fonts/JetBrainsMono.woff2` (`500 700`) |
+| `Outfit` | Titel, Zwischenüberschriften, Fließtext, Chat-Antworten, Beispielfragen, Quellentitel, Navigation, Schaltflächen, Eingabe, Datenschutzsatz in der Fußzeile | `fonts/Outfit.woff2`, variabel, Gewichte `400` bis `700` |
+| `Geist Mono` | Kleine Etiketten: Eyebrow, Kategorien (zum Beispiel „PROJEKTE“, „PROFIL“, „KONTAKT“, „PROJEKT“), Status- und Stand-Tags, Freigabe-Tag, Panel-Kopf, Zitatnummern, Fähigkeitsmarken, Hinweis „Antworten nur aus freigegebenen Quellen“, Links „Impressum“ und „Datenschutz“ sowie der Demo-Zustand in der Fußzeile | `fonts/GeistMono.woff2`, variabel, Gewichte `400` bis `600` |
 
-Die Dateien sind variable Schriften im Latin-Zeichensatz (inklusive Umlaute, ß und typografischer Anführungszeichen). Die Lizenztexte liegen als `fonts/OFL-*.txt` daneben.
+Beide Dateien sind Teilmengen mit dem Latin-Zeichensatz (inklusive Umlaute, ß, typografischer Anführungszeichen, Gedankenstrich und Mittelpunkt). Die Lizenztexte (SIL Open Font License 1.1) liegen als `fonts/OFL-Outfit.txt` und `fonts/OFL-GeistMono.txt` daneben.
+
+### 3.1 Einbindung
+
+- **`@font-face`** mit `font-display: swap`. `index.html` lädt beide Dateien mit `<link rel="preload" as="font" type="font/woff2" crossorigin>` vor dem Stylesheet vor.
+- **Schriftstapel:** `--font-sans: "Outfit", "Outfit Fallback", ui-sans-serif, system-ui, sans-serif` und `--font-mono: "Geist Mono", ui-monospace, monospace`. Alle Regeln setzen Schriften nur über diese beiden Variablen.
+- **Ersatzschrift beim Laden (`Outfit Fallback`):** Solange Outfit lädt, zeichnet der Browser mit einer lokal installierten Arial bzw. einer maßgleichen Schrift (`Liberation Sans`, `Arimo`, `Helvetica`), die über `size-adjust`, `ascent-override`, `descent-override` und `line-gap-override: 0%` an Outfit angeglichen ist. Ohne diese Angleichung bricht der Titel mit der breiteren Systemschrift zweizeilig um, und beim Wechsel zu Outfit springen Einleitung und Beispielfragen um `56px`. Es gibt drei Regeln: `400 500` mit Arial (`size-adjust: 99%`), `600` und `700` mit Arial Bold (`94.6%` bzw. `98.1%`). Ober- und Unterlänge entsprechen nach `size-adjust` denen von Outfit (`1000` und `260` je `1000`). Die Ersatzschrift wird nicht geladen, sie kommt über `local()` vom Gerät. Ist keine dieser Schriften installiert, gilt der übrige Stapel. Für Geist Mono ist keine Angleichung nötig, die üblichen Monospace-Schriften haben dieselbe Zeichenbreite von `0.6em`.
+
+### 3.2 Größen
+
+| Element | Schrift | Desktop und Tablet | Smartphone (App-Breite unter `560px`) |
+| :--- | :--- | :--- | :--- |
+| Titel (`.hero h1`, `.sec h1`) | Outfit `600`, `letter-spacing: -0.025em` | `46px` / `56px` | `32px` / `40px` |
+| Fließtext und Untertitel (`body`, `.lead`) | Outfit `400` | `16px` / `26px` | `15px` / `24px` |
+| Chat-Antworten und Zustandstexte (`.ab`) | Outfit `400` | `16px` / `27px` | `16px` / `27px` |
+| Beispielfragen (`.chip .q`) | Outfit `500` | `14px` / `21px` | `14px` / `21px` |
+| Quellentitel (`.sc b`) | Outfit `600` | `14px` / `20px` | `14px` / `20px` |
+| Navigation (`.nav button`) | Outfit `600` | `14px` | `13px` (unter `360px` `12px`) |
+| Schaltflächen (`.btn1`, `.btn2`, `.skill`) | Outfit `600` | `14px` | `14px` |
+| Etiketten (`.eyebrow`, `.cat`, `.tag`, `.ok`, `.ph`) | Geist Mono `500`, Großbuchstaben | `11px` bis `12px`, `letter-spacing` `0.06em` bis `0.08em` | wie Desktop |
+| Hinweis vor der Eingabe (`.hint`) | Geist Mono `500` | `12px` / `20px` | wie Desktop |
+| Fußzeile (`.foot`) | Satz in Outfit `400`, Links und Demo-Zustand in Geist Mono `500` | `11px` / `16px` | wie Desktop |
+
+- **Zeilenhöhe des Titels:** Outfit braucht mindestens `1.18`, damit Umlaute und Unterlängen nicht an die Nachbarzeile stoßen. `56 / 46` und `40 / 32` ergeben rund `1.22` und `1.25`.
+- **Großbuchstaben:** Kategorien, Status-Tags, Freigabe-Tag, Eyebrow und Panel-Kopf stehen in Großbuchstaben. Der Hinweis vor der Eingabe, die Fußzeilenlinks und die Fähigkeitsmarken behalten wie im Entwurf ihre Schreibweise.
+- **Kein Fließtext in Geist Mono:** Sätze, Antworten, Beispielfragen und der Datenschutzsatz in der Fußzeile stehen immer in Outfit.
+
+### 3.3 Titelverlauf
+
+- Der Verlauf `--spec` liegt nur auf dem Wort „mich“ (`<span class="spec">mich</span>`), nicht auf dem ganzen Satz.
+- Die Verlaufsfläche hat oben und unten Luft: `padding-block: 0.1em` vergrößert die Fläche, `margin-block: -0.1em` gleicht das aus, die Zeilenhöhe bleibt gleich. So werden Umlautpunkte und Unterlängen nicht abgeschnitten.
+- `background-clip: text` mit `-webkit-background-clip: text`, `color: transparent` und `-webkit-text-fill-color: transparent` als Rückfall für ältere WebKit-Versionen.
+- Abnahme mit Messwerten: [docs/Abnahme.md](./docs/Abnahme.md), Abschnitt 9.
 
 ## 4. Layout, Zielgrößen und Container Queries
 
@@ -83,9 +114,9 @@ Nach dem Absenden einer Frage durchläuft die Antwort den Zustand **Lädt** und 
 ### 6.1 Gemeinsame Regeln
 
 - **Ort:** Der Zustand steht in derselben Antwort (`article.a` mit der Klasse `loading`, `no-source` oder `error`) an der Stelle, an der später die Antwort erscheint. Abstand zur vorherigen Nachricht `24px` (`.log`, `gap`). Der Avatar (`.av`, `32 × 32 px`, Abstand `16px`) bleibt sichtbar, solange er auch bei Antworten sichtbar ist.
-- **Status-Tag (`.tag`):** `JetBrains Mono` `500`, `11px` / `16px`, `letter-spacing: 0.06em`, Großbuchstaben, Abstand nach unten `6px`. Der Tag-Text benennt den Zustand immer ausdrücklich, Farbe ist nie das einzige Merkmal.
+- **Status-Tag (`.tag`):** `Geist Mono` `500`, `11px` / `16px`, `letter-spacing: 0.06em`, Großbuchstaben, Abstand nach unten `6px`. Der Tag-Text benennt den Zustand immer ausdrücklich, Farbe ist nie das einzige Merkmal.
 - **Statusmarke:** Bei „Keine passende Quelle“ und „Fehler“ steht vor dem Tag-Text eine Marke von `6 × 6 px` mit `8px` Abstand (`.tag` als `display: flex` mit `align-items: center`, Marke als `::before`).
-- **Text:** `Manrope` `16px` / `27px` wie Antworten, Absatzabstand `12px`. Zustandstexte brechen auch bei langen Wörtern um (`overflow-wrap: anywhere`), damit eine zitierte Frage auf dem Smartphone keinen horizontalen Bildlauf erzeugt. Dasselbe gilt für die Nutzer-Nachricht (`.u`).
+- **Text:** `Outfit` `16px` / `27px` wie Antworten, Absatzabstand `12px`. Zustandstexte brechen auch bei langen Wörtern um (`overflow-wrap: anywhere`), damit eine zitierte Frage auf dem Smartphone keinen horizontalen Bildlauf erzeugt. Dasselbe gilt für die Nutzer-Nachricht (`.u`).
 - **Zustandskarte (`.notice`):** Nur „Keine passende Quelle“ und „Fehler“ stehen in einer Karte: Hintergrund `--surface`, Rahmen `1px`, `border-radius: 18px` wie Quellenkarten, Innenabstand `16px 18px 4px` (mit dem Absatzabstand von `12px` ergibt sich unten `16px`).
 - **Eingabe und Hinweise:** Eingabefeld, Datenschutzhinweise und Navigation bleiben in allen Zuständen sichtbar.
 - **Barrierefreiheit:** Zustandswechsel werden über den Chatverlauf (`role="log"`, höfliche Ansage) vorgelesen. Ladepunkte, Skelette und Statusmarken sind `aria-hidden`.
@@ -197,7 +228,7 @@ Die Schwellen stehen wie alle Breitenregeln in Container Queries auf `app`. Das 
 - **Reduzierte Bewegung:** Bei `prefers-reduced-motion: reduce` gilt `animation: none`. Die Flächen stehen dann auf dem Anfangsbild aus der Grundregel still.
 - **Verdeckter Tab:** Der Browser hält CSS-Animationen in verdeckten Tabs von sich aus an. Dafür gibt es kein Skript.
 - **Vordergrund:** Text, Beispielfragen, Eingabefeld samt Verlaufsrand, Navigation und Quellenkarten bewegen sich nicht. Es gibt keinen Schalter für die Animation.
-- **Kontrast:** Die Deckkräfte sind so gewählt, dass jeder Text über jeder Stellung der Flächen mindestens `4,5 : 1` Kontrast behält. Das gilt auch für die dunkelste Stelle des Titelverlaufs. Die Beispielwerte aus dem Entwurf (`28 %`, `20 %`, `10 %`) erreichten das nicht. Bei ihnen fiel der Titelverlauf am Desktop bei `38s` auf `3,94 : 1` und `--mfg` auf dem Tablet im Hochformat auf `4,01 : 1`. Deshalb gilt die halbe Deckkraft bei gleichem Verhältnis der Flächen. Messwerte stehen in [docs/Abnahme.md](./docs/Abnahme.md), Abschnitt 7.
+- **Kontrast:** Die Deckkräfte sind so gewählt, dass jeder Text über jeder Stellung der Flächen mindestens `4,5 : 1` Kontrast behält. Das gilt auch für die dunkelste Stelle des Titelverlaufs. Die Beispielwerte aus dem Entwurf (`28 %`, `20 %`, `10 %`) erreichten das nicht. Bei ihnen fiel der Titelverlauf am Desktop bei `38s` auf `3,94 : 1` und `--mfg` auf dem Tablet im Hochformat auf `4,01 : 1`. Deshalb gilt die halbe Deckkraft bei gleichem Verhältnis der Flächen. Messwerte stehen in [docs/Abnahme.md](./docs/Abnahme.md), Abschnitt 7, für den Verlauf auf dem Wort „mich“ in Abschnitt 9.
 - **Datenschutz:** Die Ebene setzt keine Cookies, stellt keine Anfragen und lädt nichts nach.
 
 ### 7.5 Umsetzung im Prototyp
@@ -212,11 +243,11 @@ Der Bereich **Erfahrungen** ist ein interaktiver Lebenslauf mit Platz für freig
 ### 8.1 Aufbau
 
 - **Kopf:** Eyebrow „Erfahrungen · Lebenslauf“, Überschrift `h1` und Einleitung wie bei den übrigen Bereichen (`.sec`).
-- **Zwischenüberschriften (`.sub`):** `h2` „Stationen“, „Fähigkeiten“, „Arbeitsproben“ in `Space Grotesk` `22px` / `28px`, Abstand `40px` nach oben und `14px` nach unten.
+- **Zwischenüberschriften (`.sub`):** `h2` „Stationen“, „Fähigkeiten“, „Arbeitsproben“ in `Outfit` `700` `22px` / `28px`, Abstand `40px` nach oben und `14px` nach unten.
 - **Stationen:** Liste im Stil der Bereichskarten (`.sc`). Solange keine Stationen freigegeben sind, steht dort ein Eintrag, der als „Platzhalter“ gekennzeichnet ist. Persönliche Angaben erscheinen erst nach Freigabe durch den Seitenverantwortlichen.
 - **Fähigkeiten (`.skills`):** Gruppe von Schaltflächen (`role="group"`) mit „Alle“ und je einer Schaltfläche pro Fähigkeit. Höhe mindestens `36px`, Innenabstand `0 14px`, `border-radius: 999px`, Rahmen `--border`, Text `--mfg` `14px` / `600`. Die gewählte Schaltfläche (`aria-pressed="true"`) hat Rahmen `--primary`, Hintergrund `--ps` und Text `--fg`. Darunter erklärt eine höfliche Live-Region (`.skill-hint`, `--mfg`, `14px` / `20px`) die Auswahl.
-- **Arbeitsproben (`.sample`):** Karte mit Hintergrund `--surface`, Rahmen `1px` `--border`, `border-radius: 18px`, Innenabstand `18px 20px 6px` (unter `560px` App-Breite `14px 16px 4px`). Kategorie in `JetBrains Mono`, Titel `h3` in `Space Grotesk` `22px` / `28px`, Zusammenfassung in `--mfg`.
-- **Abschnitte (`.blk`):** Durch eine Linie `--border` getrennt, Titel `h4` in `Space Grotesk` `16px` / `22px`, darunter der Stand als Tag und die Absätze. Am Ende stehen die belegten Fähigkeiten als Marken (`.use`, `JetBrains Mono` `11px` / `18px`, Hintergrund `--muted`, Text `--mfg`).
+- **Arbeitsproben (`.sample`):** Karte mit Hintergrund `--surface`, Rahmen `1px` `--border`, `border-radius: 18px`, Innenabstand `18px 20px 6px` (unter `560px` App-Breite `14px 16px 4px`). Kategorie in `Geist Mono`, Titel `h3` in `Outfit` `700` `22px` / `28px`, Zusammenfassung in `--mfg`.
+- **Abschnitte (`.blk`):** Durch eine Linie `--border` getrennt, Titel `h4` in `Outfit` `700` `16px` / `22px`, darunter der Stand als Tag und die Absätze. Am Ende stehen die belegten Fähigkeiten als Marken (`.use`, `Geist Mono` `500` `11px` / `18px`, Hintergrund `--muted`, Text `--mfg`).
 
 ### 8.2 Stand der Abschnitte
 

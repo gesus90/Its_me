@@ -18,7 +18,7 @@ Belegter Stand laut `package.json`, `tsconfig.json`, `vercel.json` und `.github/
 - **Laufzeit / Paketmanager / Bundler:** Bun `1.4.5` (`packageManager: "bun@1.4.5"`)
 - **UI-Bibliothek:** React `19.3.1` und ReactDOM `19.3.1`
 - **Sprache:** TypeScript `6.0.3` mit `"strict": true` und `"noEmit": true`
-- **Statischer Build:** `bun build` bündelt nach `dist/`, danach rendert `scripts/prerender.mjs` die Startseite mit `react-dom/server` in `dist/index.html` vor. Im Browser übernimmt `hydrateRoot` das HTML.
+- **Statischer Build:** `bun build` bündelt nach `dist/`, danach rendert `scripts/prerender.mjs` die Startseite mit `react-dom/server` in `dist/index.html` vor und lässt das Stylesheet auf die vorgeladenen Schriftdateien verweisen. Im Browser übernimmt `hydrateRoot` das HTML.
 - **Vorschau-Deployment:** Statischer Build nach `dist/` für geschützte Vercel Previews; Produktionsbuilds auf Vercel werden über `ignoreCommand` übersprungen.
 
 ## 3. Verzeichnisstruktur und Grenzen
@@ -26,9 +26,9 @@ Belegter Stand laut `package.json`, `tsconfig.json`, `vercel.json` und `.github/
 Aktuelle Struktur im Repository:
 - `index.html` – HTML-Einstiegspunkt (`lang="de"`, `noindex, nofollow`, bindet `src/styles.css` und `src/main.tsx` ein)
 - `src/` – TypeScript-/React-Quellcode: Einstieg `src/main.tsx`, Vorrendern `src/staticPage.tsx`, Oberfläche `src/App.tsx` und `src/components/`, Chat-Logik `src/chat.ts`, Beispieldaten `src/demoData.ts`, Inhalte der Erfahrungen `src/experience.ts`, Stylesheet `src/styles.css`
-- `fonts/` – Lokal ausgelieferte Schriftdateien (`.woff2`) mit ihren OFL-Lizenztexten
+- `fonts/` – Lokal ausgelieferte Schriftdateien (`Outfit.woff2`, `GeistMono.woff2`) mit ihren OFL-Lizenztexten
 - `tests/` – Frontend-Tests und gemeinsame Test-Hilfen (`tests/dom.ts`)
-- `scripts/` – Build- und Prüfskripte (`scripts/prerender.mjs` für das Vorrendern, `scripts/check-coverage.mjs` für die Abdeckung)
+- `scripts/` – Build- und Prüfskripte (`scripts/prerender.mjs` für das Vorrendern und die Verweise auf die Schriftdateien, `scripts/check-coverage.mjs` für die Abdeckung)
 - `docs/` – Technische Dokumentation und Konfigurationsbeschreibungen
 - `.github/workflows/ci.yml` – GitHub-Actions-CI-Workflow
 - `dist/`, `coverage/`, `node_modules/`, `.vercel/` – Generierte bzw. lokale Verzeichnisse (in `.gitignore` ausgeschlossen)

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { act } from "react";
-import { renderStaticPage } from "../src/staticPage";
+import { linkFontFiles, renderStaticPage } from "../src/staticPage";
 import { START_URL, buttonByText, click, element, registerDom, typeInto, unregisterDom, visibleView, wait } from "./dom";
 
 async function template() {
@@ -54,6 +54,39 @@ test("das HTML-Dokument hat einen aussagekräftigen Titel und eine Beschreibung"
   expect(description.length).toBeLessThanOrEqual(160);
 });
 
+test("das HTML-Dokument lädt beide Schriften aus dem eigenen Build vor", async () => {
+  const page = new DOMParser().parseFromString(await template(), "text/html");
+  const preloads = Array.from(page.querySelectorAll('link[rel="preload"]'), (link) => [
+    link.getAttribute("href"),
+    link.getAttribute("as"),
+    link.getAttribute("type"),
+    link.hasAttribute("crossorigin"),
+  ]);
+
+  expect(preloads).toEqual([
+    ["./fonts/Outfit.woff2", "font", "font/woff2", true],
+    ["./fonts/GeistMono.woff2", "font", "font/woff2", true],
+  ]);
+  // Die Vorladeangaben stehen vor dem Stylesheet, damit der Browser die Schriften so früh wie möglich anfordert.
+  const head = page.head.innerHTML;
+  expect(head.indexOf("GeistMono.woff2")).toBeLessThan(head.indexOf('rel="stylesheet"'));
+});
+
+test("im Build verweist das Stylesheet auf die vorgeladenen Schriftdateien statt sie einzubetten", () => {
+  const outfit = "d09GMgABAAAAAIo0";
+  const mono = "d09GMgABAAAAAD9g";
+  const files = new Map([
+    [outfit, "Outfit-abc.woff2"],
+    [mono, "GeistMono-def.woff2"],
+  ]);
+  const css = `@font-face{src:url(data:font/woff2;base64,${outfit})format(woff2)}@font-face{src:url("data:font/woff2;base64,${mono}")}.a{background:url(./bild.png)}`;
+
+  expect(linkFontFiles(css, files)).toBe(
+    '@font-face{src:url("./Outfit-abc.woff2")format(woff2)}@font-face{src:url("./GeistMono-def.woff2")}.a{background:url(./bild.png)}',
+  );
+  expect(() => linkFontFiles("@font-face{src:url(data:font/woff2;base64,AAAA)}", files)).toThrow("keine eigene Datei im Build");
+});
+
 test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Kontakt als lesbaren Text", async () => {
   const html = renderStaticPage(await template());
   const root = html.slice(html.indexOf('<div id="root">'), html.indexOf("</body>"));
@@ -68,8 +101,9 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
     'class="view off" data-view="erfahrungen"',
     'class="view off" data-view="kontakt"',
   ]);
+  // Das Verlaufswort steht in einem eigenen Element; ohne Stylesheet liest sich der Titel trotzdem als ein Satz.
+  expect(/<h1 id="hero-title">([\s\S]*?)<\/h1>/.exec(root)?.[1].replace(/<[^>]+>/g, "")).toBe("Frag mich, was du wissen möchtest.");
   for (const content of [
-    "Frag mich, was du wissen möchtest.",
     "Der Chat braucht JavaScript.",
     "Hier erscheint später das Profil.",
     "Eine Auswahl von Projekten.",

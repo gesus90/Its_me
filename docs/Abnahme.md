@@ -235,7 +235,7 @@ Im ersten Durchlauf gab es zwei Abweichungen (Abschnitt 8.3). Nach den Korrektur
 2. `dist/` mit einem lokalen Static-Server unter `127.0.0.1` ausliefern, der für unbekannte Pfade `404` liefert.
 3. Je Größe aus Abschnitt 8.1: Mit Tab durch die Navigation gehen, jeden Punkt mit Enter oder Leertaste wählen und nach jedem Wechsel Adresse und Verlauf prüfen. Unter „Erfahrungen“ eine Fähigkeit wählen und wieder „Alle“.
 4. Im Chat eine Beispielfrage stellen, ein Zitat öffnen und mit Escape schließen, eine freie Frage ohne Quelle senden, `/?zustand=fehler` mit „Erneut versuchen“ prüfen.
-5. In den Chrome-Entwicklerwerkzeugen unter „Einstellungen“ → „Debugger“ JavaScript deaktivieren und neu laden. Alle Bereiche stehen untereinander, die Adresse bleibt `/`, im Netzwerk-Tab erscheinen nur Dokument und Stylesheet.
+5. In den Chrome-Entwicklerwerkzeugen unter „Einstellungen“ → „Debugger“ JavaScript deaktivieren und neu laden. Alle Bereiche stehen untereinander, die Adresse bleibt `/`, im Netzwerk-Tab erscheinen nur Dokument, Stylesheet und die beiden Schriftdateien (seit Abschnitt 9).
 
 ### 8.6 Nachprüfung der Arbeitsprobe
 
@@ -245,3 +245,77 @@ Erneute lokale Abnahme vom 2. Dezember 2026, nachdem die Arbeitsprobe HomePage e
 - **Testskript:** `test:frontend` ruft jetzt `bun test ./tests` auf. Mit `bun test tests` liefen lokal auch die Tests eines zweiten Git-Worktrees innerhalb des Repositorys mit, weil Bun `tests` als Namensfilter liest ([docs/Konfiguration.md](./Konfiguration.md), Abschnitt 1).
 - **Ergebnis:** `bun ci`, `lint`, `check`, `test:frontend` (47 Tests in 4 Dateien), `coverage` (vollständige Abdeckung unter `src/`) und `build` ohne Fehler. Auf dem Rechner lief dabei kein Qdrant-Dienst.
 - **Browser:** Statischer Build in Chrome 157 wie in Abschnitt 8.1, auf den vier Zielgrößen jeweils mit und ohne JavaScript. Alle 153 Prüfungen sind bestanden: Startansicht, Navigation per Tab, Enter und Leertaste, Adresse und Verlaufslänge, Erfahrungen mit Fähigkeitsauswahl, Chat mit Quellenpanel, „Keine passende Quelle“ und „Erneut versuchen“. Ohne JavaScript sind alle fünf Ansichten lesbar, und es werden nur Dokument und Stylesheet geladen. Weitere Pfade wie `/profil` und `/erfahrungen` liefern `404`.
+
+## 9. Schriften Outfit und Geist Mono
+
+Lokale Abnahme vom 2. Dezember 2026 nach dem Wechsel von Space Grotesk, Manrope und JetBrains Mono zu Outfit und Geist Mono ([DESIGN.md](../DESIGN.md), Abschnitt 3).
+
+### 9.1 Vorgehen
+
+- **Prüfgegenstand:** Statischer Build aus `bun run build`, ausgeliefert aus `dist/` über einen lokalen Static-Server unter `127.0.0.1`, der für andere Pfade `404` liefert. Zum Vergleich lief derselbe Build mit den bisherigen Schriften.
+- **Browser:** Google Chrome 157 ohne Oberfläche, gesteuert über das Chrome DevTools Protocol, je Ansicht ein leerer Browserkontext. Smartphone `390 × 844` (Pixeldichte 3), Tablet Hochformat `820 × 1180` (2), Tablet Querformat `1180 × 820` (2) und Desktop `1440 × 900` (1). `200 %` Zoom wurde als halbe CSS-Breite und -Höhe bei doppelter Pixeldichte nachgestellt: `195 × 422`, `410 × 590` und `720 × 450`.
+- **Schriften:** Netzwerkanfragen, `document.fonts`, die tatsächlich gezeichneten Schriften je Element (`CSS.getPlatformFontsForNode`) und die berechneten Styles aller Elemente mit eigenem Text in allen fünf Ansichten, dazu eine Antwort mit Quellenkarten und geöffnetem Quellenpanel. Ohne JavaScript wurden die geladenen Dateien erfasst.
+- **Abschneiden:** Der Titel lief als Originaltitel und als Testtitel „Frag Jägy Öüß, was du wissen möchtest: Größe, Typ, Übung, Äpfel.“ mit „Jägy Öüß“ als Verlaufswort. Das Verlaufswort wurde einmal einfarbig und einmal mit derselben Verlaufsfläche (`background-clip: text`) in Weiß aufgenommen. Verglichen wurden oberste und unterste Tintenzeile und je Pixelzeile, ob Tinte fehlt. Am ganzen, einfarbigen Titel wurden der Abstand zur Oberkante des Scrollbereichs und die leeren Pixelzeilen zwischen den Titelzeilen gemessen.
+- **Umschalten:** Laden mit der Drosselung „Slow 3G“ und „Fast 3G“ sowie mit um `3s` verzögerten Schriftdateien. Gemessen wurden die Layout-Shift-Einträge (`PerformanceObserver`) und die Lage von Kapsel, Eyebrow, Titel, Einleitung, Beispielfragen, Hinweis, Eingabefeld und Fußzeile vor und nach dem Eintreffen der Schriften. Beide Zustände wurden aufgenommen und angesehen.
+- **Kontrast:** Wie in Abschnitt 7.1 für das Verlaufswort, bei `0s`, `38s` und 125 unabhängigen Stellungen der drei Farbflächen, Pixeldichte 1.
+
+### 9.2 Ergebnis
+
+| Abnahmepunkt | Geprüft | Ergebnis |
+| :--- | :--- | :--- |
+| Nur Outfit und Geist Mono | In allen sieben Ansichten genau zwei Schriftanfragen, `Outfit-<Hash>.woff2` und `GeistMono-<Hash>.woff2`, beide vom eigenen Server. `document.fonts` meldet Outfit `400 700` und Geist Mono `400 600` als geladen, die drei Regeln „Outfit Fallback“ bleiben ungeladen. Gezeichnet werden ausschließlich „Outfit“ und „Geist Mono“ als Webfont. Die bisherigen Schriften kommen weder im Quellcode noch im Build vor | bestanden |
+| Titel vollständig | Siehe Tabelle unten. In jeder Ansicht stimmen oberste und unterste Tintenzeile des Verlaufsworts mit dem einfarbigen Wort überein. Zwischen den Titelzeilen liegen mindestens `4,8px` ohne Tinte (Testtitel mit „g“, „y“, „Ü“ und „Ä“), beim Originaltitel mindestens `9,3px`. Die oberste Tinte liegt mindestens `70px` unter der Oberkante des Scrollbereichs | bestanden |
+| Kein sichtbarer Sprung | Mit der angepassten Ersatzschrift beträgt die Summe der Layout-Shifts höchstens `0,0003`. Titel, Einleitung, Beispielfragen, Hinweis, Eingabefeld und Fußzeile bleiben beim Wechsel an ihrer Stelle. Nur die Kapsel wird `6px` bis `7px` breiter und rückt `3px` zur Seite. Siehe C1 | bestanden |
+| Etiketten in Geist Mono | In Geist Mono stehen Eyebrow, Kategorien, Status- und Stand-Tags, Freigabe-Tags, Panel-Kopf, Zitatnummern, Fähigkeitsmarken, der Hinweis vor der Eingabe und die Fußzeilenlinks. Etiketten stehen in Großbuchstaben (`500`, `11px` bzw. `12px`, `0.06em` bzw. `0.08em`). Hinweis, Fußzeilenlinks und Fähigkeitsmarken behalten wie im Entwurf ihre Schreibweise. Antworttext, Nutzer-Nachricht, Beispielfragen, Kartentexte, Paneltext und der Datenschutzsatz stehen in Outfit | bestanden |
+| Kontrast und Maße | Kontrast siehe Tabelle unten. Eingabefeld, Senden-Knopf, Hinweis und Fußzeile haben in allen vier Ansichten dieselbe Lage und Größe wie vorher. Kapsel, Navigationspunkte, Karten und Panel behalten Höhe, Innenabstand, Rahmen und Radius. Geändert haben sich nur Maße, die aus den vorgegebenen Schriftgrößen folgen: Titel `50px` → `56px` hoch (Smartphone `76px` → `80px`), Einleitung `48px` → `52px`, Beispielfragen `106px` → `100px` (Smartphone je Karte `50px` → `47px`) und die Breite der Kapsel `445,7px` → `436px` (Smartphone `347,2px` → `338,2px`) durch die schmaleren Wortbreiten von Outfit | bestanden |
+| Schriften im eigenen Build | `dist/` enthält beide Dateien mit gehashtem Namen. `dist/index.html` lädt sie vor, das Stylesheet verweist mit `url("./…")` auf dieselben Dateien und enthält keine `data:`-URL mehr. Ohne JavaScript lädt die Seite Dokument, Stylesheet und die beiden Schriftdateien und zeichnet Titel, Etiketten und Text in Outfit bzw. Geist Mono | bestanden |
+
+| Ansicht | Zeilen Originaltitel / Testtitel | Verlaufswort einfarbig = mit Verlauf | Leere Pixelzeilen zwischen den Zeilen (Testtitel) |
+| :--- | :--- | :--- | :--- |
+| Smartphone `390` | 2 / 3 | ja | `9,0` / `5,7` |
+| Tablet Hochformat `820` | 1 / 2 | ja | `5,0` |
+| Tablet Querformat `1180` | 1 / 2 | ja | `5,0` |
+| Desktop `1440` | 1 / 2 | ja | `5,0` |
+| Smartphone bei `200 %` | 4 / 7 | ja | mindestens `4,8` |
+| Tablet Hochformat bei `200 %` | 2 / 3 | ja | `9,5` / `6,5` |
+| Desktop bei `200 %` | 2 / 3 | ja | `5,0` / `5,0` |
+
+| Ansicht | Titelverlauf vorher ungünstigste Stellung | Verlaufswort „mich“ `0s` / `38s` / ungünstigste |
+| :--- | :--- | :--- |
+| Smartphone | `5,02 : 1` | `4,93` / `5,03` / `4,93 : 1` |
+| Tablet Hochformat | `4,63 : 1` | `5,04` / `5,04` / `5,04 : 1` |
+| Tablet Querformat | `4,63 : 1` | `4,94` / `4,98` / `4,94 : 1` |
+| Desktop | `4,59 : 1` | `4,81` / `4,81` / `4,81 : 1` |
+
+Der Verlauf liegt jetzt nur auf „mich“ und damit an einer anderen Stelle über den Farbflächen. Er bleibt in jeder Stellung über `4,5 : 1`. Farben und Deckkräfte sind unverändert.
+
+### 9.3 Abweichungen im ersten Durchlauf
+
+#### C1 – Layoutsprung beim Wechsel von der Systemschrift zu Outfit
+
+- **Ansichten:** alle, sobald die Schriften erst nach dem ersten Zeichnen eintreffen. Das war bei „Slow 3G“ und „Fast 3G“ in allen Ansichten der Fall.
+- **Beobachtet:** Mit dem Stapel `Outfit, ui-sans-serif, system-ui, sans-serif` zeichnete Chrome zuerst in der breiteren Systemschrift. Der Titel brach am Desktop und auf dem Tablet zweizeilig um (`112px` statt `56px`). Beim Wechsel zu Outfit rückten Einleitung und Beispielfragen um `56px` nach oben, auf dem Smartphone wurde eine Beispielfrage einzeilig. Summe der Layout-Shifts: Desktop `0,008`, Tablet Hochformat `0,013`, Smartphone `0,051`.
+- **Ursache:** `font-display: swap` zeichnet sofort mit der Ersatzschrift. Das Vorladen allein reicht nicht, wenn das Stylesheet vor den größeren Schriftdateien eintrifft.
+- **Behebung:** Die Ersatzschrift „Outfit Fallback“ steht im Stapel direkt hinter Outfit. Sie nutzt eine installierte Arial oder eine maßgleiche Schrift und ist über `size-adjust`, `ascent-override` und `descent-override` an Outfit angepasst ([DESIGN.md](../DESIGN.md), Abschnitt 3.1). Über den ganzen Seitentext weichen die gezeichneten Breiten danach je Gewicht um weniger als `1 %` von Outfit ab, einzelne Wörter um bis zu `6 %` (Navigationspunkte). Der Titel ist in der Ersatzschrift rund `3 %` breiter und bleibt trotzdem auf allen Zielgrößen bei derselben Zeilenzahl. Ergebnis siehe 9.2.
+
+#### C2 – Schriften im Stylesheet eingebettet
+
+- **Beobachtet:** `bun build` bettete beide Schriften als `data:`-URL in das Stylesheet ein und legte sie wegen der Vorladeangaben zusätzlich als Dateien ab. Der Browser hätte jede Schrift zweimal geladen, das Stylesheet war rund 82 KB groß.
+- **Behebung:** `scripts/prerender.mjs` ersetzt die eingebetteten Schriften durch Verweise auf die Dateien im Build ([docs/Konfiguration.md](./Konfiguration.md), Abschnitt 5). Das Stylesheet ist jetzt rund 13 KB groß.
+
+### 9.4 Hinweise
+
+- **Pixelvergleich:** Bei Pixeldichte 1 und beim Smartphone mit `200 %` zeigt der Vergleich je eine Pixelzeile, in der das Verlaufswort keinen Pixel über halber Helligkeit hat. Es ist jeweils die unterste Zeile der Unterlängen. Sie ist vorhanden, nur heller geglättet (Helligkeit `117` statt `151`). Oberste und unterste Tintenzeile stimmen überein. Mit `0.5em` Polster statt `0.1em` ergibt sich bei Pixeldichte 1 dasselbe Bild. Es wird also nichts abgeschnitten.
+- **Umlaute über Unterlängen:** In Outfit `600` reichen „Ä“, „Ö“ und „Ü“ `43px` über die Grundlinie, „g“ und „j“ `10px` darunter (bei `46px` Schrift). Bei `56px` Zeilenhöhe bleiben `3px`, bei `32px` / `40px` ebenfalls `3px`. Sie berühren sich auch dann nicht, wenn sie genau übereinanderstehen.
+- **Bedienelemente bei `200 %` auf dem Smartphone:** Bei `195px` CSS-Breite bricht der Hinweis vor der Eingabe dreizeilig um, die Kapsel lässt sich wie vorgesehen seitlich wischen ([DESIGN.md](../DESIGN.md), Abschnitt 5).
+- **Ersatzschrift auf anderen Geräten:** Geprüft wurde unter Linux mit `Liberation Sans`, die dieselben Maße wie Arial hat. Windows, macOS und iOS haben Arial. Wo keine der genannten Schriften installiert ist, etwa auf vielen Android-Geräten, gilt der übrige Stapel ohne Angleichung.
+- **Frühere Netzwerkangaben:** Die Abschnitte 3 und 8 nennen die Schriften als `data:`-URL im Stylesheet. Seit diesem Wechsel lädt die Seite zusätzlich die beiden Schriftdateien vom eigenen Server.
+- **Grenzen der Prüfung:** Smartphone und Tablet wurden emuliert. Safari und echte Geräte stehen noch aus.
+
+### 9.5 Abnahme wiederholen
+
+1. `bun ci` und `bun run build` ausführen. In `dist/` liegen `Outfit-<Hash>.woff2` und `GeistMono-<Hash>.woff2`, das Stylesheet enthält keine `data:font`-URL.
+2. `dist/` mit einem lokalen Static-Server unter `127.0.0.1` ausliefern.
+3. Im Netzwerk-Tab nach „Font“ filtern und neu laden: genau die beiden Dateien vom eigenen Server. Unter „Elements“ → „Computed“ → „Rendered Fonts“ für Titel, Einleitung und ein Etikett „Outfit“ bzw. „Geist Mono“ prüfen.
+4. Je Größe aus Abschnitt 2 und bei `200 %` Zoom den Titel ansehen. In der Konsole testweise `document.querySelector(".hero h1").innerHTML = 'Frag <span class="spec">Jägy Öüß</span>, was du wissen möchtest: Größe, Typ, Übung, Äpfel.'` ausführen und Umlautpunkte und Unterlängen prüfen.
+5. Unter „Netzwerk“ die Drosselung „Slow 3G“ wählen, den Cache abschalten und neu laden. Der Titel darf nicht umbrechen, Einleitung und Beispielfragen dürfen beim Eintreffen der Schriften nicht springen. Im Bereich „Performance“ zeigt „Layout Shifts“ nur die Kapsel.

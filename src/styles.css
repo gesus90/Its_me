@@ -1,26 +1,57 @@
-/* Schriften werden lokal aus fonts/ ausgeliefert; es gibt keine Anfrage an ein externes Font-CDN. */
+/* Schriften werden lokal aus fonts/ ausgeliefert; es gibt keine Anfrage an ein externes Font-CDN. index.html lädt beide
+   Dateien per preload vor, damit sie beim ersten Zeichnen meist schon bereitstehen und swap kaum sichtbar umschaltet. */
 @font-face {
-  font-family: "Space Grotesk";
+  font-family: "Outfit";
   font-style: normal;
   font-weight: 400 700;
   font-display: swap;
-  src: url("../fonts/SpaceGrotesk.woff2") format("woff2");
+  src: url("../fonts/Outfit.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Manrope";
+  font-family: "Geist Mono";
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 400 600;
   font-display: swap;
-  src: url("../fonts/Manrope.woff2") format("woff2");
+  src: url("../fonts/GeistMono.woff2") format("woff2");
+}
+
+/* Ersatz für Outfit, solange die Datei noch lädt: eine lokal installierte Arial bzw. eine maßgleiche Schrift, auf die
+   Laufweite und die Ober- und Unterlänge von Outfit angepasst. Ohne Anpassung bricht der Titel mit der breiteren
+   Systemschrift anders um, und beim Wechsel zu Outfit springt die Seite. Es wird nichts geladen. size-adjust gleicht die
+   im Browser gemessene Breite des Seitentexts je Gewicht an Outfit an, eher etwas schmaler, damit nichts umbricht, was in
+   Outfit in eine Zeile passt. Ober- und Unterlänge folgen Outfit (1000 und 260 je 1000), geteilt durch size-adjust. */
+@font-face {
+  font-family: "Outfit Fallback";
+  font-style: normal;
+  font-weight: 400 500;
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans"), local("Arimo"), local("Helvetica");
+  size-adjust: 99%;
+  ascent-override: 101%;
+  descent-override: 26.3%;
+  line-gap-override: 0%;
 }
 
 @font-face {
-  font-family: "JetBrains Mono";
+  font-family: "Outfit Fallback";
   font-style: normal;
-  font-weight: 500 700;
-  font-display: swap;
-  src: url("../fonts/JetBrainsMono.woff2") format("woff2");
+  font-weight: 600;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("LiberationSans-Bold"), local("Arimo Bold"), local("Helvetica Bold");
+  size-adjust: 94.6%;
+  ascent-override: 105.7%;
+  descent-override: 27.5%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Outfit Fallback";
+  font-style: normal;
+  font-weight: 700;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("LiberationSans-Bold"), local("Arimo Bold"), local("Helvetica Bold");
+  size-adjust: 98.1%;
+  ascent-override: 101.9%;
+  descent-override: 26.5%;
+  line-gap-override: 0%;
 }
 
 :root {
@@ -46,9 +77,9 @@
   --glow-blue: rgb(66 133 244 / 14%);
   --glow-violet: rgb(155 114 203 / 10%);
   --glow-coral: rgb(217 101 112 / 5%);
-  --font-display: "Space Grotesk", system-ui, sans-serif;
-  --font-text: "Manrope", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  /* Outfit trägt Titel und Text, Geist Mono nur die kleinen Etiketten. "Outfit Fallback" greift nur, bis Outfit geladen ist. */
+  --font-sans: "Outfit", "Outfit Fallback", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
 }
 
 *,
@@ -67,7 +98,8 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--fg);
-  font: 400 15px/24px var(--font-text);
+  /* Fließtext 16px / 26px, auf dem Smartphone 15px / 24px (Container Query auf app weiter unten). */
+  font: 400 16px/26px var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -94,7 +126,6 @@ button:disabled {
 h1,
 h2 {
   margin: 0;
-  font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -318,17 +349,25 @@ h2 {
   text-transform: uppercase;
 }
 
+/* Zeilenhöhe 56 / 46 ≈ 1,22: Outfit braucht mindestens 1,18, damit Umlaute und Unterlängen nicht an die Nachbarzeile stoßen. */
 .hero h1,
 .sec h1 {
-  font-size: 44px;
-  line-height: 50px;
+  font-size: 46px;
+  font-weight: 600;
+  line-height: 56px;
+  letter-spacing: -0.025em;
 }
 
+/* Der Verlauf wird nur innerhalb der Fläche des Wortes gezeichnet. Das Polster oben und unten vergrößert diese Fläche, damit
+   Umlautpunkte und Unterlängen nicht abgeschnitten werden; der negative Rand gleicht es aus, die Zeilenhöhe bleibt gleich. */
 .spec {
+  margin-block: -0.1em;
+  padding-block: 0.1em;
   background: var(--spec);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 
 .lead {
@@ -375,7 +414,9 @@ h2 {
 }
 
 .chip .q {
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 21px;
 }
 
 .cat,
@@ -491,9 +532,7 @@ h2 {
 }
 
 .sc b {
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .sc .ex {
@@ -585,7 +624,7 @@ h2 {
 
 .sample h3 {
   margin: 6px 0 8px;
-  font: 700 22px/28px var(--font-display);
+  font: 700 22px/28px var(--font-sans);
 }
 
 .sample > .ex {
@@ -601,7 +640,7 @@ h2 {
 
 .blk h4 {
   margin: 0;
-  font: 700 16px/22px var(--font-display);
+  font: 700 16px/22px var(--font-sans);
 }
 
 .blk p {
@@ -812,8 +851,7 @@ h2 {
   gap: 8px;
   margin: 0 0 10px;
   color: var(--mfg);
-  font-size: 13px;
-  line-height: 20px;
+  font: 500 12px/20px var(--font-mono);
 }
 
 .dot {
@@ -875,8 +913,16 @@ h2 {
   gap: 4px 12px;
   margin: 10px 0 0;
   color: var(--mfg);
-  font: 500 11px/16px var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
   text-align: center;
+}
+
+/* Der Datenschutzsatz ist Text und steht in Outfit; nur die Links und der Demo-Zustand sind Etiketten in Geist Mono. */
+.foot a,
+.foot .mode {
+  font-family: var(--font-mono);
+  font-weight: 500;
 }
 
 .foot a {
@@ -1056,6 +1102,11 @@ h2 {
     --k: 0.7;
   }
 
+  .frame {
+    font-size: 15px;
+    line-height: 24px;
+  }
+
   .top {
     padding: 12px 16px 4px;
   }
@@ -1082,7 +1133,7 @@ h2 {
   .hero h1,
   .sec h1 {
     font-size: 32px;
-    line-height: 38px;
+    line-height: 40px;
   }
 
   .chip {

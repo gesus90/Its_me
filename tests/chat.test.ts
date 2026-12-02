@@ -178,9 +178,8 @@ describe("Auslieferung ohne Tracking und fremde Server", () => {
   test("die Schriften liegen als WOFF2 im Repository und werden lokal eingebunden", async () => {
     const css = await Bun.file(new URL("../src/styles.css", import.meta.url)).text();
     for (const [family, file] of [
-      ["Space Grotesk", "SpaceGrotesk.woff2"],
-      ["Manrope", "Manrope.woff2"],
-      ["JetBrains Mono", "JetBrainsMono.woff2"],
+      ["Outfit", "Outfit.woff2"],
+      ["Geist Mono", "GeistMono.woff2"],
     ]) {
       expect(css).toContain(`font-family: "${family}";`);
       expect(css).toContain(`url("../fonts/${file}")`);

@@ -58,6 +58,8 @@ describe("Startansicht", () => {
     expect(visibleView(container).getAttribute("data-view")).toBe("chat");
 
     expect(element(container, "h1").textContent).toBe("Frag mich, was du wissen möchtest.");
+    // Der Verlauf liegt nur auf dem Wort „mich“, nicht auf dem ganzen Satz.
+    expect(Array.from(container.querySelectorAll("h1 .spec")).map((word) => word.textContent)).toEqual(["mich"]);
     expect(element(container, ".hero .eyebrow").textContent).toContain("Demo");
     expect(Array.from(container.querySelectorAll(".chip .q")).map((chip) => chip.textContent)).toEqual([
       "Wer steckt hinter dieser Seite?",

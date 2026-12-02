@@ -34,7 +34,7 @@ Die TypeScript-Konfiguration (`tsconfig.json`) erzwingt `"strict": true` und `"n
 ## 4. CSS und Responsivität
 
 - **Container Queries und CSS Custom Properties:** Layout-Anpassungen am Chat- und Kartenraster folgen dem Entwurf mittels Container Queries (`container-type: inline-size`) und zentralen CSS-Variablen (siehe [DESIGN.md](./DESIGN.md)).
-- **Kein externes Nachladen zur Laufzeit:** Schriftarten (`Space Grotesk`, `Manrope`, `JetBrains Mono`) werden lokal ausgeliefert, nicht über externe CDN-Links.
+- **Kein externes Nachladen zur Laufzeit:** Schriftarten (`Outfit`, `Geist Mono`) werden aus dem eigenen Build ausgeliefert, nicht über externe CDN-Links. Schriften werden nur über `--font-sans` und `--font-mono` gesetzt (siehe [DESIGN.md](./DESIGN.md), Abschnitt 3).
 - **Nur Dark Mode (erste Ausbaustufe):** Alle Farben über die definierten Dark-Mode-Tokens referenzieren statt feste Hex-Werte über Komponenten zu verstreuen.
 
 ## 5. Kommentare und Dokumentation
