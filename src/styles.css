@@ -1,27 +1,811 @@
+/* Schriften werden lokal aus fonts/ ausgeliefert; es gibt keine Anfrage an ein externes Font-CDN. */
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../fonts/SpaceGrotesk.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../fonts/Manrope.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("../fonts/JetBrainsMono.woff2") format("woff2");
+}
+
 :root {
   color-scheme: dark;
-  color: #f5f6f8;
-  background: #101114;
-  font-family: system-ui, sans-serif;
+  --background: #0e0f13;
+  --surface: #17181d;
+  --fg: #e8eaed;
+  --muted: #23252b;
+  --mfg: #9aa0a6;
+  --border: #2b2d34;
+  --bs: #3c4048;
+  --primary: #4285f4;
+  --ph: #8ab4f8;
+  --ps: #1b2a47;
+  --ink: #e8eaed;
+  --inkfg: #0e0f13;
+  --success: #34d399;
+  --spec: linear-gradient(100deg, #4285f4 10%, #9b72cb 55%, #d96570 100%);
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-text: "Manrope", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
 }
 
 body {
   margin: 0;
-  min-height: 100svh;
-  display: grid;
-  place-items: center;
+  background: var(--background);
+  color: var(--fg);
+  font: 400 15px/24px var(--font-text);
+  -webkit-font-smoothing: antialiased;
 }
 
-main {
-  padding: 1.5rem;
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ph);
+  outline-offset: 2px;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Grundgerüst: Die Navigation sitzt in der Chatspalte und bleibt so bei angedocktem Quellenpanel über dem Chat zentriert. */
+.app {
+  container: app / inline-size;
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.frame {
+  --pw: 400px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.top {
+  display: flex;
+  justify-content: center;
+  padding: 16px 24px 8px;
+}
+
+.nav ul {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.nav button {
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mfg);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.nav button:hover {
+  color: var(--fg);
+}
+
+.nav button[aria-current="page"] {
+  background: var(--muted);
+  color: var(--fg);
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 24px;
+  overscroll-behavior: contain;
+}
+
+.dock {
+  padding: 8px 24px 16px;
+}
+
+.col {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* Startansicht und Bereiche */
+.hero,
+.sec {
+  padding: clamp(24px, 9vh, 96px) 0 32px;
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+  color: var(--mfg);
+  font: 500 12px/16px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hero h1,
+.sec h1 {
+  font-size: 44px;
+  line-height: 50px;
+}
+
+.spec {
+  background: var(--spec);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.lead {
+  max-width: 600px;
+  margin: 16px 0 0;
+  color: var(--mfg);
+}
+
+.sug {
+  margin-top: 32px;
+}
+
+.log + .sug {
+  margin-top: 8px;
+  padding-bottom: 24px;
+}
+
+.chips,
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.chip:hover,
+.sc:is(button):hover {
+  border-color: var(--bs);
+}
+
+.chip .q {
+  font-weight: 600;
+}
+
+.cat,
+.tag {
+  color: var(--mfg);
+  font: 500 11px/16px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Chatverlauf */
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px 0;
+}
+
+.u {
+  align-self: flex-end;
+  max-width: 80%;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 20px;
+  background: var(--muted);
+}
+
+.a {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.av {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--ps);
+  color: var(--ph);
+}
+
+.ab {
+  min-width: 0;
+  font-size: 16px;
+  line-height: 27px;
+}
+
+.ab p {
+  margin: 0 0 12px;
+}
+
+.ab .tag {
+  margin-bottom: 6px;
+}
+
+.muted {
+  color: var(--mfg);
+}
+
+.cite {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0 2px;
+  padding: 0;
+  border: 1px solid var(--bs);
+  border-radius: 6px;
+  background: var(--muted);
+  color: var(--ph);
+  font: 600 11px/1 var(--font-mono);
+  vertical-align: 2px;
+}
+
+.cite.on {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+.t {
+  container: ans / inline-size;
+  margin-top: 16px;
+}
+
+.sec {
+  container: sec / inline-size;
+}
+
+.sec .cards {
+  margin-top: 28px;
+}
+
+.sc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+}
+
+.sc b {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.sc .ex {
+  color: var(--mfg);
+}
+
+.sc.on {
+  border-color: var(--primary);
+  background: var(--ps);
+}
+
+.ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--success);
+  font: 500 11px/16px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ok::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--success);
+}
+
+/* Vorläufige Darstellung der Zustände „Lädt“, „Keine passende Quelle“ und „Fehler“ */
+.notice {
+  padding: 16px 18px 4px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.error .notice {
+  border-color: var(--bs);
+}
+
+.notice .btn2 {
+  margin-bottom: 12px;
+}
+
+.dots {
+  display: inline-flex;
+  gap: 4px;
+  margin-right: 10px;
+  vertical-align: middle;
+}
+
+.dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ph);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.skel {
+  display: grid;
+  gap: 8px;
+}
+
+.skel span {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--muted);
+}
+
+.skel span:nth-child(2) {
+  width: 80%;
+}
+
+.skel span:nth-child(3) {
+  width: 55%;
+}
+
+@keyframes pulse {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+
+  40% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dots i {
+    animation: none;
+    opacity: 0.8;
+  }
+}
+
+/* Schaltflächen */
+.btn1,
+.btn2 {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.btn1 {
+  border: 0;
+  background: var(--ink);
+  color: var(--inkfg);
+}
+
+.btn2 {
+  border: 1px solid var(--bs);
+  background: transparent;
+  color: var(--fg);
+}
+
+.ask {
+  margin-top: 24px;
+  padding-block: 10px;
+  line-height: 20px;
+  text-align: left;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg);
+}
+
+/* Eingabe */
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--mfg);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--success);
+  box-shadow: 0 0 0 3px rgb(52 211 153 / 15%);
+}
+
+.cm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 0 14px 0 24px;
+  border: 1px solid transparent;
+  border-radius: 28px;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--spec) border-box;
+}
+
+.cm:focus-within {
+  box-shadow: 0 0 0 3px rgb(66 133 244 / 25%);
+}
+
+.cm input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 16px;
+}
+
+.cm input::placeholder {
+  color: var(--mfg);
+}
+
+.send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--inkfg);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  margin: 10px 0 0;
+  color: var(--mfg);
+  font: 500 11px/16px var(--font-mono);
   text-align: center;
 }
 
-h1 {
-  margin: 0;
-  font-size: clamp(2rem, 8vw, 4rem);
+.foot a {
+  color: var(--mfg);
+  text-underline-offset: 2px;
 }
 
-p {
-  color: #bac0cb;
+.mode {
+  color: var(--ph);
+}
+
+/* Quellenpanel */
+.scrim,
+.grip {
+  display: none;
+}
+
+.pn {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+}
+
+.ph {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 12px 24px;
+  border-bottom: 1px solid var(--border);
+  color: var(--mfg);
+  font: 500 12px/16px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ph p {
+  margin: 0;
+}
+
+.pb {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px;
+}
+
+.pb h2 {
+  margin: 6px 0 10px;
+  font-size: 24px;
+  line-height: 30px;
+}
+
+.pb p {
+  margin: 0 0 12px;
+}
+
+.pf {
+  display: flex;
+  gap: 12px;
+  padding: 16px 24px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.pf button {
+  flex: 1;
+}
+
+/* Container Queries: Komponenten richten sich nach dem verfügbaren Platz, nicht nach der Geräteklasse. */
+@container app (min-width: 560px) {
+  .chips {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container ans (min-width: 560px) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container sec (min-width: 560px) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Breite Ansicht (Desktop, Tablet quer): Das Quellenpanel dockt rechts an und reicht bis nach oben. */
+@container app (min-width: 1024px) {
+  .open .frame {
+    grid-template-columns: minmax(0, 1fr) var(--pw);
+  }
+
+  .pn {
+    border-left: 1px solid var(--border);
+  }
+}
+
+@container app (min-width: 1024px) and (max-width: 1279px) {
+  .frame {
+    --pw: 360px;
+  }
+}
+
+/* Schmale Ansicht (Tablet hoch, Smartphone): Das Quellenpanel öffnet als Bottom Sheet über abgedunkeltem Hintergrund. */
+@container app (max-width: 1023px) {
+  .scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: rgb(0 0 0 / 60%);
+  }
+
+  .pn {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 3;
+    height: 38%;
+    border: 1px solid var(--border);
+    border-bottom: 0;
+    border-radius: 28px 28px 0 0;
+    box-shadow: 0 -16px 48px rgb(0 0 0 / 45%);
+  }
+
+  .grip {
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 10px auto 0;
+    border-radius: 999px;
+    background: var(--bs);
+  }
+
+  .ph {
+    padding-top: 8px;
+  }
+}
+
+@container app (max-width: 559px) {
+  .top {
+    padding: 12px 16px 4px;
+  }
+
+  .nav ul {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .nav button {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .scroll,
+  .dock {
+    padding: 0 16px;
+  }
+
+  .dock {
+    padding-bottom: 12px;
+  }
+
+  .hero h1,
+  .sec h1 {
+    font-size: 32px;
+    line-height: 38px;
+  }
+
+  .chip {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+
+  .chip .cat {
+    flex: none;
+    width: 72px;
+  }
+
+  .a {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .av {
+    display: none;
+  }
+
+  .cm {
+    min-height: 60px;
+    padding: 0 8px 0 16px;
+    border-radius: 20px;
+  }
+
+  .pn {
+    height: 62%;
+  }
+
+  .ph {
+    padding-left: 16px;
+  }
+
+  .pb {
+    padding: 16px;
+  }
+
+  .pf {
+    padding: 12px 16px 16px;
+  }
 }

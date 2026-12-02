@@ -1,0 +1,130 @@
+import { describe, expect, test } from "bun:test";
+import {
+  findDemoAnswer,
+  readDemoMode,
+  remainingSuggestions,
+  resolveReply,
+  splitCitations,
+  type AssistantMessage,
+  type ChatMessage,
+} from "../src/chat";
+import { DEMO_ANSWERS, NAV_ITEMS, SECTIONS } from "../src/demoData";
+
+function pendingReply(question: string, attempt = 1): AssistantMessage {
+  return { id: "antwort-1", role: "assistant", question, status: "loading", attempt, answer: null };
+}
+
+describe("Demo-Zustand aus der URL", () => {
+  test("erkennt die prüfbaren Zustände", () => {
+    expect(readDemoMode("?zustand=laden")).toBe("laden");
+    expect(readDemoMode("?zustand=keine-quelle")).toBe("keine-quelle");
+    expect(readDemoMode("?zustand=fehler")).toBe("fehler");
+  });
+
+  test("fällt bei fehlendem oder unbekanntem Wert auf den Normalzustand zurück", () => {
+    expect(readDemoMode("")).toBe("normal");
+    expect(readDemoMode("?zustand=unbekannt")).toBe("normal");
+    expect(readDemoMode("?anderes=fehler")).toBe("normal");
+  });
+});
+
+describe("Demo-Antworten", () => {
+  test("finden Antworten über den Fragetext und über Stichwörter", () => {
+    expect(findDemoAnswer("  Wie kann ich Kontakt aufnehmen?  ")?.id).toBe("kontakt");
+    expect(findDemoAnswer("Hast du ein Portfolio?")?.id).toBe("projekte");
+    expect(findDemoAnswer("Was machst du aktuell?")?.id).toBe("aktuell");
+    expect(findDemoAnswer("Wie wird das Wetter morgen?")).toBeNull();
+  });
+
+  test("schließen Anfragen je nach Demo-Zustand ab", () => {
+    expect(resolveReply(pendingReply("Wer steckt hinter dieser Seite?"), "normal")).toMatchObject({ status: "answer", answer: { id: "profil" } });
+    expect(resolveReply(pendingReply("Wie wird das Wetter?"), "normal")).toMatchObject({ status: "no-source", answer: null });
+    expect(resolveReply(pendingReply("Wer steckt hinter dieser Seite?"), "keine-quelle")).toMatchObject({ status: "no-source", answer: null });
+    expect(resolveReply(pendingReply("Wer steckt hinter dieser Seite?"), "fehler")).toMatchObject({ status: "error", answer: null });
+    expect(resolveReply(pendingReply("Wer steckt hinter dieser Seite?", 2), "fehler")).toMatchObject({ status: "answer" });
+  });
+
+  test("zerlegen Absätze in Text und Zitatpositionen", () => {
+    expect(splitCitations("Erst [1] dann [2] [3].")).toEqual([
+      { kind: "text", text: "Erst " },
+      { kind: "cite", index: 0 },
+      { kind: "text", text: " dann " },
+      { kind: "cite", index: 1 },
+      { kind: "text", text: " " },
+      { kind: "cite", index: 2 },
+      { kind: "text", text: "." },
+    ]);
+  });
+
+  test("schlagen nur noch nicht beantwortete Fragen vor", () => {
+    const answered: ChatMessage[] = [
+      { id: "frage-1", role: "user", text: "Projekte?" },
+      { ...pendingReply("Projekte?"), status: "answer", answer: DEMO_ANSWERS[1] },
+      { ...pendingReply("Wetter?"), id: "antwort-2", status: "no-source" },
+    ];
+    expect(remainingSuggestions(answered).map((answer) => answer.id)).toEqual(["profil", "kontakt", "aktuell"]);
+  });
+});
+
+describe("Beispieldaten", () => {
+  test("jedes Zitat verweist auf eine vorhandene Quelle und jede Quelle wird zitiert", () => {
+    for (const answer of DEMO_ANSWERS) {
+      expect(answer.sources.length).toBeGreaterThan(0);
+      expect(answer.sources.length).toBeLessThanOrEqual(3);
+      const cited = new Set(answer.paragraphs.flatMap((paragraph) => splitCitations(paragraph).flatMap((part) => (part.kind === "cite" ? [part.index] : []))));
+      expect([...cited].sort()).toEqual(answer.sources.map((_, index) => index));
+      expect(findDemoAnswer(answer.question)?.id).toBe(answer.id);
+    }
+  });
+
+  test("die Navigation nennt Chat, Profil, Projekte und Kontakt; jeder Bereich fragt eine vorhandene Demo-Frage", () => {
+    expect(NAV_ITEMS.map((item) => item.label)).toEqual(["Chat", "Profil", "Projekte", "Kontakt"]);
+    for (const section of Object.values(SECTIONS)) {
+      expect(DEMO_ANSWERS.some((answer) => answer.question === section.question)).toBe(true);
+    }
+  });
+
+  test("enthalten keine Planungsnummern", () => {
+    const texts = JSON.stringify({ DEMO_ANSWERS, SECTIONS, NAV_ITEMS });
+    expect(texts).not.toMatch(/\b[A-Z]{2,}[-_ ]?\d+\b/);
+  });
+});
+
+describe("Auslieferung ohne Tracking und fremde Server", () => {
+  const sourceFiles = Array.from(new Bun.Glob("src/**/*.{ts,tsx,css}").scanSync({ cwd: new URL("..", import.meta.url).pathname }));
+
+  test("der Anwendungscode nutzt weder Netzwerk noch Browser-Speicher", async () => {
+    expect(sourceFiles.length).toBeGreaterThan(0);
+    for (const file of sourceFiles) {
+      const content = await Bun.file(new URL(`../${file}`, import.meta.url)).text();
+      expect(content).not.toMatch(/\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|localStorage|sessionStorage|indexedDB|document\.cookie)\b/);
+      expect(content).not.toMatch(/https?:\/\//);
+    }
+  });
+
+  test("die Schriften liegen als WOFF2 im Repository und werden lokal eingebunden", async () => {
+    const css = await Bun.file(new URL("../src/styles.css", import.meta.url)).text();
+    for (const [family, file] of [
+      ["Space Grotesk", "SpaceGrotesk.woff2"],
+      ["Manrope", "Manrope.woff2"],
+      ["JetBrains Mono", "JetBrainsMono.woff2"],
+    ]) {
+      expect(css).toContain(`font-family: "${family}";`);
+      expect(css).toContain(`url("../fonts/${file}")`);
+      const bytes = new Uint8Array(await Bun.file(new URL(`../fonts/${file}`, import.meta.url)).arrayBuffer());
+      expect(new TextDecoder().decode(bytes.subarray(0, 4))).toBe("wOF2");
+    }
+  });
+
+  test("Chips, Quellenkarten und Quellenpanel reagieren über Container Queries", async () => {
+    const css = await Bun.file(new URL("../src/styles.css", import.meta.url)).text();
+    expect(css).toContain("container: app / inline-size;");
+    expect(css).toContain("container: ans / inline-size;");
+    expect(css).toContain("@container app (min-width: 560px)");
+    expect(css).toContain("@container ans (min-width: 560px)");
+    expect(css).toContain("@container app (min-width: 1024px)");
+    expect(css).toContain("@container app (max-width: 1023px)");
+    expect(css).toContain("@container app (max-width: 559px)");
+    expect(css).not.toMatch(/@media[^{]*(min|max)-width/);
+  });
+});

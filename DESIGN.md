@@ -40,6 +40,8 @@ Alle drei Schriftarten werden lokal ausgeliefert (kein externes CDN):
 | `Manrope` | Fließtext (`15px` / `24px`), Chat-Antworten (`16px` / `27px`), Eingabe, Chips | `fonts/Manrope.woff2` (`400 700`) |
 | `JetBrains Mono` | Eyebrow, Kategorien, Quellen-Tags, Panel-Kopf, Fußzeile | `fonts/JetBrainsMono.woff2` (`500 700`) |
 
+Die Dateien sind variable Schriften im Latin-Zeichensatz (inklusive Umlaute, ß und typografischer Anführungszeichen). Die Lizenztexte liegen als `fonts/OFL-*.txt` daneben.
+
 ## 4. Layout, Zielgrößen und Container Queries
 
 Die Oberfläche muss für alle vier Zielgrößen ausgelegt und abgenommen werden:
@@ -68,7 +70,7 @@ Die Oberfläche muss für alle vier Zielgrößen ausgelegt und abgenommen werden
 ## 6. Offene Design-Punkte
 
 Noch auszuarbeiten bzw. final abzustimmen:
-- Zustände **Lädt**, **Keine passende Quelle** und **Fehler** für alle Größen
+- Zustände **Lädt**, **Keine passende Quelle** und **Fehler** für alle Größen. Der Prototyp zeigt dafür eine vorläufige Darstellung mit den vorhandenen Tokens, die sich über den URL-Parameter `zustand` prüfen lässt (siehe [README.md](./README.md)).
 - Entwurf für eine eigenständige **Datenschutzseite**
 - Endgültige Formulierung des Seitentitels
 - Optionale dezente Hervorhebung des Navigationspunkts **Kontakt**

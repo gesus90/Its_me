@@ -1,32 +1,30 @@
-import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { act } from "react";
+import { registerDom, unregisterDom } from "./dom";
 
-declare global {
-  var IS_REACT_ACT_ENVIRONMENT: boolean;
-}
+beforeEach(() => registerDom());
+afterEach(() => unregisterDom());
 
-beforeEach(() => {
-  GlobalRegistrator.register();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-});
-
-afterEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  await GlobalRegistrator.unregister();
-});
-
-test("der Einstieg rendert die statische Testvorschau in das HTML-Dokument", async () => {
+test("der Einstieg rendert die Chat-Startseite in das HTML-Dokument", async () => {
   const html = await Bun.file(new URL("../index.html", import.meta.url)).text();
   const page = new DOMParser().parseFromString(html, "text/html");
   document.body.innerHTML = page.body.innerHTML;
 
   const { mountHomePage } = await act(async () => import("../src/main"));
 
-  const main = document.querySelector("#root > main");
-  expect(main?.querySelector("h1")?.textContent).toBe("HomePage");
-  expect(main?.querySelector("p")?.textContent).toContain("Statische Demo");
+  const app = document.querySelector("#root > .app");
+  expect(app?.querySelector("nav")?.getAttribute("aria-label")).toBe("Hauptnavigation");
+  expect(app?.querySelector("h1")?.textContent).toContain("was du wissen möchtest");
 
   document.querySelector("#root")?.remove();
-  expect(mountHomePage).toThrow("Der Startpunkt der Testvorschau fehlt.");
+  expect(mountHomePage).toThrow("Der Startpunkt der Startseite fehlt.");
+});
+
+test("das HTML-Dokument ist deutsch, nicht indexierbar und lädt nichts von fremden Servern", async () => {
+  const html = await Bun.file(new URL("../index.html", import.meta.url)).text();
+
+  expect(html).toContain('<html lang="de">');
+  expect(html).toContain('<meta name="robots" content="noindex, nofollow">');
+  expect(html).toContain('<meta name="color-scheme" content="dark">');
+  expect(html).not.toMatch(/https?:\/\//);
 });

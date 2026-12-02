@@ -24,8 +24,9 @@ Belegter Stand laut `package.json`, `tsconfig.json`, `vercel.json` und `.github/
 
 Aktuelle Struktur im Repository:
 - `index.html` – HTML-Einstiegspunkt (`lang="de"`, `noindex, nofollow`, bindet `src/styles.css` und `src/main.tsx` ein)
-- `src/` – TypeScript-/React-Quellcode (`src/main.tsx`, `src/styles.css`)
-- `tests/` – Frontend-Tests
+- `src/` – TypeScript-/React-Quellcode: Einstieg `src/main.tsx`, Oberfläche `src/App.tsx` und `src/components/`, Chat-Logik `src/chat.ts`, Beispieldaten `src/demoData.ts`, Stylesheet `src/styles.css`
+- `fonts/` – Lokal ausgelieferte Schriftdateien (`.woff2`) mit ihren OFL-Lizenztexten
+- `tests/` – Frontend-Tests und gemeinsame Test-Hilfen (`tests/dom.ts`)
 - `docs/` – Technische Dokumentation und Konfigurationsbeschreibungen
 - `.github/workflows/ci.yml` – GitHub-Actions-CI-Workflow
 - `dist/`, `coverage/`, `node_modules/`, `.vercel/` – Generierte bzw. lokale Verzeichnisse (in `.gitignore` ausgeschlossen)

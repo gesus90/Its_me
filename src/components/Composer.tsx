@@ -1,0 +1,51 @@
+import { useId, useState, type FormEvent } from "react";
+import { DEMO_MODE_LABELS, type DemoMode } from "../chat";
+import { SendIcon } from "./Icons";
+
+interface ComposerProps {
+  busy: boolean;
+  demoMode: DemoMode;
+  onSubmit: (question: string) => void;
+}
+
+export function Composer({ busy, demoMode, onSubmit }: ComposerProps) {
+  const [value, setValue] = useState("");
+  const inputId = useId();
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onSubmit(value);
+    setValue("");
+  }
+
+  return (
+    <div className="composer">
+      <p className="hint">
+        <span className="dot" aria-hidden="true" />
+        Antworten nur aus freigegebenen Quellen
+      </p>
+      <form className="cm" onSubmit={submit}>
+        <label htmlFor={inputId} className="sr-only">
+          Frage stellen
+        </label>
+        <input
+          id={inputId}
+          type="text"
+          autoComplete="off"
+          placeholder="Stell eine Frage zur Demo …"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+        />
+        <button type="submit" className="send" aria-label="Frage senden" disabled={busy || value.trim() === ""}>
+          <SendIcon />
+        </button>
+      </form>
+      <p className="foot">
+        <span>Kein Tracking. Der Chatverlauf wird nicht gespeichert.</span>
+        <a href="#impressum">Impressum</a>
+        <a href="#datenschutz">Datenschutz</a>
+        {demoMode !== "normal" && <span className="mode">Demo-Zustand: {DEMO_MODE_LABELS[demoMode]}</span>}
+      </p>
+    </div>
+  );
+}

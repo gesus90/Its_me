@@ -11,7 +11,7 @@ Das Projekt nutzt **Bun `1.4.5`** (`packageManager: "bun@1.4.5"`) als Paketmanag
 | `dev` | `bun ./index.html --port=4173 --host=127.0.0.1` | Startet den lokalen Entwicklungsserver unter `http://127.0.0.1:4173` |
 | `lint` | `bun --bun eslint src tests scripts` | Prüft Anwendungs- und Testcode mit der empfohlenen TypeScript-ESLint-Konfiguration |
 | `check` | `tsc --noEmit` | Führt die strenge TypeScript-Typprüfung ohne Dateiausgabe aus |
-| `test:frontend` | `bun test tests` | Testet den React-Einstiegspunkt mit dem HTML-Dokument in Happy DOM |
+| `test:frontend` | `bun test tests` | Testet Einstiegspunkt, Chat-Oberfläche, Demo-Zustände, Beispieldaten und Stylesheet-Regeln in Happy DOM |
 | `coverage` | `bun run test:frontend --coverage && bun scripts/check-coverage.mjs` | Erzeugt `coverage/lcov.info` und prüft, dass alle ausführbaren Dateien unter `src/` enthalten sind und vollständige Zeilen-, Funktions- und, sofern ausgewiesen, Zweigabdeckung erreichen |
 | `build` | `bun build ./index.html --outdir=dist --minify --define 'process.env.NODE_ENV="production"'` | Erzeugt den minifizierten statischen Build im Verzeichnis `dist/` |
 
@@ -28,7 +28,15 @@ bun ci
 - **Prüfung:** `strict: true`, `noEmit: true` (Typprüfung läuft über `tsc --noEmit`, das Bündeln übernimmt Bun)
 - **Geltungsbereich:** `include: ["src", "tests"]` mit Bun-Typen für den Testläufer
 
-## 3. Git-Ignorierung (`.gitignore`)
+## 3. Schriftarten (`fonts/`)
+
+Die Schriften `Space Grotesk`, `Manrope` und `JetBrains Mono` liegen als WOFF2-Dateien unter `fonts/` und werden in `src/styles.css` per `@font-face` mit relativen Pfaden eingebunden. Es gibt keine Verweise auf externe Font-CDNs.
+
+- **Herkunft:** Variable Latin-Schnitte der npm-Pakete `@fontsource-variable/space-grotesk`, `@fontsource-variable/manrope` und `@fontsource-variable/jetbrains-mono` in Version `5.3.0`. Die Dateien sind direkt eingecheckt, es gibt dafür keine Paketabhängigkeit.
+- **Lizenz:** SIL Open Font License 1.1, Lizenztexte unter `fonts/OFL-*.txt`.
+- **Build:** Bun bettet Dateien unterhalb seiner Größengrenze beim Bündeln als `data:`-URL in das CSS ein. Die drei Schriften (22 bis 40 KB) landen deshalb im gehashten Stylesheet in `dist/` und werden mit ihm vom eigenen Server ausgeliefert. Zur Laufzeit gibt es keine weiteren Schriftanfragen.
+
+## 4. Git-Ignorierung (`.gitignore`)
 
 Folgende Verzeichnisse werden lokal erzeugt und sind von Git ausgeschlossen:
 - `node_modules/`
@@ -36,7 +44,7 @@ Folgende Verzeichnisse werden lokal erzeugt und sind von Git ausgeschlossen:
 - `coverage/`
 - `.vercel/`
 
-## 4. Continuous Integration (`.github/workflows/ci.yml`)
+## 5. Continuous Integration (`.github/workflows/ci.yml`)
 
 Der Workflow **CI** läuft bei jedem `push` und `pull_request` auf `ubuntu-latest` mit minimalen Rechten (`contents: read`):
 1. Repository auschecken (`actions/checkout@v4`)
@@ -46,7 +54,7 @@ Der Workflow **CI** läuft bei jedem `push` und `pull_request` auf `ubuntu-lates
 5. Frontend-Tests und Abdeckung prüfen (`bun run test:frontend`, `bun run coverage`)
 6. Statischen Build erzeugen (`bun run build`)
 
-## 5. Geschützte Testvorschau auf Vercel (`vercel.json`)
+## 6. Geschützte Testvorschau auf Vercel (`vercel.json`)
 
 Die eingecheckte Konfiguration in `vercel.json` (validiert gegen `https://openapi.vercel.sh/vercel.json`) richtet Vercel für reine Preview-Deployments ein. Die Vorschau auf Vercel ist derzeit zurückgestellt: Es gibt kein aktives Deployment und keine Vorschau-URL, Hosting wird separat entschieden. Die Datei bleibt als vorbereitete Konfiguration erhalten.
 

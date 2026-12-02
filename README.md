@@ -32,6 +32,20 @@ bun run build
 
 Der statische Build liegt anschließend in `dist/`.
 
+## Klickbarer Prototyp
+
+Die Startseite öffnet als Chat im Dark Mode. Die Navigation führt zu Chat, Profil, Projekten und Kontakt. Beispielfragen und freie Eingaben liefern Demo-Antworten aus `src/demoData.ts`. Zitatnummern und Quellenkarten öffnen das Quellenpanel. Es gibt kein Tracking, keine Speicherung des Chatverlaufs und keine Anfragen an ein Sprachmodell.
+
+Freie Eingaben ohne passendes Stichwort zeigen den Zustand „Keine passende Quelle“. Über den URL-Parameter `zustand` lassen sich die Zustände für jede Frage erzwingen.
+
+| Adresse | Zustand |
+| :--- | :--- |
+| `http://127.0.0.1:4173/?zustand=laden` | Die Ladeansicht bleibt stehen, weitere Fragen sind gesperrt. |
+| `http://127.0.0.1:4173/?zustand=keine-quelle` | Jede Frage endet ohne passende Quelle. |
+| `http://127.0.0.1:4173/?zustand=fehler` | Der erste Versuch jeder Frage endet mit einem Fehler, „Erneut versuchen“ liefert die Antwort. |
+
+Der erzwungene Zustand wird in der Fußzeile angezeigt. Ohne Parameter erscheint die Ladeansicht kurz vor jeder Antwort.
+
 ## Geschützte Testvorschau
 
 Die Vorschau auf Vercel ist derzeit zurückgestellt, es gibt kein aktives Deployment. Die folgenden Schritte gelten, sobald sie wieder aufgenommen wird.
