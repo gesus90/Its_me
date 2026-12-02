@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isPendingReply, resolveReply, type ChatMessage, type DemoMode } from "./chat";
 import { Backdrop } from "./components/Backdrop";
 import { ChatView, type ActiveSource } from "./components/ChatView";
 import { Composer } from "./components/Composer";
+import { ExperienceView } from "./components/ExperienceView";
 import { Navigation } from "./components/Navigation";
 import { SectionView } from "./components/SectionView";
 import { SourcePanel } from "./components/SourcePanel";
-import { SECTIONS, type DemoSource, type ViewId } from "./demoData";
+import { NAV_ITEMS, SECTIONS, type DemoSource, type ViewId } from "./demoData";
 
 export interface AppProps {
   /** Erzwungener Demo-Zustand, um Laden, keine passende Quelle und Fehler gezielt zu prüfen. */
@@ -19,6 +20,29 @@ interface OpenSource extends ActiveSource {
   sources: DemoSource[];
 }
 
+function subscribeNever() {
+  return () => {};
+}
+
+/**
+ * `false` beim Vorrendern im Build und solange React das ausgelieferte HTML übernimmt, danach `true`. So stimmt das
+ * erste Rendern im Browser mit dem vorgerenderten HTML überein, und alles, was vom Browser abhängt, folgt erst danach.
+ */
+function useHydrated(): boolean {
+  return useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false,
+  );
+}
+
+function scrollToLatestQuestion(element: HTMLElement) {
+  // Die letzte Frage oben einblenden statt ans Ende zu springen, damit auch auf dem Handy der Anfang der Antwort sichtbar ist.
+  const questions = element.querySelectorAll<HTMLElement>(".u");
+  const latest = questions.item(questions.length - 1);
+  element.scrollTop = latest === null ? 0 : latest.offsetTop - 12;
+}
+
 export function App({ demoMode, replyDelayMs = 900 }: AppProps) {
   const [view, setView] = useState<ViewId>("chat");
   // Der Verlauf lebt nur im React-Zustand und verschwindet beim Neuladen; es gibt bewusst keine Speicherung.
@@ -28,6 +52,7 @@ export function App({ demoMode, replyDelayMs = 900 }: AppProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const pending = messages.find(isPendingReply);
+  const hydrated = useHydrated();
 
   useEffect(() => {
     // Im Zustand „laden“ bleibt die Anfrage offen, damit sich die Ladeansicht in Ruhe prüfen lässt.
@@ -39,13 +64,15 @@ export function App({ demoMode, replyDelayMs = 900 }: AppProps) {
   }, [pending, demoMode, replyDelayMs]);
 
   useEffect(() => {
-    // Die letzte Frage oben einblenden statt ans Ende zu springen, damit auch auf dem Handy der Anfang der Antwort sichtbar ist.
+    // Alle Ansichten teilen sich einen Scrollbereich; ein Bereich beginnt deshalb immer oben statt an der Stelle des Chats.
     const element = scroller.current;
-    if (element === null) return;
-    const questions = element.querySelectorAll<HTMLElement>(".u");
-    const latest = questions.item(questions.length - 1);
-    element.scrollTop = latest === null ? 0 : latest.offsetTop - 12;
-  }, [messages]);
+    if (element !== null && view !== "chat") element.scrollTop = 0;
+  }, [view]);
+
+  useEffect(() => {
+    const element = scroller.current;
+    if (element !== null && view === "chat") scrollToLatestQuestion(element);
+  }, [messages, view]);
 
   function ask(question: string) {
     const text = question.trim();
@@ -93,23 +120,31 @@ export function App({ demoMode, replyDelayMs = 900 }: AppProps) {
           <main className="main">
             <div className="scroll" ref={scroller}>
               <div className="col">
-                {view === "chat" ? (
-                  <ChatView
-                    messages={messages}
-                    busy={pending !== undefined}
-                    activeSource={openSource}
-                    onAsk={ask}
-                    onRetry={retry}
-                    onOpenSource={showSource}
-                  />
-                ) : (
-                  <SectionView section={SECTIONS[view]} busy={pending !== undefined} onAsk={ask} />
-                )}
+                {/* Alle Ansichten stehen im HTML, damit Profil, Projekte und Erfahrungen auch ohne JavaScript lesbar sind.
+                    Mit JavaScript blendet das Stylesheet die nicht gewählten Ansichten aus; die Adresse bleibt dabei unverändert. */}
+                {NAV_ITEMS.map((item) => (
+                  <div key={item.id} className={item.id === view ? "view" : "view off"} data-view={item.id}>
+                    {item.id === "chat" ? (
+                      <ChatView
+                        messages={messages}
+                        busy={pending !== undefined}
+                        activeSource={openSource}
+                        onAsk={ask}
+                        onRetry={retry}
+                        onOpenSource={showSource}
+                      />
+                    ) : item.id === "erfahrungen" ? (
+                      <ExperienceView busy={pending !== undefined} onAsk={ask} />
+                    ) : (
+                      <SectionView section={SECTIONS[item.id]} busy={pending !== undefined} onAsk={ask} />
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
             <div className="dock">
               <div className="col">
-                <Composer busy={pending !== undefined} demoMode={demoMode} onSubmit={ask} inputRef={input} />
+                <Composer busy={pending !== undefined} ready={hydrated} demoMode={demoMode} onSubmit={ask} inputRef={input} />
               </div>
             </div>
           </main>

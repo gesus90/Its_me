@@ -1,12 +1,13 @@
 # DESIGN.md
 
-Verbindliche Gestaltungs- und Layoutvorgaben für **HomePage** (erste Ausbaustufe: klickbarer Chat-Prototyp).
+Verbindliche Gestaltungs- und Layoutvorgaben für **HomePage** (erste Ausbaustufe: klickbarer Chat-Prototyp als Single-Page-Anwendung unter `/`).
 
 ## 1. Grundprinzipien
 
 - **Ausschließlich Dark Mode:** Der Prototyp nutzt ausschließlich das dunkle Farbschema. Ein Theme-Umschalter ist in der ersten Ausbaustufe nicht vorgesehen.
 - **Keine Anmeldung, kein Element oben links:** Die Kopfzeile enthält kein Logo links und keinen Anmelde-Button.
-- **Zentrierte Navigation:** Die vier Bereiche **Chat**, **Profil**, **Projekte** und **Kontakt** stehen gleichberechtigt in einer mittigen Kapsel-Navigation (`<nav>`). **Chat** ist beim Start dezent als aktiv markiert (`background: var(--muted)`). Auf Smartphones bleibt dieselbe Navigation kompakt ohne Menü-Button und ohne doppelte Direktlinks.
+- **Zentrierte Navigation:** Die fünf Bereiche **Chat**, **Profil**, **Projekte**, **Erfahrungen** und **Kontakt** stehen gleichberechtigt in einer mittigen Kapsel-Navigation (`<nav>`). **Chat** ist beim Start dezent als aktiv markiert (`background: var(--muted)`, `aria-current="page"`). Auf Smartphones bleibt dieselbe Navigation kompakt ohne Menü-Button und ohne doppelte Direktlinks.
+- **Eine Seite, eine Adresse:** Alle Bereiche sind Ansichten derselben Seite unter `/`. Die Navigationspunkte sind Schaltflächen (`<button type="button">`), keine Links. Ein Wechsel ändert weder Pfad noch Fragment und legt keinen Verlaufseintrag an. Der Fokus bleibt auf dem gewählten Navigationspunkt, der Fokusrahmen liegt innen (`outline-offset: -2px`), weil die Kapsel überstehende Ränder abschneidet.
 - **Transparenz und Datenschutz:** Vor der Eingabe steht der Hinweis „Antworten nur aus freigegebenen Quellen“, unter dem Eingabefeld der Hinweis „Kein Tracking. Der Chatverlauf wird nicht gespeichert.“ sowie Links zu Impressum und Datenschutz.
 
 ## 2. Farb-Tokens (Dark Mode)
@@ -62,14 +63,15 @@ Die Oberfläche muss für alle vier Zielgrößen ausgelegt und abgenommen werden
   - `.app` (`container-name: app`): Ab `@container app (min-width: 560px)` werden die drei Beispiel-Chips nebeneinander (`repeat(3, 1fr)`) dargestellt; darunter (`max-width: 559px`) einspaltig als kompakte horizontale Zeilen, der Assistant-Avatar (`.av`) wird ausgeblendet und Abstände/Radien werden verkleinert (`padding: 0 16px`, `.cm` mit `border-radius: 20px`).
   - `.a .t` (`container-name: ans`): Ab `@container ans (min-width: 560px)` stehen bis zu drei Quellenkarten nebeneinander (`repeat(3, 1fr)`), darunter einspaltig.
   - `.ab` (`container-name: reply`): Antwortspalte für die Chat-Zustände. Unter `560px` gelten kompakte Zustandskarten, ab `560px` ein dreispaltiges Quellen-Skelett (Details in Abschnitt 6).
-- **Keine Viewport-Breakpoints:** Breitenabhängige Regeln stehen ausschließlich in Container Queries. `@media` wird nur für Nutzereinstellungen wie `prefers-reduced-motion` verwendet.
+- **Keine Viewport-Breakpoints:** Breitenabhängige Regeln stehen ausschließlich in Container Queries. `@media` wird nur für Nutzereinstellungen wie `prefers-reduced-motion` und `scripting` verwendet.
 - **Geöffnetes Quellenpanel (`.pn`):**
   - **Desktop (`1440 × 900`) und Tablet Querformat (`1180 × 820`):** Ab `@container app (min-width: 1024px)` dockt das Quellenpanel rechts an (`width: 400px`, zwischen `1024px` und `1279px` App-Breite `360px`) und reicht bis nach oben. Die Navigation (`<header>`) sitzt in der Chat-Spalte (`.chat`), sodass sie über dem Chat zentriert bleibt.
   - **Tablet Hochformat (`820 × 1180`) und Smartphone (`390 × 844`):** Bis `@container app (max-width: 1023px)` öffnet sich das Quellenpanel als Bottom Sheet mit abgedunkeltem Hintergrund (`.scrim`), `border-radius: 28px 28px 0 0` und Griffleiste (`height: 38%` auf Tablet hoch, `62%` unter `560px` App-Breite).
 
 ## 5. Radien und Komponenten-Details
 
-- **Navigation-Kapsel & Buttons:** `border-radius: 999px` (Höhe Navigations-Links `36px`, Icon-Buttons `40px`, Panel-Buttons `44px`, Senden-Button `44px`). Die beiden Panel-Buttons teilen sich die Breite und haben einen Innenabstand von `0 12px`, damit „Nächste Quelle“ auch bei `320px` Breite einzeilig bleibt.
+- **Navigation-Kapsel & Buttons:** `border-radius: 999px` (Höhe Navigations-Links `36px`, Icon-Buttons `40px`, Panel-Buttons `44px`, Senden-Button `44px`).
+- **Navigation je Breite:** Navigationspunkte mit Innenabstand `0 16px` und `14px` Schrift. Unter `560px` App-Breite `0 9px` und `13px` (Kapsel auf dem Smartphone `347px` von `358px` verfügbarer Breite), unter `360px` `0 5px`, `12px` und ohne Abstand zwischen den Punkten, damit alle fünf Punkte auch bei `320px` ohne Wischen sichtbar bleiben. Reicht die Breite trotzdem nicht, lässt sich die Kapsel seitlich wischen (`overflow-x: auto`), sie bricht nie um. Die beiden Panel-Buttons teilen sich die Breite und haben einen Innenabstand von `0 12px`, damit „Nächste Quelle“ auch bei `320px` Breite einzeilig bleibt.
 - **Eingabefeld (`.cm`):** `border-radius: 28px` (`20px` auf Smartphone), `min-height: 72px` (`60px` auf Smartphone), mit Verlauf-Rahmen (`--spec`).
 - **Chips & Quellenkarten:** `border-radius: 20px` (Chips) bzw. `18px` (Quellenkarten).
 - **Zitat-Badges (`.cite`):** `20 × 20 px`, `border-radius: 6px`, aktive Quelle in `--primary` mit weißer Schrift.
@@ -203,9 +205,52 @@ Die Schwellen stehen wie alle Breitenregeln in Container Queries auf `app`. Das 
 - Die Ebene rendert `src/components/Backdrop.tsx`, Maße, Farben und Bewegung stehen in `src/styles.css`.
 - `tests/background.test.ts` prüft die Ebene, die Farb-Tokens gegen `--spec`, die Kreisverläufe, die Keyframes (nur `transform`), Laufzeiten und Richtung, die Regel für reduzierte Bewegung und die Faktoren je Zielgröße. `tests/app.test.tsx` prüft, dass die Ebene bei Quellenpanel, Zuständen und Bereichen dieselbe bleibt.
 
-## 8. Offene Design-Punkte
+## 8. Erfahrungen
+
+Der Bereich **Erfahrungen** ist ein interaktiver Lebenslauf mit Platz für freigegebene Stationen, Fähigkeiten und Arbeitsproben. Fähigkeiten stehen nicht als bloße Liste, sondern an den Abschnitten der Arbeitsproben, die sie belegen. Inhalte stehen in `src/experience.ts`, die Ansicht in `src/components/ExperienceView.tsx`.
+
+### 8.1 Aufbau
+
+- **Kopf:** Eyebrow „Erfahrungen · Lebenslauf“, Überschrift `h1` und Einleitung wie bei den übrigen Bereichen (`.sec`).
+- **Zwischenüberschriften (`.sub`):** `h2` „Stationen“, „Fähigkeiten“, „Arbeitsproben“ in `Space Grotesk` `22px` / `28px`, Abstand `40px` nach oben und `14px` nach unten.
+- **Stationen:** Liste im Stil der Bereichskarten (`.sc`). Solange keine Stationen freigegeben sind, steht dort ein Eintrag, der als „Platzhalter“ gekennzeichnet ist. Persönliche Angaben erscheinen erst nach Freigabe durch den Seitenverantwortlichen.
+- **Fähigkeiten (`.skills`):** Gruppe von Schaltflächen (`role="group"`) mit „Alle“ und je einer Schaltfläche pro Fähigkeit. Höhe mindestens `36px`, Innenabstand `0 14px`, `border-radius: 999px`, Rahmen `--border`, Text `--mfg` `14px` / `600`. Die gewählte Schaltfläche (`aria-pressed="true"`) hat Rahmen `--primary`, Hintergrund `--ps` und Text `--fg`. Darunter erklärt eine höfliche Live-Region (`.skill-hint`, `--mfg`, `14px` / `20px`) die Auswahl.
+- **Arbeitsproben (`.sample`):** Karte mit Hintergrund `--surface`, Rahmen `1px` `--border`, `border-radius: 18px`, Innenabstand `18px 20px 6px` (unter `560px` App-Breite `14px 16px 4px`). Kategorie in `JetBrains Mono`, Titel `h3` in `Space Grotesk` `22px` / `28px`, Zusammenfassung in `--mfg`.
+- **Abschnitte (`.blk`):** Durch eine Linie `--border` getrennt, Titel `h4` in `Space Grotesk` `16px` / `22px`, darunter der Stand als Tag und die Absätze. Am Ende stehen die belegten Fähigkeiten als Marken (`.use`, `JetBrains Mono` `11px` / `18px`, Hintergrund `--muted`, Text `--mfg`).
+
+### 8.2 Stand der Abschnitte
+
+Jeder Abschnitt nennt seinen Stand ausdrücklich als Text, die Farbe hebt ihn nur zusätzlich hervor.
+
+| Stand | Tag-Text | Farbe |
+| :--- | :--- | :--- |
+| `umgesetzt` | „Umgesetzt und geprüft“ | `--success` |
+| `offen` | „Noch nicht umgesetzt“ | `--mfg` |
+| `geplant` | „Geplant“ | `--ph` |
+
+Die erste Arbeitsprobe ist die HomePage selbst. Nur die Chat-Oberfläche, der Aufbau der Single-Page-Anwendung und die Prüfung gelten als umgesetzt. Die serverseitige Anbindung an Qdrant ist „Noch nicht umgesetzt“: Der Text nennt zuerst den Stand (kein Backend, keine Verbindung zu Qdrant) und danach, was vorgesehen ist. RAG-Funktionen sind „Geplant“. Suche und Modellantworten werden nicht als verfügbar dargestellt.
+
+### 8.3 Bedienung
+
+- Eine Fähigkeit wählen zeigt nur die Abschnitte, die sie belegen. Arbeitsproben ohne passenden Abschnitt entfallen. Ein zweiter Klick auf dieselbe Fähigkeit oder „Alle“ hebt die Auswahl auf.
+- Die Live-Region nennt die Zahl der passenden Abschnitte, zum Beispiel „„Tests und CI“ zeigt sich in 1 Abschnitt der Arbeitsproben.“
+- „Im Chat fragen: Woran arbeitest du gerade?“ wechselt wie in den übrigen Bereichen in den Chat.
+
+## 9. Darstellung ohne JavaScript
+
+Der Build liefert die Startseite vorgerendert aus (siehe [docs/Konfiguration.md](./docs/Konfiguration.md), Abschnitt 2). Ohne JavaScript bleibt die Adresse `/`, und alle freigegebenen Inhalte sind lesbar.
+
+- **Erkennung:** `@media (scripting: none)` in `src/styles.css`. Wie `prefers-reduced-motion` ist das eine Nutzereinstellung und keine Breitenregel.
+- **Alle Ansichten untereinander:** Die sonst ausgeblendeten Ansichten (`.view.off`) werden sichtbar, getrennt durch eine Linie `--border`. `.app` und `.frame` verlieren ihre feste Höhe, die Seite scrollt als Ganzes (`.scroll` mit `overflow: visible`). Die Fußzeile mit Datenschutzhinweis steht am Ende.
+- **Entfallende Bedienelemente:** Navigation (`.top`), Beispielfragen (`.sug`), Hinweis und Eingabefeld des Chats (`.hint`, `.cm`), „Im Chat fragen“ (`.ask`) sowie Fähigkeitsauswahl und Live-Region (`.skills`, `.skill-hint`). Sie brauchen JavaScript und würden sonst als funktionslose Schaltflächen in der Tab-Reihenfolge stehen.
+- **Ersatzinhalte (`.nojs`):** Unter der Startüberschrift steht eine Karte (`.note`) mit „Der Chat braucht JavaScript. Profil, Projekte, Erfahrungen und Kontakt stehen weiter unten auf dieser Seite.“ Unter „Fähigkeiten“ steht eine Textzeile mit allen Fähigkeiten. Mit JavaScript sind beide ausgeblendet.
+- **Keine Adressänderung:** Ohne JavaScript gibt es keine Bedienelemente, die Pfad oder Fragment ändern. Fokussierbar bleiben nur die Links zu Impressum und Datenschutz in der Fußzeile.
+- **Vor der Übernahme durch React:** Das vorgerenderte Eingabefeld ist gesperrt, bis React die Seite übernommen hat. So wird das Formular nicht ohne Skript abgeschickt.
+
+## 10. Offene Design-Punkte
 
 Noch auszuarbeiten bzw. final abzustimmen:
 - Entwurf für eine eigenständige **Datenschutzseite**
-- Endgültige Formulierung des Seitentitels: Die Überschrift „Frag mich, was du wissen möchtest.“ und der Dokumenttitel „HomePage – Testvorschau“ sind vorläufig und bleiben es bis zur Entscheidung des Seitenverantwortlichen.
+- Endgültige Formulierung des Seitentitels: Die Überschrift „Frag mich, was du wissen möchtest.“, der Dokumenttitel „HomePage – Chat, Profil, Projekte und Erfahrungen (Testvorschau)“ und die Beschreibung in `index.html` sind vorläufig und bleiben es bis zur Entscheidung des Seitenverantwortlichen.
+- Impressum und Datenschutz: Die Links in der Fußzeile zeigen noch auf Anker ohne Ziel (`#impressum`, `#datenschutz`). Mit der Ausarbeitung der Datenschutzseite ist festzulegen, wie beide Inhalte innerhalb der einzigen Seite `/` erreichbar werden.
 - Optionale dezente Hervorhebung des Navigationspunkts **Kontakt**

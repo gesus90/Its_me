@@ -4,13 +4,18 @@ import { SendIcon } from "./Icons";
 
 interface ComposerProps {
   busy: boolean;
+  /**
+   * `false`, solange React das vorgerenderte HTML noch nicht übernommen hat. Das Eingabefeld bleibt bis dahin gesperrt,
+   * weil das Formular sonst ohne Skript abgeschickt würde und die Adresse der Seite änderte.
+   */
+  ready: boolean;
   demoMode: DemoMode;
   onSubmit: (question: string) => void;
   /** Verweis auf das Eingabefeld, damit die App den Fokus dorthin legen kann. */
   inputRef: RefObject<HTMLInputElement | null>;
 }
 
-export function Composer({ busy, demoMode, onSubmit, inputRef }: ComposerProps) {
+export function Composer({ busy, ready, demoMode, onSubmit, inputRef }: ComposerProps) {
   const [value, setValue] = useState("");
   const inputId = useId();
 
@@ -35,6 +40,7 @@ export function Composer({ busy, demoMode, onSubmit, inputRef }: ComposerProps) 
           id={inputId}
           type="text"
           autoComplete="off"
+          disabled={!ready}
           placeholder="Stell eine Frage zur Demo …"
           value={value}
           onChange={(event) => setValue(event.target.value)}
@@ -47,7 +53,7 @@ export function Composer({ busy, demoMode, onSubmit, inputRef }: ComposerProps) 
         <span>Kein Tracking. Der Chatverlauf wird nicht gespeichert.</span>
         <a href="#impressum">Impressum</a>
         <a href="#datenschutz">Datenschutz</a>
-        {demoMode !== "normal" && <span className="mode">Demo-Zustand: {DEMO_MODE_LABELS[demoMode]}</span>}
+        {ready && demoMode !== "normal" && <span className="mode">Demo-Zustand: {DEMO_MODE_LABELS[demoMode]}</span>}
       </p>
     </div>
   );

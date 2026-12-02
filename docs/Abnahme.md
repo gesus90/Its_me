@@ -180,3 +180,59 @@ Alle Kontrastwerte als Verhältnis zu `1`. Die Spitzengeschwindigkeit ist der gr
 3. Im Bereich „Animations“ die drei Animationen anhalten und auf `0s` und `38s` stellen. An beiden Stellen den Kontrast von Titel, Einleitung und Fußzeile prüfen.
 4. Unter „Rendering“ `prefers-reduced-motion: reduce` emulieren und neu laden. Die Flächen stehen still.
 5. Je Ansichtsgröße aus Abschnitt 2 ein Zitat öffnen und `/?zustand=laden`, `/?zustand=keine-quelle` und `/?zustand=fehler` aufrufen. Der Hintergrund bleibt gleich, das Panel deckend.
+
+## 8. Single-Page-Anwendung und statisches HTML
+
+Lokale Abnahme der Single-Page-Anwendung unter `/`, des vorgerenderten HTML und des Bereichs „Erfahrungen“ ([DESIGN.md](../DESIGN.md), Abschnitte 1, 8 und 9) vom 2. Dezember 2026.
+
+### 8.1 Vorgehen
+
+- **Prüfgegenstand:** Statischer Build aus `bun run build`. Ein lokaler Static-Server unter `127.0.0.1` lieferte ausschließlich Dateien aus `dist/` aus und für andere Pfade `404`, zum Beispiel für `/profil`. Es gab keinen Rückfall auf `index.html`.
+- **Browser:** Google Chrome 157 ohne Oberfläche, gesteuert über das Chrome DevTools Protocol, je Ansicht ein leerer Browserkontext. Smartphone und Tablet liefen mit mobiler Viewport-Emulation (Pixeldichte 3 bzw. 2), Desktop ohne Emulation. Für die Prüfung ohne JavaScript war die Skriptausführung abgeschaltet (`Emulation.setScriptExecutionDisabled`). Chrome meldete dann `(scripting: none)`.
+- **Ansichten:** Smartphone `390 × 844`, Tablet Hochformat `820 × 1180`, Tablet Querformat `1180 × 820`, Desktop `1440 × 900`, zusätzlich Tablet-Splitscreen `320 × 820`.
+- **Prüfungen:** Je Ansicht 37 Prüfungen mit echten Tastatur- und Mausereignissen, insgesamt 185. Gemessen wurden Adresse, Verlaufslänge, sichtbare Ansichten, Fokus, Layout, Konsole, Netzwerkanfragen und Browserspeicher.
+
+### 8.2 Ergebnis
+
+Im ersten Durchlauf gab es zwei Abweichungen (Abschnitt 8.3). Nach den Korrekturen sind alle 185 Prüfungen auf dem finalen Build bestanden.
+
+| Bereich | Geprüft | Ergebnis |
+| :--- | :--- | :--- |
+| Startansicht mit JavaScript | Chat als einzige sichtbare Ansicht, „Chat“ mit `aria-current="page"`, Adresse genau `/`, Eingabefeld nach der Übernahme durch React frei, kein horizontaler Bildlauf | bestanden |
+| Navigation | Fünf Punkte in einer Zeile mittig über dem Chat. Kapselbreite `347px` auf dem Smartphone (Spalte `358px`), `281px` bei `320px` (Spalte `288px`), sonst `446px`. Kein Wischen nötig | bestanden |
+| Tastatur | Tab-Reihenfolge Chat → Profil → Projekte → Erfahrungen → Kontakt, Enter und Leertaste wechseln die Ansicht, Umschalt+Tab zurück, der Fokus bleibt auf dem gewählten Punkt, sichtbarer Fokusrahmen `2px` | bestanden |
+| Adresse | Nach jedem Wechsel per Tastatur und Maus und nach „Im Chat fragen“ bleibt die Adresse `/`, die Verlaufslänge bleibt gleich | bestanden |
+| Erfahrungen | Zwischenüberschriften Stationen, Fähigkeiten und Arbeitsproben, fünf Abschnitte der Arbeitsprobe HomePage, Karten innerhalb der Spalte, der Bereich beginnt oben. „Tests und CI“ zeigt nur „Prüfung“ und ist als gedrückt markiert, „Alle“ hebt die Auswahl auf | bestanden |
+| Chat-Funktionen | Beispielfrage mit „Lädt“ und Demo-Antwort mit drei Zitaten und drei Quellenkarten. Quellenpanel angedockt (Tablet quer `360px`, Desktop `400px`, volle Höhe) bzw. als Bottom Sheet (Smartphone `523px` hoch, Tablet hoch `448px`, `320px` breit `508px`). Escape schließt mit Fokus zurück auf dem Zitat. Freie Eingabe ohne Quelle, `?zustand=fehler` mit „Erneut versuchen“, Fokus im Eingabefeld und anschließender Antwort | bestanden |
+| Datenschutz | Nur Anfragen an den eigenen Server (12 bzw. 13 je Ansicht einschließlich Favicon), keine Einträge in Local Storage, Session Storage oder Cookies | bestanden |
+| Konsole | Keine Fehler, Warnungen oder Ausnahmen, insbesondere keine Abweichung beim Übernehmen des HTML. Einzige Meldung ist das fehlende Favicon (Abschnitt 8.4) | bestanden |
+| Ohne JavaScript | `(scripting: none)` erkannt. Alle fünf Ansichten untereinander sichtbar, die Texte von Profil, Projekten, Erfahrungen und Kontakt lesbar, Navigation, Eingabefeld, Beispielfragen, „Im Chat fragen“ und Fähigkeitsauswahl ausgeblendet, Hinweis zum Chat sichtbar. Die Seite scrollt als Ganzes (Smartphone `5011px` hoch), Bild-ab scrollt, kein horizontaler Bildlauf. Fokussierbar sind nur Impressum und Datenschutz. Geladen werden nur Dokument und Stylesheet, kein Skript. Die Adresse bleibt `/` | bestanden |
+
+### 8.3 Abweichungen im ersten Durchlauf
+
+#### B1 – Navigation bei `320px` unvollständig
+
+- **Ansicht:** Tablet-Splitscreen quer, 1/3 (`320 × 820`). Die vier Zielgrößen waren nicht betroffen.
+- **Beobachtet:** Mit fünf Punkten war die Kapsel `347px` breit, verfügbar waren `288px`. „Kontakt“ lag außerhalb der Kapsel und war nur per Wischen erreichbar.
+- **Behebung:** Unter `360px` App-Breite haben die Navigationspunkte `0 5px` Innenabstand, `12px` Schrift und keinen Abstand untereinander. Die Kapsel ist dann `281px` breit.
+
+#### B2 – Leerer Abschnitt „Fähigkeiten“ ohne JavaScript
+
+- **Ansichten:** alle ohne JavaScript.
+- **Beobachtet:** Die Fähigkeitsauswahl entfällt ohne JavaScript, unter der Überschrift „Fähigkeiten“ stand deshalb nichts.
+- **Behebung:** Ohne JavaScript steht dort die Zeile „Gezeigt an den Arbeitsproben: …“ mit allen Fähigkeiten. Die Abschnitte der Arbeitsprobe nennen ihre Fähigkeiten ohnehin als Marken.
+
+### 8.4 Hinweise
+
+- **Favicon:** Wie in Abschnitt 5 fragt der Browser `/favicon.ico` beim eigenen Server an und erhält `404`. Das ist keine externe Anfrage.
+- **Impressum und Datenschutz:** Die beiden Links in der Fußzeile gehören nicht zur Navigation und zeigen weiterhin auf Anker ohne Ziel. Ein Klick fügt der Adresse ein Fragment hinzu. Sie wurden nicht angeklickt. Wie beide Inhalte auf der einzigen Seite `/` erscheinen, ist ein offener Punkt ([DESIGN.md](../DESIGN.md), Abschnitt 10).
+- **Indexierung:** `dist/index.html` enthält `noindex, nofollow`, Titel und Beschreibung. Die Schritte zur Freigabe stehen in [docs/Konfiguration.md](./Konfiguration.md), Abschnitt 3.
+- **Grenzen der Prüfung:** Smartphone und Tablet wurden emuliert. Eine Stichprobe auf echten Geräten und mit Screenreadern steht noch aus.
+
+### 8.5 Abnahme wiederholen
+
+1. `bun ci` und `bun run build` ausführen. In `dist/index.html` prüfen, dass Profil, Projekte, Erfahrungen und Kontakt als Text im Startpunkt stehen.
+2. `dist/` mit einem lokalen Static-Server unter `127.0.0.1` ausliefern, der für unbekannte Pfade `404` liefert.
+3. Je Größe aus Abschnitt 8.1: Mit Tab durch die Navigation gehen, jeden Punkt mit Enter oder Leertaste wählen und nach jedem Wechsel Adresse und Verlauf prüfen. Unter „Erfahrungen“ eine Fähigkeit wählen und wieder „Alle“.
+4. Im Chat eine Beispielfrage stellen, ein Zitat öffnen und mit Escape schließen, eine freie Frage ohne Quelle senden, `/?zustand=fehler` mit „Erneut versuchen“ prüfen.
+5. In den Chrome-Entwicklerwerkzeugen unter „Einstellungen“ → „Debugger“ JavaScript deaktivieren und neu laden. Alle Bereiche stehen untereinander, die Adresse bleibt `/`, im Netzwerk-Tab erscheinen nur Dokument und Stylesheet.

@@ -4,13 +4,13 @@ Arbeitsanweisungen für Agents im Repository **HomePage**.
 
 ## 1. Projektkontext
 
-**HomePage** ist eine persönliche Website mit einer eigenständig gestalteten Chat-Oberfläche als Startseite. In der ersten Ausbaustufe wird die Oberfläche als statischer, klickbarer Prototyp mit Beispieldaten (Demo-Fragen, Demo-Antworten und Demo-Quellenkarten) umgesetzt. Ein echtes RAG-Backend, DSGVO-Prüfungen für echte Nutzerdaten und die konkrete CIS-Auswahl für das spätere Produktivhosting folgen in einer späteren Ausbaustufe.
+**HomePage** ist eine persönliche Website mit einer eigenständig gestalteten Chat-Oberfläche als Startseite. In der ersten Ausbaustufe wird die Oberfläche als statischer, klickbarer Prototyp mit Beispieldaten (Demo-Fragen, Demo-Antworten und Demo-Quellenkarten) umgesetzt. Sie ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`, deren Startseite der Build vorrendert. Ein echtes RAG-Backend, DSGVO-Prüfungen für echte Nutzerdaten und die konkrete CIS-Auswahl für das spätere Produktivhosting folgen in einer späteren Ausbaustufe.
 
 Verbindliche Ausgangsdokumente im Repository:
 - [README.md](./README.md) – Einstieg, lokale Befehle und Vorschau-Ablauf
-- [DESIGN.md](./DESIGN.md) – Verbindliche Gestaltungs-, Farb-, Typografie- und Layoutvorgaben einschließlich der Chat-Zustände
+- [DESIGN.md](./DESIGN.md) – Verbindliche Gestaltungs-, Farb-, Typografie- und Layoutvorgaben einschließlich der Chat-Zustände, der Erfahrungen und der Darstellung ohne JavaScript
 - [GUIDELINES.md](./GUIDELINES.md) – Verbindliche Entwicklungs-, Stil- und Inhaltsregeln
-- [docs/Konfiguration.md](./docs/Konfiguration.md) – Details zu Bun, TypeScript, Vercel und GitHub Actions
+- [docs/Konfiguration.md](./docs/Konfiguration.md) – Details zu Bun, Vorrendern, Indexierung, TypeScript, Vercel und GitHub Actions
 
 ## 2. Tech-Stack und Konfiguration
 
@@ -18,15 +18,17 @@ Belegter Stand laut `package.json`, `tsconfig.json`, `vercel.json` und `.github/
 - **Laufzeit / Paketmanager / Bundler:** Bun `1.4.5` (`packageManager: "bun@1.4.5"`)
 - **UI-Bibliothek:** React `19.3.1` und ReactDOM `19.3.1`
 - **Sprache:** TypeScript `6.0.3` mit `"strict": true` und `"noEmit": true`
+- **Statischer Build:** `bun build` bündelt nach `dist/`, danach rendert `scripts/prerender.mjs` die Startseite mit `react-dom/server` in `dist/index.html` vor. Im Browser übernimmt `hydrateRoot` das HTML.
 - **Vorschau-Deployment:** Statischer Build nach `dist/` für geschützte Vercel Previews; Produktionsbuilds auf Vercel werden über `ignoreCommand` übersprungen.
 
 ## 3. Verzeichnisstruktur und Grenzen
 
 Aktuelle Struktur im Repository:
 - `index.html` – HTML-Einstiegspunkt (`lang="de"`, `noindex, nofollow`, bindet `src/styles.css` und `src/main.tsx` ein)
-- `src/` – TypeScript-/React-Quellcode: Einstieg `src/main.tsx`, Oberfläche `src/App.tsx` und `src/components/`, Chat-Logik `src/chat.ts`, Beispieldaten `src/demoData.ts`, Stylesheet `src/styles.css`
+- `src/` – TypeScript-/React-Quellcode: Einstieg `src/main.tsx`, Vorrendern `src/staticPage.tsx`, Oberfläche `src/App.tsx` und `src/components/`, Chat-Logik `src/chat.ts`, Beispieldaten `src/demoData.ts`, Inhalte der Erfahrungen `src/experience.ts`, Stylesheet `src/styles.css`
 - `fonts/` – Lokal ausgelieferte Schriftdateien (`.woff2`) mit ihren OFL-Lizenztexten
 - `tests/` – Frontend-Tests und gemeinsame Test-Hilfen (`tests/dom.ts`)
+- `scripts/` – Build- und Prüfskripte (`scripts/prerender.mjs` für das Vorrendern, `scripts/check-coverage.mjs` für die Abdeckung)
 - `docs/` – Technische Dokumentation und Konfigurationsbeschreibungen
 - `.github/workflows/ci.yml` – GitHub-Actions-CI-Workflow
 - `dist/`, `coverage/`, `node_modules/`, `.vercel/` – Generierte bzw. lokale Verzeichnisse (in `.gitignore` ausgeschlossen)
@@ -73,6 +75,8 @@ Beschreibe Verhalten, Regeln und Begründungen immer direkt und aus sich heraus 
 ## 7. Offene Punkte (Stand: Prototyp-Phase)
 
 Folgende Themen sind noch nicht abschließend festgelegt und dürfen nicht eigenmächtig als gelöst angenommen werden:
-- Endgültige Formulierung des Seitentitels (die aktuelle Überschrift und der Dokumenttitel sind vorläufig)
+- Endgültige Formulierung des Seitentitels (die aktuelle Überschrift, der Dokumenttitel und die Beschreibung sind vorläufig)
+- Freigabe zur Indexierung: Bis zur Freigabe durch den Seitenverantwortlichen bleibt `noindex, nofollow` gesetzt
+- Freigegebene persönliche Angaben für Profil, Stationen, Arbeitsproben und Kontakt
 - Ausarbeitung der Datenschutzseite
 - Konkrete Auswahl der freigegebenen RAG-Datenquellen, DSGVO-Prüfung (inkl. Datenflüsse und Speicherdauer) und CIS-Vorgaben für das spätere Produktivhosting

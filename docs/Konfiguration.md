@@ -11,9 +11,9 @@ Das Projekt nutzt **Bun `1.4.5`** (`packageManager: "bun@1.4.5"`) als Paketmanag
 | `dev` | `bun ./index.html --port=4173 --host=127.0.0.1` | Startet den lokalen Entwicklungsserver unter `http://127.0.0.1:4173` |
 | `lint` | `bun --bun eslint src tests scripts` | Prüft Anwendungs- und Testcode mit der empfohlenen TypeScript-ESLint-Konfiguration |
 | `check` | `tsc --noEmit` | Führt die strenge TypeScript-Typprüfung ohne Dateiausgabe aus |
-| `test:frontend` | `bun test tests` | Testet Einstiegspunkt, Chat-Oberfläche, Demo-Zustände, Beispieldaten und Stylesheet-Regeln in Happy DOM |
+| `test:frontend` | `bun test tests` | Testet Einstiegspunkt, vorgerendertes HTML und dessen Übernahme durch React, Chat-Oberfläche, Navigation, Erfahrungen, Demo-Zustände, Beispieldaten und Stylesheet-Regeln in Happy DOM |
 | `coverage` | `bun run test:frontend --coverage && bun scripts/check-coverage.mjs` | Erzeugt `coverage/lcov.info` und prüft, dass alle ausführbaren Dateien unter `src/` enthalten sind und vollständige Zeilen-, Funktions- und, sofern ausgewiesen, Zweigabdeckung erreichen |
-| `build` | `bun build ./index.html --outdir=dist --minify --define 'process.env.NODE_ENV="production"'` | Erzeugt den minifizierten statischen Build im Verzeichnis `dist/` |
+| `build` | `bun build ./index.html --outdir=dist --minify --define 'process.env.NODE_ENV="production"' && bun scripts/prerender.mjs` | Erzeugt den minifizierten statischen Build im Verzeichnis `dist/` und rendert die Startseite in `dist/index.html` vor (Abschnitt 2) |
 
 Abhängigkeiten werden reproduzierbar anhand von `bun.lock` installiert:
 
@@ -21,14 +21,37 @@ Abhängigkeiten werden reproduzierbar anhand von `bun.lock` installiert:
 bun ci
 ```
 
-## 2. TypeScript (`tsconfig.json`)
+## 2. Statisches HTML und Single-Page-Anwendung
+
+Die Website ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`. Chat, Profil, Projekte, Erfahrungen und Kontakt sind Ansichten derselben Seite.
+
+- **Bündeln:** `bun build ./index.html` bündelt `src/main.tsx` und `src/styles.css` mit gehashten Dateinamen und schreibt `dist/index.html` mit leerem Startpunkt `<div id="root"></div>`.
+- **Vorrendern:** `scripts/prerender.mjs` ruft `renderStaticPage` aus `src/staticPage.tsx` auf. Die Funktion rendert die App mit `renderToString` aus `react-dom/server` und setzt das Markup in den Startpunkt von `dist/index.html` ein. Profil, Projekte, Erfahrungen und Kontakt stehen damit als Text im ausgelieferten HTML. Der Serverteil von React landet nicht im Browser-Bundle.
+- **Prüfung im Build:** Das Skript bricht ab, wenn `dist/` außer `index.html` ein weiteres HTML-Dokument enthält, und `renderStaticPage` bricht ab, wenn das Dokument nicht genau einen leeren Startpunkt hat.
+- **Übernahme im Browser:** `src/main.tsx` übernimmt vorhandenes Markup mit `hydrateRoot` und macht die Seite interaktiv. Ist der Startpunkt leer, wie beim Entwicklungsserver (`bun run dev`), rendert es mit `createRoot`. Was vom Browser abhängt, folgt erst nach der Übernahme, etwa der erzwungene Demo-Zustand aus `?zustand=` in der Fußzeile. Bis dahin ist das Eingabefeld gesperrt, damit das Formular nicht ohne Skript abgeschickt wird.
+- **Navigation:** Die Navigation wechselt nur den React-Zustand. Sie ändert weder Pfad noch Fragment und legt keine Einträge im Browserverlauf an. Nicht gewählte Ansichten blendet das Stylesheet mit `.view.off` aus.
+- **Ohne JavaScript:** Die Regel `@media (scripting: none)` in `src/styles.css` zeigt alle Ansichten untereinander auf einer normal scrollenden Seite. Navigation, Beispielfragen, Eingabefeld, „Im Chat fragen“ und die Fähigkeitsauswahl entfallen, weil sie JavaScript brauchen. Gestaltung siehe [DESIGN.md](../DESIGN.md), Abschnitt 9.
+- **Unabhängig vom Backend:** Build und Seite brauchen kein Backend und keinen Qdrant-Dienst. Es gibt beides derzeit nicht. Der Chat antwortet aus Demo-Daten im Browser.
+
+## 3. Indexierung und öffentliche Seiten-URL
+
+- **Testvorschau:** `index.html` setzt `<meta name="robots" content="noindex, nofollow">`. Das bleibt so, bis der Seitenverantwortliche die Indexierung freigibt. Ein Test prüft die Angabe.
+- **Seitentitel und Beschreibung:** `index.html` setzt `<title>` und `<meta name="description">`. Beide gelten auch im gebauten HTML. Der Titel bleibt vorläufig, siehe [DESIGN.md](../DESIGN.md), Abschnitt 10.
+- **Eine Seiten-URL:** Der Build enthält genau ein HTML-Dokument, `dist/index.html`, ausgeliefert unter `/`. Alle übrigen Dateien sind gehashte Assets. Es gibt keine weiteren Routen und keine Weiterleitung unbekannter Pfade auf `index.html`. Ein Server soll für andere Pfade `404` liefern, damit keine doppelten Seiten-URLs entstehen. `vercel.json` enthält deshalb keine Rewrites. Der Parameter `?zustand=` dient nur der Prüfung der Demo-Zustände.
+- **Bei der Freigabe zur Indexierung:**
+  1. In `index.html` die Angabe `noindex, nofollow` entfernen und den Test in `tests/homepage.test.ts` anpassen.
+  2. `<link rel="canonical">` mit der absoluten Adresse der Startseite unter der endgültigen Domain ergänzen. Damit zeigen auch Adressen mit `?zustand=` auf die Startseite.
+  3. Falls gewünscht, eine `robots.txt` und eine Sitemap ergänzen, die nur die Startseite nennt.
+  4. Den endgültigen Seitentitel und die Beschreibung festlegen.
+
+## 4. TypeScript (`tsconfig.json`)
 
 - **Ziel & Modulsystem:** `target: "ES2022"`, `lib: ["ES2022", "DOM"]`, `module: "ESNext"`, `moduleResolution: "Bundler"`
 - **JSX:** `react-jsx`
 - **Prüfung:** `strict: true`, `noEmit: true` (Typprüfung läuft über `tsc --noEmit`, das Bündeln übernimmt Bun)
 - **Geltungsbereich:** `include: ["src", "tests"]` mit Bun-Typen für den Testläufer
 
-## 3. Schriftarten (`fonts/`)
+## 5. Schriftarten (`fonts/`)
 
 Die Schriften `Space Grotesk`, `Manrope` und `JetBrains Mono` liegen als WOFF2-Dateien unter `fonts/` und werden in `src/styles.css` per `@font-face` mit relativen Pfaden eingebunden. Es gibt keine Verweise auf externe Font-CDNs.
 
@@ -36,7 +59,7 @@ Die Schriften `Space Grotesk`, `Manrope` und `JetBrains Mono` liegen als WOFF2-D
 - **Lizenz:** SIL Open Font License 1.1, Lizenztexte unter `fonts/OFL-*.txt`.
 - **Build:** Bun bettet Dateien unterhalb seiner Größengrenze beim Bündeln als `data:`-URL in das CSS ein. Die drei Schriften (22 bis 40 KB) landen deshalb im gehashten Stylesheet in `dist/` und werden mit ihm vom eigenen Server ausgeliefert. Zur Laufzeit gibt es keine weiteren Schriftanfragen.
 
-## 4. Git-Ignorierung (`.gitignore`)
+## 6. Git-Ignorierung (`.gitignore`)
 
 Folgende Verzeichnisse werden lokal erzeugt und sind von Git ausgeschlossen:
 - `node_modules/`
@@ -44,7 +67,7 @@ Folgende Verzeichnisse werden lokal erzeugt und sind von Git ausgeschlossen:
 - `coverage/`
 - `.vercel/`
 
-## 5. Continuous Integration (`.github/workflows/ci.yml`)
+## 7. Continuous Integration (`.github/workflows/ci.yml`)
 
 Der Workflow **CI** läuft bei jedem `push` und `pull_request` auf `ubuntu-latest` mit minimalen Rechten (`contents: read`):
 1. Repository auschecken (`actions/checkout@v4`)
@@ -52,9 +75,9 @@ Der Workflow **CI** läuft bei jedem `push` und `pull_request` auf `ubuntu-lates
 3. Abhängigkeiten installieren (`bun ci`)
 4. Linting und Typprüfung ausführen (`bun run lint`, `bun run check`)
 5. Frontend-Tests und Abdeckung prüfen (`bun run test:frontend`, `bun run coverage`)
-6. Statischen Build erzeugen (`bun run build`)
+6. Statischen Build mit vorgerenderter Startseite erzeugen (`bun run build`)
 
-## 6. Geschützte Testvorschau auf Vercel (`vercel.json`)
+## 8. Geschützte Testvorschau auf Vercel (`vercel.json`)
 
 Die eingecheckte Konfiguration in `vercel.json` (validiert gegen `https://openapi.vercel.sh/vercel.json`) richtet Vercel für reine Preview-Deployments ein. Die Vorschau auf Vercel ist derzeit zurückgestellt: Es gibt kein aktives Deployment und keine Vorschau-URL, Hosting wird separat entschieden. Die Datei bleibt als vorbereitete Konfiguration erhalten.
 
@@ -62,12 +85,13 @@ Die eingecheckte Konfiguration in `vercel.json` (validiert gegen `https://openap
 | :--- | :--- | :--- |
 | `framework` | `null` | Kein Framework-Preset; nutzt explizite Bun-Befehle |
 | `installCommand` | `bun ci` | Reproduzierbare Installation |
-| `buildCommand` | `bun run check && bun run build` | Typprüfung und statischer Build |
+| `buildCommand` | `bun run check && bun run build` | Typprüfung und statischer Build mit vorgerenderter Startseite |
 | `outputDirectory` | `dist` | Ausgabeverzeichnis für den statischen Build |
 | `ignoreCommand` | `test "$VERCEL_ENV" = production` | Überspringt Deployments im Produktionskontext (Exit-Code `0` bei `production`) |
 
 ### Betriebshinweise für die Testvorschau
 - In Vercel ausschließlich das private GitHub-Repository `gesus90/Homepage` freigeben.
 - Vor dem ersten Preview-Deployment unter **Deployment Protection** die **Vercel-Authentifizierung mit Standard Protection** aktivieren, damit Vorschauen nur für berechtigte Personen zugänglich sind.
-- `index.html` setzt `<meta name="robots" content="noindex, nofollow">`, damit Suchmaschinen die Vorschau nicht indexieren.
+- `index.html` setzt `<meta name="robots" content="noindex, nofollow">`, damit Suchmaschinen die Vorschau nicht indexieren (Abschnitt 3).
+- Es gibt keine Rewrites. Nur `/` liefert eine Seite, andere Pfade ergeben `404`.
 - Produktivhosting (z. B. eigener Server für ein späteres RAG-Backend), DSGVO- und CIS-Vorgaben sind nicht Teil dieser Vorschau-Konfiguration und werden separat festgelegt.

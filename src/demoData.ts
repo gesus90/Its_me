@@ -21,7 +21,8 @@ export interface DemoAnswer {
 }
 
 export type SectionId = "profil" | "projekte" | "kontakt";
-export type ViewId = "chat" | SectionId;
+/** Ansichten der Startseite. Alle liegen auf derselben Seite unter `/`; die Navigation wechselt nur die sichtbare Ansicht. */
+export type ViewId = "chat" | SectionId | "erfahrungen";
 
 export interface NavItem {
   id: ViewId;
@@ -42,6 +43,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "chat", label: "Chat" },
   { id: "profil", label: "Profil" },
   { id: "projekte", label: "Projekte" },
+  { id: "erfahrungen", label: "Erfahrungen" },
   { id: "kontakt", label: "Kontakt" },
 ];
 
@@ -122,10 +124,10 @@ const PROJECT_AUTOMATION: DemoSource = {
 const CONTACT: DemoSource = {
   id: "kontaktseite",
   category: "Kontakt",
-  title: "Kontaktseite (Beispiel)",
-  excerpt: "Kontaktwege erscheinen auf einer eigenen Seite.",
+  title: "Kontaktbereich (Beispiel)",
+  excerpt: "Kontaktwege erscheinen im Bereich Kontakt dieser Seite.",
   body: [
-    "Im Prototyp gibt es noch keine Kontaktdaten. Vorgesehen ist eine eigene Kontaktseite mit den bevorzugten Kontaktwegen.",
+    "Im Prototyp gibt es noch keine Kontaktdaten. Vorgesehen sind die bevorzugten Kontaktwege im Bereich Kontakt dieser Seite.",
     "Über den Chat werden keine Nachrichten verschickt.",
   ],
 };
@@ -160,7 +162,7 @@ export const DEMO_ANSWERS: DemoAnswer[] = [
     question: "Wie kann ich Kontakt aufnehmen?",
     keywords: ["kontakt", "erreich", "schreib", "mail", "nachricht"],
     paragraphs: [
-      "Kontakt läuft nicht über den Chat. Vorgesehen ist eine eigene Kontaktseite mit den bevorzugten Kontaktwegen [1].",
+      "Kontakt läuft nicht über den Chat. Vorgesehen sind die bevorzugten Kontaktwege im Bereich Kontakt dieser Seite [1].",
       "Der Chat speichert keine Eingaben und verschickt keine Nachrichten [2].",
     ],
     sources: [CONTACT, PRIVACY],
@@ -207,9 +209,9 @@ export const SECTIONS: Record<SectionId, SectionContent> = {
     id: "kontakt",
     eyebrow: "Kontakt · Beispieldaten",
     title: "Kontakt",
-    text: "Kontaktwege folgen auf einer eigenen Seite. Im Prototyp werden keine Nachrichten verschickt.",
+    text: "Bevorzugte Kontaktwege erscheinen in diesem Bereich, sobald sie freigegeben sind. Im Prototyp werden keine Nachrichten verschickt.",
     items: [
-      { title: "Kontaktseite", text: "Bevorzugte Kontaktwege erscheinen hier." },
+      { title: "Kontaktwege", text: "Bevorzugte Kontaktwege erscheinen hier." },
       { title: "Kein Versand", text: "Der Chat verschickt keine Nachrichten." },
       { title: "Datenschutz", text: "Kein Tracking und kein gespeicherter Verlauf." },
     ],

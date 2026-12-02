@@ -7,6 +7,7 @@ Einheitliche Entwicklungs-, Stil- und Dokumentationsrichtlinien für **HomePage*
 - **Klarheit vor Kürze:** Code und Dokumentation müssen für Menschen leicht lesbar und für Werkzeuge eindeutig prüfbar sein.
 - **Kleine, fokussierte Einheiten:** Funktionen, Komponenten und Dateien bleiben überschaubar und erfüllen genau eine Aufgabe.
 - **Keine versteckten Seiteneffekte:** Im Prototyp werden ausschließlich lokale Beispieldaten verwendet; es finden keine unerwarteten Netzwerkaufrufe, kein Tracking und keine persistente Speicherung von Chat-Eingaben statt.
+- **Eine Seiten-URL:** Neue Bereiche entstehen als Ansichten derselben Seite unter `/`, nicht als eigene Routen, Hash-Adressen oder weitere HTML-Dokumente. Inhalte, die ohne JavaScript lesbar sein sollen, gehören in das vorgerenderte HTML.
 - **Deutsch in UI und Doku:** Sichtbare Oberflächentexte sowie die Projekt- und Konfigurationsdokumentation werden auf Deutsch verfasst. Technische Bezeichner (Symbole, Dateinamen im Code, CSS-Variablen) folgen den üblichen englischen TypeScript-/Web-Konventionen.
 
 ## 2. TypeScript
@@ -49,7 +50,7 @@ Vor jedem Commit die Installation und die Projektprüfungen ausführen.
 2. `bun run lint` prüft Anwendungs- und Testcode.
 3. `bun run check` führt die TypeScript-Typprüfung aus.
 4. `bun run test:frontend` führt die Frontend-Tests aus. `bun run coverage` erstellt den LCOV-Bericht.
-5. `bun run build` erzeugt das statische Bundle in `dist/`.
+5. `bun run build` erzeugt das statische Bundle in `dist/` und rendert die Startseite in `dist/index.html` vor.
 6. Keine generierten Artefakte (`dist/`, `coverage/`, `node_modules/`, `.vercel/`) werden eingecheckt.
 
 ## 7. Verbot von Ticket- und Planungsreferenzen

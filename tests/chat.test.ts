@@ -9,6 +9,7 @@ import {
   type ChatMessage,
 } from "../src/chat";
 import { DEMO_ANSWERS, NAV_ITEMS, SECTIONS } from "../src/demoData";
+import { SKILLS, STATIONS, WORK_SAMPLES, WORK_STATUS_LABELS, blocksForSkill, skillLabel } from "../src/experience";
 
 function pendingReply(question: string, attempt = 1): AssistantMessage {
   return { id: "antwort-1", role: "assistant", question, status: "loading", attempt, answer: null };
@@ -77,16 +78,63 @@ describe("Beispieldaten", () => {
     }
   });
 
-  test("die Navigation nennt Chat, Profil, Projekte und Kontakt; jeder Bereich fragt eine vorhandene Demo-Frage", () => {
-    expect(NAV_ITEMS.map((item) => item.label)).toEqual(["Chat", "Profil", "Projekte", "Kontakt"]);
+  test("die Navigation nennt Chat, Profil, Projekte, Erfahrungen und Kontakt; jeder Bereich fragt eine vorhandene Demo-Frage", () => {
+    expect(NAV_ITEMS.map((item) => item.label)).toEqual(["Chat", "Profil", "Projekte", "Erfahrungen", "Kontakt"]);
     for (const section of Object.values(SECTIONS)) {
       expect(DEMO_ANSWERS.some((answer) => answer.question === section.question)).toBe(true);
     }
   });
 
+  test("verweisen nicht auf eine eigene Kontaktseite, weil Kontakt ein Bereich derselben Seite ist", () => {
+    expect(JSON.stringify({ DEMO_ANSWERS, SECTIONS })).not.toMatch(/eigene(n)? (Kontakt)?[Ss]eite/);
+  });
+
   test("enthalten keine Planungsnummern", () => {
-    const texts = JSON.stringify({ DEMO_ANSWERS, SECTIONS, NAV_ITEMS });
+    const texts = JSON.stringify({ DEMO_ANSWERS, SECTIONS, NAV_ITEMS, SKILLS, STATIONS, WORK_SAMPLES });
     expect(texts).not.toMatch(/\b[A-Z]{2,}[-_ ]?\d+\b/);
+  });
+});
+
+describe("Lebenslauf unter Erfahrungen", () => {
+  const blocks = WORK_SAMPLES.flatMap((sample) => sample.blocks);
+
+  test("jede Fähigkeit zeigt sich an mindestens einer Arbeitsprobe und jeder Abschnitt nennt nur bekannte Fähigkeiten", () => {
+    for (const skill of SKILLS) {
+      expect(blocks.some((block) => block.skills.includes(skill.id))).toBe(true);
+    }
+    for (const block of blocks) {
+      expect(block.skills.length).toBeGreaterThan(0);
+      for (const id of block.skills) expect(SKILLS.map((skill) => skill.id)).toContain(id);
+    }
+    expect(skillLabel("tests")).toBe("Tests und CI");
+    expect(() => skillLabel("unbekannt")).toThrow("Unbekannte Fähigkeit: unbekannt");
+  });
+
+  test("filtert die Abschnitte einer Arbeitsprobe nach Fähigkeit", () => {
+    const [homepage] = WORK_SAMPLES;
+    expect(blocksForSkill(homepage, null)).toBe(homepage.blocks);
+    expect(blocksForSkill(homepage, "tests").map((block) => block.id)).toEqual(["pruefung"]);
+    expect(blocksForSkill(homepage, "datenschutz").map((block) => block.id)).toEqual(["spa", "backend", "rag"]);
+  });
+
+  test("die HomePage ist die erste Arbeitsprobe und trennt den tatsächlichen Stand der Qdrant-Anbindung von geplanten RAG-Funktionen", () => {
+    expect(WORK_SAMPLES[0].title).toBe("HomePage");
+    expect(Object.keys(WORK_STATUS_LABELS)).toEqual(["umgesetzt", "offen", "geplant"]);
+    const done = blocks.filter((block) => block.status === "umgesetzt");
+    expect(done.map((block) => block.id)).toEqual(["oberflaeche", "spa", "pruefung"]);
+    // Was als umgesetzt gilt, darf weder Qdrant noch Suche oder Modellantworten als verfügbar darstellen.
+    for (const block of done) expect(block.paragraphs.join(" ")).not.toMatch(/Qdrant|Vektor|RAG|Modellantwort/);
+    const backend = blocks.find((block) => block.id === "backend");
+    expect(backend?.status).toBe("offen");
+    expect(backend?.paragraphs[0]).toStartWith("Stand: Es gibt noch kein Backend und keine Verbindung zu Qdrant.");
+    expect(backend?.paragraphs[1]).toStartWith("Vorgesehen:");
+    expect(blocks.find((block) => block.id === "rag")?.status).toBe("geplant");
+  });
+
+  test("Stationen bleiben als Platzhalter gekennzeichnet, solange keine persönlichen Angaben freigegeben sind", () => {
+    expect(STATIONS).toHaveLength(1);
+    expect(STATIONS[0].period).toBe("Platzhalter");
+    expect(JSON.stringify({ STATIONS, WORK_SAMPLES })).not.toMatch(/@|\+?\d[\d /-]{6,}/);
   });
 });
 
@@ -129,6 +177,18 @@ describe("Auslieferung ohne Tracking und fremde Server", () => {
     expect(css).toContain("@container app (max-width: 1023px)");
     expect(css).toContain("@container app (max-width: 559px)");
     expect(css).not.toMatch(/@media[^{]*(min|max)-width/);
+  });
+
+  test("alle Ansichten stehen im HTML; ohne JavaScript sind sie untereinander lesbar und nur Skript-Bedienelemente entfallen", async () => {
+    const css = await Bun.file(new URL("../src/styles.css", import.meta.url)).text();
+    expect(css).toContain(".view.off {\n  display: none;\n}");
+    const noScript = css.slice(css.indexOf("@media (scripting: none) {"));
+    expect(noScript.length).toBeGreaterThan(0);
+    expect(noScript).toContain(".view.off,\n  .nojs {\n    display: block;\n  }");
+    expect(noScript).toMatch(/\.top,\n {2}\.sug,\n {2}\.hint,\n {2}\.cm,\n {2}\.ask,\n {2}\.skills,\n {2}\.skill-hint \{\n {4}display: none;/);
+    expect(noScript).toContain(".scroll {\n    overflow: visible;\n  }");
+    expect(css).toContain(".nojs {\n  display: none;\n}");
+    expect(css).toContain("@container app (max-width: 359px)");
   });
 
   test("die Zustandsfarben stehen als Dark-Mode-Tokens bereit", async () => {

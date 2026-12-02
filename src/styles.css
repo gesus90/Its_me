@@ -214,18 +214,27 @@ h2 {
   padding: 16px 24px 8px;
 }
 
+.nav {
+  max-width: 100%;
+}
+
 .nav ul {
   display: flex;
   gap: 4px;
+  max-width: 100%;
   margin: 0;
   padding: 4px;
   list-style: none;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
+  /* Reicht die Breite in sehr schmalen Fenstern nicht für alle Punkte, lässt sich die Kapsel seitlich wischen, statt umzubrechen. */
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .nav button {
+  flex: none;
   height: 36px;
   padding: 0 16px;
   border: 0;
@@ -238,6 +247,11 @@ h2 {
 
 .nav button:hover {
   color: var(--fg);
+}
+
+/* Innenliegender Fokusrahmen, weil die Kapsel überstehende Ränder abschneidet. */
+.nav button:focus-visible {
+  outline-offset: -2px;
 }
 
 .nav button[aria-current="page"] {
@@ -271,10 +285,29 @@ h2 {
   margin: 0 auto;
 }
 
+/* Ansichten: Alle stehen im HTML, mit JavaScript ist nur die gewählte sichtbar. */
+.view.off {
+  display: none;
+}
+
 /* Startansicht und Bereiche */
 .hero,
 .sec {
   padding: clamp(24px, 9vh, 96px) 0 32px;
+}
+
+/* Inhalte nur für die Darstellung ohne JavaScript; mit JavaScript übernehmen interaktive Elemente ihre Aufgabe. */
+.nojs {
+  display: none;
+}
+
+.note {
+  max-width: 600px;
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
 }
 
 .eyebrow {
@@ -488,6 +521,119 @@ h2 {
   height: 6px;
   border-radius: 999px;
   background: var(--success);
+}
+
+/* Erfahrungen: interaktiver Lebenslauf (DESIGN.md, Abschnitt 8) */
+.sub {
+  margin: 40px 0 14px;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.stations,
+.samples {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.skill {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--mfg);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.skill:hover {
+  border-color: var(--bs);
+  color: var(--fg);
+}
+
+.skill[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--ps);
+  color: var(--fg);
+}
+
+.skill-hint,
+.skill-list,
+.more {
+  margin: 12px 0 0;
+  color: var(--mfg);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.sample {
+  padding: 18px 20px 6px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.sample h3 {
+  margin: 6px 0 8px;
+  font: 700 22px/28px var(--font-display);
+}
+
+.sample > .ex {
+  margin: 0;
+  color: var(--mfg);
+}
+
+.blk {
+  margin-top: 16px;
+  padding: 16px 0 6px;
+  border-top: 1px solid var(--border);
+}
+
+.blk h4 {
+  margin: 0;
+  font: 700 16px/22px var(--font-display);
+}
+
+.blk p {
+  margin: 0 0 10px;
+}
+
+.blk .tag {
+  margin: 2px 0 8px;
+}
+
+/* Der Stand steht immer als Text im Tag; die Farbe hebt ihn nur zusätzlich hervor. */
+.blk.umgesetzt .tag {
+  color: var(--success);
+}
+
+.blk.geplant .tag {
+  color: var(--ph);
+}
+
+.uses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.use {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--mfg);
+  font: 500 11px/18px var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 /* Zustände „Lädt“, „Keine passende Quelle“ und „Fehler“ (DESIGN.md, Abschnitt 6) */
@@ -920,7 +1066,7 @@ h2 {
   }
 
   .nav button {
-    padding: 0 12px;
+    padding: 0 9px;
     font-size: 13px;
   }
 
@@ -979,5 +1125,53 @@ h2 {
 
   .pf {
     padding: 12px 16px 16px;
+  }
+
+  .sample {
+    padding: 14px 16px 4px;
+  }
+}
+
+/* Sehr schmale Fenster wie ein Drittel-Splitscreen (320px): Alle fünf Navigationspunkte bleiben ohne Wischen sichtbar. */
+@container app (max-width: 359px) {
+  .nav ul {
+    gap: 0;
+  }
+
+  .nav button {
+    padding: 0 5px;
+    font-size: 12px;
+  }
+}
+
+/* Ohne JavaScript (DESIGN.md, Abschnitt 9): Alle Ansichten stehen untereinander auf einer normal scrollenden Seite.
+   Bedienelemente, die nur mit JavaScript funktionieren, entfallen. Nichts davon ändert die Adresse. */
+@media (scripting: none) {
+  .app,
+  .frame {
+    height: auto;
+  }
+
+  .scroll {
+    overflow: visible;
+  }
+
+  .view.off,
+  .nojs {
+    display: block;
+  }
+
+  .view + .view {
+    border-top: 1px solid var(--border);
+  }
+
+  .top,
+  .sug,
+  .hint,
+  .cm,
+  .ask,
+  .skills,
+  .skill-hint {
+    display: none;
   }
 }

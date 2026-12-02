@@ -27,6 +27,7 @@ export function ChatView({ messages, busy, activeSource, onAsk, onRetry, onOpenS
           Frag mich, <span className="spec">was du wissen möchtest.</span>
         </h1>
         <p className="lead">Diese Startseite antwortet als Chat. Im Prototyp stammen Fragen, Antworten und Quellen aus Beispieldaten.</p>
+        <p className="nojs note">Der Chat braucht JavaScript. Profil, Projekte, Erfahrungen und Kontakt stehen weiter unten auf dieser Seite.</p>
         <Suggestions title="Beispielfragen" answers={DEMO_ANSWERS.slice(0, 3)} onAsk={onAsk} />
       </section>
     );

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import type { DemoMode } from "../src/chat";
-import { buttonByText, click, element, registerDom, typeInto, unregisterDom, wait } from "./dom";
+import { START_URL, buttonByText, click, element, registerDom, typeInto, unregisterDom, visibleView, wait } from "./dom";
 
 let root: Root | null = null;
 
@@ -46,8 +46,16 @@ describe("Startansicht", () => {
     expect(header.children).toHaveLength(1);
     expect(header.firstElementChild?.tagName).toBe("NAV");
     const navButtons = Array.from(header.querySelectorAll("button"));
-    expect(navButtons.map((button) => button.textContent)).toEqual(["Chat", "Profil", "Projekte", "Kontakt"]);
+    expect(navButtons.map((button) => button.textContent)).toEqual(["Chat", "Profil", "Projekte", "Erfahrungen", "Kontakt"]);
     expect(navButtons.filter((button) => button.getAttribute("aria-current") === "page").map((button) => button.textContent)).toEqual(["Chat"]);
+    expect(Array.from(container.querySelectorAll(".view")).map((view) => [view.getAttribute("data-view"), view.className])).toEqual([
+      ["chat", "view"],
+      ["profil", "view off"],
+      ["projekte", "view off"],
+      ["erfahrungen", "view off"],
+      ["kontakt", "view off"],
+    ]);
+    expect(visibleView(container).getAttribute("data-view")).toBe("chat");
 
     expect(element(container, "h1").textContent).toBe("Frag mich, was du wissen möchtest.");
     expect(element(container, ".hero .eyebrow").textContent).toContain("Demo");
@@ -148,7 +156,7 @@ describe("Chat mit Demo-Antworten", () => {
     await click(send);
     await wait();
     expect(lastReply(container).className).toContain("answer");
-    expect(element(lastReply(container), ".sc b").textContent).toBe("Kontaktseite (Beispiel)");
+    expect(element(lastReply(container), ".sc b").textContent).toBe("Kontaktbereich (Beispiel)");
   });
 });
 
@@ -253,36 +261,162 @@ describe("Prüfbare Demo-Zustände", () => {
 });
 
 describe("Navigation", () => {
-  test("Profil, Projekte und Kontakt zeigen Demo-Bereiche, aus denen sich im Chat fragen lässt", async () => {
+  test("Profil, Projekte, Erfahrungen und Kontakt wechseln innerhalb derselben Seite, aus jedem Bereich lässt sich im Chat fragen", async () => {
     const container = await renderApp("normal", 30);
     const nav = element(container, "nav");
 
-    for (const [label, cards] of [
-      ["Profil", ["Werdegang", "Schwerpunkte", "Aktuell"]],
-      ["Projekte", ["HomePage", "Beispielprojekt Web", "Beispielprojekt Automatisierung"]],
-      ["Kontakt", ["Kontaktseite", "Kein Versand", "Datenschutz"]],
+    for (const [label, view, cards] of [
+      ["Profil", "profil", ["Werdegang", "Schwerpunkte", "Aktuell"]],
+      ["Projekte", "projekte", ["HomePage", "Beispielprojekt Web", "Beispielprojekt Automatisierung"]],
+      ["Erfahrungen", "erfahrungen", ["Stationen folgen"]],
+      ["Kontakt", "kontakt", ["Kontaktwege", "Kein Versand", "Datenschutz"]],
     ] as const) {
       await click(buttonByText(nav, label));
       expect(buttonByText(nav, label).getAttribute("aria-current")).toBe("page");
       expect(buttonByText(nav, "Chat").getAttribute("aria-current")).toBeNull();
-      expect(element(container, ".sec h1").textContent).toBe(label);
-      expect(Array.from(container.querySelectorAll(".sec .sc b")).map((title) => title.textContent)).toEqual([...cards]);
+      const shown = visibleView(container);
+      expect(shown.getAttribute("data-view")).toBe(view);
+      expect(element(shown, ".sec h1").textContent).toBe(label);
+      expect(Array.from(shown.querySelectorAll(".sc b")).map((title) => title.textContent)).toEqual([...cards]);
     }
 
-    await click(element(container, ".sec .ask"));
+    await click(element(visibleView(container), ".ask"));
     expect(buttonByText(nav, "Chat").getAttribute("aria-current")).toBe("page");
     expect(element(container, ".u").textContent).toBe("Wie kann ich Kontakt aufnehmen?");
 
     await click(buttonByText(nav, "Profil"));
-    expect(element<HTMLButtonElement>(container, ".sec .ask").disabled).toBe(true);
+    expect(element<HTMLButtonElement>(visibleView(container), ".ask").disabled).toBe(true);
     await wait(60);
-    expect(element<HTMLButtonElement>(container, ".sec .ask").disabled).toBe(false);
+    expect(element<HTMLButtonElement>(visibleView(container), ".ask").disabled).toBe(false);
 
     await click(buttonByText(nav, "Chat"));
+    expect(visibleView(container).querySelector(".log")).not.toBeNull();
     await click(element(lastReply(container), ".sc"));
     expect(container.querySelector(".pn")).not.toBeNull();
     await click(buttonByText(nav, "Projekte"));
     expect(container.querySelector(".pn")).toBeNull();
+  });
+
+  test("die Adresse bleibt bei jedem Wechsel unverändert und es entstehen keine Verlaufseinträge", async () => {
+    const pushState = spyOn(history, "pushState");
+    const replaceState = spyOn(history, "replaceState");
+    const container = await renderApp();
+    const nav = element(container, "nav");
+    const entries = history.length;
+
+    for (const label of ["Profil", "Projekte", "Erfahrungen", "Kontakt", "Chat"]) {
+      await click(buttonByText(nav, label));
+      expect(location.href).toBe(START_URL);
+    }
+    await click(buttonByText(nav, "Erfahrungen"));
+    await click(element(visibleView(container), ".ask"));
+    await wait();
+
+    expect(location.href).toBe(START_URL);
+    expect(location.hash).toBe("");
+    expect(history.length).toBe(entries);
+    expect(pushState).not.toHaveBeenCalled();
+    expect(replaceState).not.toHaveBeenCalled();
+    pushState.mockRestore();
+    replaceState.mockRestore();
+  });
+
+  test("die Navigationspunkte sind Schaltflächen in der Tab-Reihenfolge und behalten nach dem Wechsel den Fokus", async () => {
+    const container = await renderApp();
+    const buttons = Array.from(element(container, "nav").querySelectorAll<HTMLButtonElement>("button"));
+
+    for (const button of buttons) {
+      expect(button.getAttribute("type")).toBe("button");
+      expect(button.tabIndex).toBe(0);
+      expect(button.disabled).toBe(false);
+    }
+    expect(element(container, "nav").querySelectorAll("a")).toHaveLength(0);
+
+    const experience = buttonByText(element(container, "nav"), "Erfahrungen");
+    experience.focus();
+    await click(experience);
+    expect(document.activeElement === experience).toBe(true);
+    expect(visibleView(container).getAttribute("data-view")).toBe("erfahrungen");
+  });
+
+  test("ein Bereich beginnt oben, der Chat springt zur letzten Frage zurück", async () => {
+    const container = await renderApp();
+    const scroller = element(container, ".scroll");
+    await askChip(container, "Wer steckt hinter dieser Seite?");
+    await wait();
+
+    scroller.scrollTop = 480;
+    await click(buttonByText(element(container, "nav"), "Erfahrungen"));
+    expect(scroller.scrollTop).toBe(0);
+
+    await click(buttonByText(element(container, "nav"), "Chat"));
+    expect(scroller.scrollTop).toBe(element(container, ".u").offsetTop - 12);
+  });
+});
+
+describe("Erfahrungen", () => {
+  async function openExperience() {
+    const container = await renderApp("normal", 0);
+    await click(buttonByText(element(container, "nav"), "Erfahrungen"));
+    return { container, view: visibleView(container) };
+  }
+
+  function blockTitles(view: HTMLElement) {
+    return Array.from(view.querySelectorAll(".blk h4")).map((title) => title.textContent);
+  }
+
+  test("zeigt Stationen, Fähigkeiten und die HomePage als erste Arbeitsprobe mit unterschiedenem Stand", async () => {
+    const { view } = await openExperience();
+
+    expect(Array.from(view.querySelectorAll("h2")).map((title) => title.textContent)).toEqual(["Stationen", "Fähigkeiten", "Arbeitsproben"]);
+    expect(element(view, ".stations .cat").textContent).toBe("Platzhalter");
+    expect(element(view, ".sample h3").textContent).toBe("HomePage");
+    expect(element(view, ".sample .cat").textContent).toBe("Arbeitsprobe 1 · Diese Website");
+    expect(blockTitles(view)).toEqual(["Chat-Oberfläche", "Aufbau der Single-Page-Anwendung", "Serverseitige Anbindung", "RAG-Funktionen", "Prüfung"]);
+    expect(Array.from(view.querySelectorAll(".blk")).map((block) => [block.className, element(block, ".tag").textContent])).toEqual([
+      ["blk umgesetzt", "Umgesetzt und geprüft"],
+      ["blk umgesetzt", "Umgesetzt und geprüft"],
+      ["blk offen", "Noch nicht umgesetzt"],
+      ["blk geplant", "Geplant"],
+      ["blk umgesetzt", "Umgesetzt und geprüft"],
+    ]);
+    const backend = element(view, ".blk.offen");
+    expect(backend.textContent).toContain("Stand: Es gibt noch kein Backend und keine Verbindung zu Qdrant.");
+    expect(backend.textContent).toContain("Der Browser greift nie direkt auf Qdrant zu.");
+    expect(element(view, ".blk.geplant").textContent).toContain("Suche und Modellantworten sind noch nicht verfügbar");
+    expect(element(view, ".blk .uses").textContent).toBe("Fähigkeiten: React und TypeScriptResponsive GestaltungBarrierefreiheit");
+  });
+
+  test("eine Fähigkeit blendet nur die Abschnitte ein, die sie belegen, und lässt sich wieder abwählen", async () => {
+    const { container, view } = await openExperience();
+    const skills = element(view, ".skills");
+    const hint = element(view, ".skill-hint");
+    expect(skills.getAttribute("role")).toBe("group");
+    expect(hint.getAttribute("aria-live")).toBe("polite");
+    expect(buttonByText(skills, "Alle").getAttribute("aria-pressed")).toBe("true");
+
+    await click(buttonByText(skills, "Tests und CI"));
+    expect(buttonByText(skills, "Tests und CI").getAttribute("aria-pressed")).toBe("true");
+    expect(buttonByText(skills, "Alle").getAttribute("aria-pressed")).toBe("false");
+    expect(blockTitles(view)).toEqual(["Prüfung"]);
+    expect(hint.textContent).toBe("„Tests und CI“ zeigt sich in 1 Abschnitt der Arbeitsproben.");
+
+    await click(buttonByText(skills, "Architektur"));
+    expect(blockTitles(view)).toEqual(["Aufbau der Single-Page-Anwendung", "Serverseitige Anbindung", "RAG-Funktionen"]);
+    expect(hint.textContent).toBe("„Architektur“ zeigt sich in 3 Abschnitten der Arbeitsproben.");
+
+    await click(buttonByText(skills, "Architektur"));
+    expect(blockTitles(view)).toHaveLength(5);
+    expect(buttonByText(skills, "Alle").getAttribute("aria-pressed")).toBe("true");
+
+    await click(buttonByText(skills, "Datenschutz"));
+    await click(buttonByText(skills, "Alle"));
+    expect(blockTitles(view)).toHaveLength(5);
+    expect(hint.textContent).toBe("Wähle eine Fähigkeit, um nur die Abschnitte der Arbeitsproben zu sehen, die sie belegen.");
+
+    await click(element(view, ".ask"));
+    expect(visibleView(container).getAttribute("data-view")).toBe("chat");
+    expect(element(container, ".u").textContent).toBe("Woran arbeitest du gerade?");
   });
 });
 

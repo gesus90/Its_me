@@ -5,9 +5,13 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
 }
 
-/** Stellt für einen Test ein frisches Happy-DOM-Dokument bereit. */
+/** Adresse der lokalen Vorschau; die Startseite ist die einzige Seiten-URL. */
+export const START_URL = "http://127.0.0.1:4173/";
+
+/** Stellt für einen Test ein frisches Happy-DOM-Dokument unter der Adresse der Startseite bereit. */
 export function registerDom() {
-  GlobalRegistrator.register();
+  // Stylesheet und Skript aus index.html lädt Happy DOM nicht; das gilt als geladen statt als Fehler in der Ausgabe.
+  GlobalRegistrator.register({ url: START_URL, settings: { handleDisabledFileLoadingAsSuccess: true } });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 }
 
@@ -20,6 +24,13 @@ export function element<T extends Element = HTMLElement>(scope: ParentNode, sele
   const found = scope.querySelector<T>(selector);
   if (found === null) throw new Error(`Element nicht gefunden: ${selector}`);
   return found;
+}
+
+/** Die aktuell gewählte Ansicht; alle übrigen stehen ausgeblendet im selben Dokument. */
+export function visibleView(scope: ParentNode): HTMLElement {
+  const views = Array.from(scope.querySelectorAll<HTMLElement>(".view")).filter((view) => !view.classList.contains("off"));
+  if (views.length !== 1) throw new Error(`Erwartet genau eine sichtbare Ansicht, gefunden: ${views.length}`);
+  return views[0];
 }
 
 export function buttonByText(scope: ParentNode, text: string): HTMLButtonElement {

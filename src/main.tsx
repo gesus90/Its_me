@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
 import { App } from "./App";
 import { readDemoMode } from "./chat";
 
@@ -10,11 +10,19 @@ export function mountHomePage() {
     throw new Error("Der Startpunkt der Startseite fehlt.");
   }
 
-  createRoot(root).render(
+  const app = (
     <StrictMode>
       <App demoMode={readDemoMode(window.location.search)} />
-    </StrictMode>,
+    </StrictMode>
   );
+
+  // Der Build liefert die Startseite vorgerendert aus; React übernimmt dieses HTML, statt es neu aufzubauen.
+  // Der Entwicklungsserver liefert einen leeren Startpunkt, dort rendert React die Seite selbst.
+  if (root.firstElementChild === null) {
+    createRoot(root).render(app);
+  } else {
+    hydrateRoot(root, app);
+  }
 }
 
 mountHomePage();
