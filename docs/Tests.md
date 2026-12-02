@@ -9,7 +9,7 @@ Teststufen, Befehle, Abdeckung je Bereich, Messgrenzen, begründete Ausnahmen un
 | Unit- und Komponententests | `bun run test:frontend` | Chat-Logik, Beispieldaten, Erfahrungen, Komponenten, Navigation, Demo-Zustände, Vorrendern, Übernahme durch React, Schriften, Stylesheet-Regeln, Unabhängigkeit vom Backend | `bun test` mit Happy DOM, Dateien unter `tests/` |
 | Abdeckung | `bun run coverage` | Bun-eigene Zeilen- und Funktionsabdeckung und getrennte Messung von Frontend und Backend mit Anweisungen, Verzweigungen, Funktionen und Zeilen (Abschnitt 2) | wie Unit- und Komponententests |
 | Build | `bun run build` | Statischer Build mit vorgerenderter Startseite, bricht bei weiteren HTML-Dokumenten oder fehlenden Schriftdateien ab | Bun |
-| Browser-E2E | `bun run test:e2e` | Wichtigste Nutzerwege im gebauten Stand auf vier Zielgrößen (Abschnitt 4) | Playwright mit Chromium gegen `bun run preview` unter `http://127.0.0.1:4174` |
+| Browser-E2E | `bun run test:e2e` | Wichtigste Nutzerwege, Schriften und Titelverlauf im gebauten Stand auf vier Zielgrößen (Abschnitt 4) | Playwright mit Chromium gegen `bun run preview` unter `http://127.0.0.1:4174` |
 | Integration | – | Noch keine, es gibt keinen Backend-Code (Abschnitt 5) | – |
 
 Unit-, Komponenten-, Abdeckungs- und Build-Prüfungen laufen lokal vor jedem Commit und in der CI bei jedem Push und Pull Request. Die Browser-E2E laufen in der CI ebenfalls bei jedem Push und Pull Request, lokal bei jeder Änderung an der Oberfläche.
@@ -76,6 +76,7 @@ Im Anwendungscode gibt es keine Ausnahmen und keine `istanbul ignore`-Kommentare
 | Fehlerzustände | `?zustand=fehler` mit „Erneut versuchen“ und Fokus im Eingabefeld, `?zustand=keine-quelle` mit weiteren Fragen, `?zustand=laden` mit gesperrtem Senden und gesperrtem „Im Chat fragen“ |
 | Reduzierte Bewegung | Mit `prefers-reduced-motion: reduce` stehen Farbflächen, Ladepunkte und Textcursor still, ohne Einschränkung laufen ihre Animationen |
 | Ohne JavaScript | Alle fünf Ansichten untereinander sichtbar, Navigation und Eingabefeld entfallen, Hinweis zum Chat sichtbar |
+| Schriften | Nur die beiden Schriftdateien `Outfit-<Hash>.woff2` und `GeistMono-<Hash>.woff2` vom eigenen Build, `document.fonts` meldet nur Outfit und Geist Mono als geladen. Titel, Verlaufswort, Untertitel, Beispielfragen, Navigation und Datenschutzsatz werden in Outfit gezeichnet, Hinweis-Pillen, Kategorien und Fußzeilenlinks in Geist Mono (`CSS.getPlatformFontsForNode`). Ein Testtitel mit „Jägy Öüß“ als Verlaufswort hat mit Verlauf dieselbe oberste und unterste Tintenzeile wie einfarbig. Bei zurückgehaltenen Schriftdateien behalten Kapsel, Pillen, Titel, Untertitel, Beispielfragen, Eingabefeld und Fußzeile beim Wechsel von der Ersatzschrift zu Outfit Lage und Höhe. Ohne lokale Ersatzschrift auf dem Gerät entfällt dieser letzte Test |
 
 In jedem Test gelten außerdem:
 - **Isolation:** Jede Anfrage an eine andere Adresse als den lokalen Build wird abgebrochen und lässt den Test scheitern.

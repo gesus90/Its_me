@@ -277,6 +277,165 @@ test.describe("Fehlerzustände", () => {
   });
 });
 
+/** Testtitel mit hohen Umlauten, ß und Unterlängen, auch im Verlaufswort. */
+const GLYPH_TITLE = 'Frag <span class="spec">Jägy Öüß</span>, was du wissen möchtest: Größe, Typ, Übung, Äpfel.';
+
+/** Erste und letzte Pixelzeile eines Bildausschnitts, die sich vom Hintergrundbild unterscheidet (−1, wenn keine). */
+async function inkExtent(page: Page, background: Buffer, shot: Buffer) {
+  return page.evaluate(
+    async ([backgroundData, shotData]) => {
+      const pixels = async (data: string) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+        const context = new OffscreenCanvas(image.width, image.height).getContext("2d");
+        if (context === null) throw new Error("Kein 2D-Kontext");
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height);
+      };
+      const [base, ink] = await Promise.all([pixels(backgroundData), pixels(shotData)]);
+      const rows: number[] = [];
+      for (let y = 0; y < ink.height; y += 1) {
+        for (let x = 0; x < ink.width; x += 1) {
+          const index = (y * ink.width + x) * 4;
+          const difference = Math.max(...[0, 1, 2].map((channel) => Math.abs(ink.data[index + channel] - base.data[index + channel])));
+          if (difference >= 16) {
+            rows.push(y);
+            break;
+          }
+        }
+      }
+      return { first: rows.length === 0 ? -1 : rows[0], last: rows.length === 0 ? -1 : rows[rows.length - 1] };
+    },
+    [background.toString("base64"), shot.toString("base64")],
+  );
+}
+
+test.describe("Schriften", () => {
+  // Stillstehende Farbflächen, damit sich der Hintergrund zwischen den Aufnahmen nicht ändert.
+  test.use({ reducedMotion: "reduce" });
+
+  test("nur Outfit und Geist Mono kommen aus dem eigenen Build und zeichnen Titel, Text und Etiketten", async ({ page, baseURL }) => {
+    const fonts: string[] = [];
+    page.on("request", (request) => {
+      if (request.resourceType() === "font") fonts.push(request.url());
+    });
+    await openHomePage(page);
+    await page.evaluate(() => document.fonts.ready);
+
+    expect(fonts.every((url) => url.startsWith(`${baseURL}/`))).toBe(true);
+    expect(fonts.map((url) => new URL(url).pathname.replace(/-[a-z0-9]+\.woff2$/, ".woff2")).sort()).toEqual(["/GeistMono.woff2", "/Outfit.woff2"]);
+    // Die auf Outfit angepasste Ersatzschrift kommt nur über local() vom Gerät und wird nicht geladen.
+    const webfonts = await page.evaluate(() =>
+      Array.from(document.fonts)
+        .filter((face) => face.status === "loaded" && face.family !== "Outfit Fallback")
+        .map((face) => `${face.family} ${face.weight}`),
+    );
+    expect(webfonts.sort()).toEqual(["Geist Mono 400 600", "Outfit 400 700"]);
+
+    // Tatsächlich gezeichnete Schriften je Element, nicht nur der berechnete Schriftstapel.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("DOM.enable");
+    await cdp.send("CSS.enable");
+    const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
+    const rendered = async (selector: string) => {
+      const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+      const { fonts: used } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+      return used.map((font) => (font.isCustomFont ? font.familyName : `${font.familyName} (Systemschrift)`));
+    };
+    for (const selector of [".hero h1", ".hero h1 .spec", ".hero .lead", ".chip .q", ".nav button", ".privacy"]) {
+      expect(await rendered(selector), selector).toEqual(["Outfit"]);
+    }
+    for (const selector of [".pill", ".chip .cat", ".foot a"]) {
+      expect(await rendered(selector), selector).toEqual(["Geist Mono"]);
+    }
+    await expect(page.locator(".hero h1")).toHaveCSS("font-weight", "600");
+    for (const label of await page.locator(".chip .cat").all()) await expect(label).toHaveCSS("text-transform", "uppercase");
+  });
+
+  test("der Titel zeigt Umlaute, ß und Unterlängen vollständig, auch im Verlaufswort", async ({ page }) => {
+    await openHomePage(page);
+    await page.evaluate(() => document.fonts.ready);
+    const title = page.locator(".hero h1");
+    await title.evaluate((element, markup) => {
+      element.innerHTML = markup;
+    }, GLYPH_TITLE);
+    await title.scrollIntoViewIfNeeded();
+    const box = await title.boundingBox();
+    if (box === null) throw new Error("Der Titel ist nicht sichtbar.");
+    // Etwas Rand um den Titel, damit auch Tinte außerhalb seiner Box in der Aufnahme liegt.
+    const clip = { x: box.x, y: box.y - 16, width: box.width, height: box.height + 32 };
+    const mode = await page.addStyleTag({ content: "/* Darstellung für die Aufnahmen */" });
+    const shot = async (css: string) => {
+      await mode.evaluate((style, text) => {
+        style.textContent = text;
+      }, css);
+      return page.screenshot({ clip, animations: "disabled", caret: "hide" });
+    };
+
+    // Nur das Verlaufswort ist sichtbar: einmal mit Verlauf, einmal einfarbig. Fehlt dem Verlauf oben oder unten Tinte, die
+    // das einfarbige Wort hat, schneidet die Verlaufsfläche Umlautpunkte oder Unterlängen ab.
+    const hidden = ".hero h1 { color: transparent; }";
+    const background = await shot(`${hidden} .hero h1 .spec { background: none; }`);
+    const gradient = await shot(hidden);
+    const solid = await shot(`${hidden} .hero h1 .spec { background: none; -webkit-text-fill-color: #fff; }`);
+    const reference = await inkExtent(page, background, solid);
+    const drawn = await inkExtent(page, background, gradient);
+    expect(reference.first).toBeGreaterThan(0);
+    expect(Math.abs(drawn.first - reference.first)).toBeLessThanOrEqual(1);
+    expect(Math.abs(drawn.last - reference.last)).toBeLessThanOrEqual(1);
+
+    // Der ganze Titel liegt mit Rand innerhalb der Aufnahme, oben und unten wird nichts abgeschnitten.
+    const whole = await inkExtent(page, background, await shot(".hero h1, .hero h1 .spec { background: none; color: #fff; -webkit-text-fill-color: #fff; }"));
+    const scale = await page.evaluate(() => window.devicePixelRatio);
+    expect(whole.first).toBeGreaterThan(0);
+    expect(whole.last).toBeLessThan(Math.round(clip.height * scale) - 1);
+  });
+
+  test("beim Eintreffen der Schriften springt die Startansicht nicht", async ({ page }) => {
+    // Die Schriftdateien werden zurückgehalten, bis die Startansicht mit der Ersatzschrift vermessen ist.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/*.woff2", async (route) => {
+      await held;
+      await route.continue();
+    });
+    // Das load-Ereignis wartet auf die vorgeladenen Schriften, deshalb nur bis DOMContentLoaded.
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("textbox", { name: "Frage stellen" })).toBeEnabled();
+    const weights = ["400", "500", "600"];
+    await page.waitForFunction(
+      (used) => Array.from(document.fonts).filter((face) => face.family === "Outfit Fallback" && used.includes(face.weight)).every((face) => face.status === "loaded" || face.status === "error"),
+      weights,
+    );
+    const fallback = await page.evaluate((used) => {
+      const faces = Array.from(document.fonts);
+      return {
+        outfitPending: faces.some((face) => face.family === "Outfit" && face.status !== "loaded"),
+        local: faces.filter((face) => face.family === "Outfit Fallback" && used.includes(face.weight)).every((face) => face.status === "loaded"),
+      };
+    }, weights);
+    expect(fallback.outfitPending).toBe(true);
+    // Ohne Arial oder eine maßgleiche Schrift auf dem Gerät gilt der übrige Stapel ohne Angleichung (DESIGN.md, Abschnitt 3.1).
+    test.skip(!fallback.local, "Keine lokale Ersatzschrift für Outfit installiert");
+
+    // Senkrechte Lage und Höhe der Startansicht; die Kapsel darf sich in der Breite ändern, sie bleibt mittig.
+    const layout = () =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll<HTMLElement>(".top, .pills, .hero h1, .hero .lead, .sug, .chip, .cm, .privacy, .legal"), (element) => {
+          const rect = element.getBoundingClientRect();
+          return `${element.className || element.tagName}: ${Math.round(rect.top)} / ${Math.round(rect.height)}`;
+        }),
+      );
+    const before = await layout();
+    release();
+    await page.waitForFunction(() => Array.from(document.fonts).filter((face) => face.family !== "Outfit Fallback").every((face) => face.status === "loaded"));
+    expect(await layout()).toEqual(before);
+  });
+});
+
 test.describe("Bewegung", () => {
   test.describe("bei reduzierter Bewegung", () => {
     test.use({ reducedMotion: "reduce" });

@@ -76,10 +76,14 @@ describe("Schriften", () => {
   test("bis Outfit geladen ist, steht eine lokale, auf Outfit angepasste Ersatzschrift bereit, ohne dass etwas geladen wird", () => {
     const fallbacks = rules("@font-face").map(declarations).filter((face) => !face.src.includes("url("));
     expect(fallbacks.map((face) => [face["font-family"], face["font-weight"]])).toEqual([
-      ['"Outfit Fallback"', "400 500"],
+      ['"Outfit Fallback"', "400"],
+      ['"Outfit Fallback"', "500"],
       ['"Outfit Fallback"', "600"],
       ['"Outfit Fallback"', "700"],
     ]);
+    // Outfit 500 läuft im Verhältnis zu Arial schmaler als 400; mit derselben Anpassung brächen die Beispielfragen um.
+    const [regular, medium] = fallbacks.map((face) => Number.parseFloat(face["size-adjust"]));
+    expect(medium).toBeLessThan(regular);
     for (const face of fallbacks) {
       // Nur installierte Schriften über local(), jeweils Arial oder eine maßgleiche Schrift.
       expect(face.src.split(/,\s*/).every((source) => /^local\("[^"]+"\)$/.test(source))).toBe(true);

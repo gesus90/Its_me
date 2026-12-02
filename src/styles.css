@@ -24,11 +24,25 @@
 @font-face {
   font-family: "Outfit Fallback";
   font-style: normal;
-  font-weight: 400 500;
+  font-weight: 400;
   src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans"), local("Arimo"), local("Helvetica");
   size-adjust: 99%;
   ascent-override: 101%;
   descent-override: 26.3%;
+  line-gap-override: 0%;
+}
+
+/* Outfit 500 ist im Verhältnis zu Arial schmaler als Outfit 400: Mit 99 % liefen die Beispielfragen in der Ersatzschrift
+   bis zu 4,6 % breiter, auf dem Smartphone brach eine Frage zweizeilig um und die Karte darunter sprang beim Wechsel zu
+   Outfit nach oben. Deshalb hat 500 eine eigene, kleinere Anpassung. */
+@font-face {
+  font-family: "Outfit Fallback";
+  font-style: normal;
+  font-weight: 500;
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans"), local("Arimo"), local("Helvetica");
+  size-adjust: 94.6%;
+  ascent-override: 105.7%;
+  descent-override: 27.5%;
   line-gap-override: 0%;
 }
 

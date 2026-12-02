@@ -319,6 +319,37 @@ Der Verlauf liegt jetzt nur auf „mich“ und damit an einer anderen Stelle üb
 3. Im Netzwerk-Tab nach „Font“ filtern und neu laden: genau die beiden Dateien vom eigenen Server. Unter „Elements“ → „Computed“ → „Rendered Fonts“ für Titel, Einleitung und ein Etikett „Outfit“ bzw. „Geist Mono“ prüfen.
 4. Je Größe aus Abschnitt 2 und bei `200 %` Zoom den Titel ansehen. In der Konsole testweise `document.querySelector(".hero h1").innerHTML = 'Frag <span class="spec">Jägy Öüß</span>, was du wissen möchtest: Größe, Typ, Übung, Äpfel.'` ausführen und Umlautpunkte und Unterlängen prüfen.
 5. Unter „Netzwerk“ die Drosselung „Slow 3G“ wählen, den Cache abschalten und neu laden. Der Titel darf nicht umbrechen, Einleitung und Beispielfragen dürfen beim Eintreffen der Schriften nicht springen. Im Bereich „Performance“ zeigt „Layout Shifts“ nur die Kapsel.
+6. `bun run test:e2e` prüft Schriftanfragen, gezeichnete Schriften, das Verlaufswort und die Lage beim Wechsel der Schrift auf allen vier Zielgrößen automatisch (Abschnitt „Schriften“ in `e2e/nutzerwege.spec.ts`, [Tests.md](./Tests.md), Abschnitt 4).
+
+### 9.6 Nachprüfung
+
+Erneute lokale Prüfung vom 2. Dezember 2026 auf dem Stand nach dem Angleichen der Startansicht an den Entwurf (Abschnitt 10) und dem Ergänzen der Browser-E2E.
+
+- **Prüfgegenstand:** Frischer Build aus `bun run build` (`dist/` vorher geleert), ausgeliefert mit `bun run preview` unter `127.0.0.1:4174`.
+- **Browser:** Chrome Headless Shell 159 aus Playwright `1.65.2`, je Ansicht ein leerer Browserkontext, Ansichten und `200 %` Zoom wie in 9.1 (Smartphone bei `200 %` mit Pixeldichte 6). Lokale Ersatzschrift war `Liberation Sans`.
+- **Messung:** Wie in 9.1. Als Tinte gilt jedes Pixel, das in einem Farbkanal um mindestens 16 Stufen vom Hintergrund abweicht. Das ist strenger als in 9.2, die Abstände zwischen den Titelzeilen fallen deshalb kleiner aus. Für die Lage beim Wechsel wurde die Startansicht im ersten Bild mit der Ersatzschrift vermessen und aufgenommen (Aufnahme über das DevTools-Protokoll, die nicht auf die Schriften wartet) und nach dem Eintreffen der Schriften erneut.
+
+| Abnahmepunkt | Geprüft | Ergebnis |
+| :--- | :--- | :--- |
+| Nur Outfit und Geist Mono | In allen sieben Ansichten je Seitenaufruf genau zwei Schriftanfragen an den eigenen Server, keine Anfrage an fremde Server. `document.fonts` meldet Outfit `400 700` und Geist Mono `400 600` als geladen. In Startansicht, Antwort mit Quellenpanel und den vier Bereichen zeichnet Chrome jeden Text ausschließlich in „Outfit“ oder „Geist Mono“ als Webfont. Alle Zeichen der Oberfläche (Umlaute, ß, „“, –, ·, …) liegen in beiden Teilmengen | bestanden |
+| Titel vollständig | Originaltitel und Testtitel mit „Jägy Öüß“ als Verlaufswort: In allen sieben Ansichten stimmen oberste und unterste Tintenzeile des Verlaufsworts mit dem einfarbigen Wort überein, keine Pixelzeile hat nur einfarbig Tinte. Zwischen den Titelzeilen bleiben beim Testtitel mindestens `3px`, beim Originaltitel mindestens `9,7px` ohne Tinte | bestanden |
+| Kein sichtbarer Sprung | Bei „Slow 3G“, „Fast 3G“ und um `3s` verzögerten Schriften behalten Pillen, Titel, Untertitel, Beispielfragen, Eingabefeld und Fußzeile in allen vier Zielgrößen Lage und Größe, der Titel bleibt bei derselben Zeilenzahl. Summe der Layout-Shifts höchstens `0,003`. Nur die Kapsel wird beim Wechsel `13px` (Smartphone) bzw. `15px` breiter und bleibt mittig | bestanden nach Korrektur (C3) |
+| Etiketten in Geist Mono | Kategorien, Status- und Freigabe-Tags, Eyebrow und Panel-Kopf in Geist Mono `500`, `11px` bzw. `12px`, Großbuchstaben, `0.06em` bzw. `0.08em`. Hinweis-Pillen, Fußzeilenlinks und Fähigkeitsmarken in Geist Mono in ihrer Schreibweise. Kein Satz und keine Frage in Geist Mono | bestanden |
+| Kontrast und Maße | Farben, Deckkräfte, Schriftgrößen und Maße von Karten, Panels, Pillen und Eingabefeld sind seit 9.2 unverändert, die Stylesheet-Tests bestehen. Die Korrektur betrifft nur die Ersatzschrift während des Ladens. Kontrastwerte siehe 9.2 | bestanden |
+| Schriften im eigenen Build | `dist/` enthält genau `Outfit-<Hash>.woff2` und `GeistMono-<Hash>.woff2`, byte-gleich mit `fonts/`. `dist/index.html` lädt beide vor, das Stylesheet verweist auf dieselben Dateien und enthält keine `data:`-URL | bestanden |
+
+#### C3 – Beispielfrage bricht in der Ersatzschrift um
+
+- **Ansicht:** Smartphone `390 × 844`, sobald die Schriften erst nach dem ersten Zeichnen eintreffen. Das war bei „Slow 3G“, „Fast 3G“ und verzögerten Schriften der Fall.
+- **Beobachtet:** In der Ersatzschrift stand „Welche Projekte kann ich mir ansehen?“ zweizeilig. Beim Wechsel zu Outfit wurde die Karte einzeilig (`68px` → `47px` hoch), und die Karte darunter rückte `21px` nach oben. Summe der Layout-Shifts bis `0,0078`.
+- **Ursache:** Die Regel „Outfit Fallback“ für `400 500` war auf Outfit `400` abgestimmt. Outfit `500` ist im Verhältnis zu Arial schmaler, die Beispielfragen liefen in der Ersatzschrift `2,4 %` bis `4,6 %` breiter als in Outfit. Seit die Karten auf dem Smartphone das Etikett links neben der Frage zeigen (Abschnitt 10), reicht das für den Umbruch. Die Messung in 9.2 lag vor dieser Änderung.
+- **Behebung:** Eine eigene Regel für `500` mit `size-adjust: 94.6%` ([DESIGN.md](../DESIGN.md), Abschnitt 3.1). Chrome rundet unter Linux die angepasste Größe auf ganze Pixel: Bei `14px` ergeben `94.6 %` bis `96 %` `13px`, ab `97 %` wieder `14px`. Die drei Beispielfragen der Startansicht sind in der Ersatzschrift jetzt `3,8 %` bis `6,1 %` schmaler als in Outfit und brechen nicht mehr um. Der Browsertest „beim Eintreffen der Schriften springt die Startansicht nicht“ hält die Schriftdateien zurück und vergleicht Lage und Höhe vor und nach dem Wechsel. Vor der Korrektur schlug er auf dem Smartphone fehl, danach besteht er auf allen vier Zielgrößen.
+
+#### Hinweise
+
+- **Kapsel:** In der Ersatzschrift ist die Kapsel `13px` bis `15px` schmaler als mit Outfit, in 9.2 mit Google Chrome 157 waren es `6px` bis `7px`. Ursache ist dieselbe Rundung (Navigation `14px` mit `94.6 %` ergibt `13px`). Die Regel für `600` gilt auch für Titel, Quellentitel und Schaltflächen und bleibt deshalb unverändert. Beim Wechsel bewegt sich nichts außer der Kapsel selbst.
+- **Gegenprobe der Browsertests:** Mit vorübergehend auf `60 %` der Höhe begrenzter Verlaufsfläche und einer Monospace-Schrift im Untertitel schlugen beide neuen Schrifttests auf allen vier Zielgrößen fehl.
+- **Grenzen der Prüfung:** Smartphone und Tablet wurden emuliert. Safari, Firefox und echte Geräte stehen weiter aus.
 
 ## 10. Startansicht nach Entwurf
 
