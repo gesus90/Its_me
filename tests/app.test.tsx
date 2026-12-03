@@ -131,11 +131,13 @@ describe("Startansicht", () => {
     const title = element(container, "h1");
     expect(title.textContent).toBe("Hallo, ich bin Anna Muster.");
     expect(element(title, ".name").innerHTML).toBe('<span class="spec">Anna Muster</span>.');
-    expect(Array.from(container.querySelectorAll(".pill"), (pill) => pill.textContent)).toEqual(["Antworten nur aus freigegebenen Quellen"]);
+    expect(Array.from(container.querySelectorAll(".hero .pill"), (pill) => pill.textContent)).toEqual(["Antworten nur aus freigegebenen Quellen"]);
     expect(container.querySelector(".dot-sample")).toBeNull();
     expect(container.textContent).not.toContain("Max Beispiel");
-    // The profile names no example either: only the fictional name would need that note.
-    expect(element(container, '[data-view="profil"] .lead').textContent).toBe("Hier erscheint später das Profil. Im Prototyp zeigt dieser Bereich nur Beispieltext.");
+    // The profile shows the approved name without the sample profile: nothing else of the file is approved for it yet.
+    const profile = element(container, '[data-view="profil"]');
+    expect(element(profile, "h1").textContent).toBe("Anna Muster");
+    expect(profile.querySelector(".pill, .facts, .proof, .journey")).toBeNull();
   });
 
   test("ohne freigegebenen Namen erscheint der neutrale Titel ohne Verlauf und ohne Lücke, nie der Beispielname", async () => {
@@ -147,7 +149,7 @@ describe("Startansicht", () => {
       const title = element(container, "h1");
       expect(title.innerHTML).toBe(neutral);
       expect(title.querySelector(".spec, .name")).toBeNull();
-      expect(container.querySelectorAll(".pill")).toHaveLength(1);
+      expect(container.querySelectorAll(".hero .pill")).toHaveLength(1);
       expect(container.textContent).not.toContain("Max Beispiel");
       expect(element(container, ".hero .lead").textContent).toBe(UI_TEXTS[language].heroLead);
       container.remove();
@@ -203,7 +205,7 @@ describe("Bild zwischen Untertitel und Eingabefeld", () => {
     expect(block.querySelector("a, button, [tabindex]")).toBeNull();
     // Pills, title and subtitle stay as without an image, and the input field still follows the title block.
     expect(element(container, "h1").textContent).toBe("Hallo, ich bin Anna Muster.");
-    expect(Array.from(container.querySelectorAll(".pill"), (pill) => pill.textContent)).toEqual(["Antworten nur aus freigegebenen Quellen"]);
+    expect(Array.from(container.querySelectorAll(".hero .pill"), (pill) => pill.textContent)).toEqual(["Antworten nur aus freigegebenen Quellen"]);
     expect(element(container, ".cm").previousElementSibling).toBeNull();
   });
 
@@ -253,7 +255,7 @@ describe("Bild zwischen Untertitel und Eingabefeld", () => {
     expect(container.querySelectorAll(".portrait img")).toHaveLength(1);
     await askQuestion(container, "Woran arbeitest du gerade?");
     await wait();
-    expect(container.querySelector(".hero, .portrait, img")).toBeNull();
+    expect(element(container, '[data-view="chat"]').querySelector(".hero, .portrait, img")).toBeNull();
     expect(chatView(container)).toBe(withoutImage);
   });
 });
@@ -511,8 +513,12 @@ describe("Navigation", () => {
     const container = await renderApp("normal", 30);
     const nav = element(container, "nav");
 
+    await click(buttonByText(nav, "Profil"));
+    expect(buttonByText(nav, "Profil").getAttribute("aria-current")).toBe("page");
+    expect(visibleView(container).getAttribute("data-view")).toBe("profil");
+    expect(element(visibleView(container), ".profile h1").textContent).toBe("Max Beispiel");
+
     for (const [label, view, cards] of [
-      ["Profil", "profil", ["Werdegang", "Schwerpunkte", "Aktuell"]],
       ["Projekte", "projekte", ["Its me!", "Beispielprojekt Web", "Beispielprojekt Automatisierung"]],
       ["Erfahrungen", "erfahrungen", ["Stationen folgen"]],
       ["Kontakt", "kontakt", ["Kontaktwege", "Kein Versand", "Datenschutz"]],
@@ -530,7 +536,7 @@ describe("Navigation", () => {
     expect(buttonByText(nav, "Chat").getAttribute("aria-current")).toBe("page");
     expect(element(container, ".u").textContent).toBe("Wie kann ich Kontakt aufnehmen?");
 
-    await click(buttonByText(nav, "Profil"));
+    await click(buttonByText(nav, "Projekte"));
     expect(element<HTMLButtonElement>(visibleView(container), ".ask").disabled).toBe(true);
     await wait(60);
     expect(element<HTMLButtonElement>(visibleView(container), ".ask").disabled).toBe(false);
@@ -719,7 +725,7 @@ describe("Sprachwahl", () => {
     expect(Array.from(container.querySelectorAll("nav button"), (button) => button.textContent)).toEqual(["Chat", "Profile", "Projects", "Experience", "Contact"]);
     expect(element(container, "h1").textContent).toBe("Hi, I am Max Beispiel.");
     expect(element(container, "h1 .spec").textContent).toBe("Max Beispiel");
-    expect(Array.from(container.querySelectorAll(".pill"), (pill) => pill.textContent)).toEqual(["Answers only from approved sources", "Sample data"]);
+    expect(Array.from(container.querySelectorAll(".hero .pill"), (pill) => pill.textContent)).toEqual(["Answers only from approved sources", "Sample data"]);
     expect(element(container, ".hero .lead").textContent).toBe("Ask me about my experience, my projects and my skills.");
     expect(element(container, ".hero .nojs").textContent).toBe("The chat needs JavaScript. Profile, projects, experience and contact are further down on this page.");
     expect(container.querySelector(".sug, .chip")).toBeNull();
@@ -809,8 +815,14 @@ describe("Sprachwahl", () => {
     expect(element(container, ".foot .mode").textContent).toBe("Demo state: No matching source");
     const nav = element(container, "nav");
 
+    await click(buttonByText(nav, "Profile"));
+    const profile = visibleView(container);
+    expect(element(profile, ".pill").textContent).toBe("Sample data");
+    expect(element(profile, ".profile-role").textContent).toBe("Software project lead · Sample City");
+    expect(element(profile, ".journey h2").textContent).toBe("From school to today");
+    expect(Array.from(profile.querySelectorAll(".station h3"), (title) => title.textContent)).toEqual(["A levels (Abitur)", "B. Sc. Computer Science", "Software development", "Project lead"]);
+
     for (const [label, eyebrow, cards] of [
-      ["Profile", "Profile · Sample data", ["Career path", "Focus areas", "Current"]],
       ["Projects", "Projects · Sample data", ["Its me!", "Web sample project", "Automation sample project"]],
       ["Contact", "Contact · Sample data", ["Ways to get in touch", "No sending", "Privacy"]],
     ] as const) {

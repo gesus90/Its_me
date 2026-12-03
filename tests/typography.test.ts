@@ -166,7 +166,28 @@ describe("Typografie", () => {
     const mono = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
       .filter((match) => match[2].includes("var(--font-mono)"))
       .map((match) => match[1].replace(/\/\*[\s\S]*?\*\//g, "").trim());
-    expect(mono).toEqual([".lang button", ".pill", ".eyebrow", ".cat,\n.tag", ".cite", ".ok", ".use", ".foot a,\n.foot .mode", ".ph"]);
+    // In the profile: role and location, labels of facts and proof, numbers, evidence, subtitles of work samples, the label
+    // and the meta line of the journey, the labels and the skills of the stations.
+    expect(mono).toEqual([
+      ".lang button",
+      ".pill",
+      ".eyebrow",
+      ".cat,\n.tag",
+      ".cite",
+      ".ok",
+      ".use",
+      ".profile-role",
+      ".fact dt,\n.proof-label",
+      ".strength-number",
+      ".evidence,\n.evidence-text",
+      ".work-sub",
+      ".journey-eyebrow",
+      ".journey-meta",
+      ".station-kind",
+      ".station-skills",
+      ".foot a,\n.foot .mode",
+      ".ph",
+    ]);
     // The privacy sentence in the footer is body text; only the links in it are labels.
     expect(rule(".foot")).not.toContain("--font-mono");
     expect(rule(".privacy")).not.toContain("--font-mono");

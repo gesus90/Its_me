@@ -12,6 +12,9 @@ interface ComposerProps {
   ready: boolean;
   demoMode: DemoMode;
   onSubmit: (question: string) => void;
+  /** Text of the input field; the app holds it so the profile can prepare a question in it. */
+  value: string;
+  onValueChange: (value: string) => void;
   /** Reference to the input so the app can move focus there. */
   inputRef: RefObject<HTMLInputElement | null>;
   /** Language switch next to the footer links; the stylesheet shows it there only below 700px app width. */
@@ -34,16 +37,15 @@ function caretOf(field: HTMLInputElement): CaretPosition | null {
   return { index: selectionStart, scroll: field.scrollLeft };
 }
 
-export function Composer({ busy, ready, demoMode, onSubmit, inputRef, languageSwitch }: ComposerProps) {
+export function Composer({ busy, ready, demoMode, onSubmit, value, onValueChange, inputRef, languageSwitch }: ComposerProps) {
   const texts = useTexts();
-  const [value, setValue] = useState("");
   const [caret, setCaret] = useState<CaretPosition | null>(null);
   const inputId = useId();
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onSubmit(value);
-    setValue("");
+    onValueChange("");
     // Clearing the field moves the insertion point to the start without the browser firing a selection event.
     setCaret((current) => (current === null ? null : { index: 0, scroll: 0 }));
   }
@@ -64,7 +66,7 @@ export function Composer({ busy, ready, demoMode, onSubmit, inputRef, languageSw
             placeholder={texts.placeholder}
             value={value}
             onChange={(event) => {
-              setValue(event.target.value);
+              onValueChange(event.target.value);
               setCaret(caretOf(event.target));
             }}
             onFocus={(event) => setCaret(caretOf(event.currentTarget))}

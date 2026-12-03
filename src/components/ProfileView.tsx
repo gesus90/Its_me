@@ -1,0 +1,139 @@
+import { FACT_IDS, MAX_SAMPLES, MAX_STRENGTHS, orderStations, type ProfileContent, type Strength, type WorkSample } from "../profile";
+import { useTexts } from "../texts";
+import { ArrowIcon, ChatIcon } from "./Icons";
+import { Journey } from "./Journey";
+
+interface ProfileViewProps {
+  profile: ProfileContent;
+  /** Address of the portrait from `assets/`. It stands next to the name; without one its space is omitted without a gap. */
+  portrait: string | null;
+  /** Approved display name for alternative texts; `null` for the example name and without an approved name. */
+  approvedName: string | null;
+  /** `true` while the view is visible; the journey follows scrolling and plays only then. */
+  visible: boolean;
+  /** Puts a question into the input field of the chat without sending it. */
+  onPrefill: (question: string) => void;
+}
+
+/**
+ * The "Profil" view: the main profile at the top (name, target role, short profile, facts, strengths and work samples)
+ * and below it the journey "Von der Schule bis heute". Whatever the profile does not contain is omitted without a gap;
+ * there are no cards, frames or background surfaces.
+ */
+export function ProfileView({ profile, portrait, approvedName, visible, onPrefill }: ProfileViewProps) {
+  const texts = useTexts();
+  const labels = texts.profile;
+  const facts = FACT_IDS.flatMap((id) => {
+    const value = profile.facts[id];
+    return value === undefined ? [] : [{ id, value }];
+  });
+  const strengths = profile.strengths.slice(0, MAX_STRENGTHS);
+  const samples = profile.samples.slice(0, MAX_SAMPLES);
+  const headline = [profile.role, profile.location].filter((part) => part !== undefined).join(" · ");
+
+  return (
+    <section className="profile" aria-labelledby="profil-title">
+      <div className={portrait === null ? "profile-head" : "profile-head with-figure"}>
+        {portrait !== null && (
+          <div className="profile-figure">
+            <img src={portrait} alt={approvedName === null ? "" : texts.portraitAlt(approvedName)} />
+          </div>
+        )}
+        <div className="profile-intro">
+          {profile.sample && (
+            <p className="pill">
+              <span className="dot dot-sample" aria-hidden="true" />
+              {texts.samplePill}
+            </p>
+          )}
+          <h1 id="profil-title">{profile.name ?? labels.neutralHeading}</h1>
+          {headline !== "" && <p className="profile-role">{headline}</p>}
+          {profile.summary !== undefined && <p className="profile-summary">{profile.summary}</p>}
+          <button type="button" className="btn1 profile-ask" onClick={() => onPrefill(labels.question)}>
+            <ChatIcon />
+            {labels.ask}
+          </button>
+        </div>
+      </div>
+
+      {facts.length > 0 && (
+        <dl className="facts" aria-label={labels.factsLabel}>
+          {facts.map(({ id, value }) => (
+            <div key={id} className="fact">
+              <dt>{labels.facts[id]}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {(strengths.length > 0 || samples.length > 0) && (
+        <div className="proof">
+          {strengths.length > 0 && (
+            <div className="strengths">
+              <h2 className="proof-label">{labels.strengths(strengths.length)}</h2>
+              <ol>
+                {strengths.map((strength, index) => (
+                  <StrengthItem key={strength.id} strength={strength} number={index + 1} onPrefill={onPrefill} />
+                ))}
+              </ol>
+            </div>
+          )}
+          {samples.length > 0 && (
+            <div className="works">
+              <h2 className="proof-label">{labels.samples(samples.length)}</h2>
+              <ul>
+                {samples.map((sample) => (
+                  <WorkItem key={sample.id} sample={sample} onPrefill={onPrefill} />
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {profile.stations.length > 0 && <Journey stations={orderStations(profile.stations)} approvedName={approvedName} visible={visible} onPrefill={onPrefill} />}
+    </section>
+  );
+}
+
+function StrengthItem({ strength, number, onPrefill }: { strength: Strength; number: number; onPrefill: (question: string) => void }) {
+  const labels = useTexts().profile;
+  const { evidence } = strength;
+
+  return (
+    <li className="strength">
+      <span className="strength-number" aria-hidden="true">
+        {String(number).padStart(2, "0")}
+      </span>
+      <h3>{strength.title}</h3>
+      <p>{strength.text}</p>
+      {evidence !== undefined && (
+        <>
+          <button type="button" className="evidence" onClick={() => onPrefill(labels.evidenceQuestion(strength.title, evidence))}>
+            {labels.evidence(evidence)}
+            <span aria-hidden="true"> →</span>
+            <span className="sr-only"> – {labels.prepare}</span>
+          </button>
+          {/* Without JavaScript the button cannot prepare a question; the evidence then stays readable as text. */}
+          <span className="nojs evidence-text">{labels.evidence(evidence)}</span>
+        </>
+      )}
+    </li>
+  );
+}
+
+function WorkItem({ sample, onPrefill }: { sample: WorkSample; onPrefill: (question: string) => void }) {
+  const labels = useTexts().profile;
+
+  return (
+    <li className="work">
+      <b>{sample.title}</b>
+      <span className="work-sub">{sample.subtitle}</span>
+      {/* The button covers the whole row; without JavaScript it is omitted and title and subtitle stay as text. */}
+      <button type="button" className="work-ask" aria-label={`${sample.title} – ${labels.prepare}`} onClick={() => onPrefill(labels.sampleQuestion(sample.title))}>
+        <ArrowIcon />
+      </button>
+    </li>
+  );
+}

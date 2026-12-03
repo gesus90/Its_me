@@ -3,11 +3,12 @@ import { DOCK_WIDTH, expect, expectNoHorizontalOverflow, expectTitleBreaksBefore
 
 // The key user journeys on the built and prerendered site, with one Playwright project per target size.
 
+/** Areas of the navigation with the main heading of their view; the profile is headed by the name of the person. */
 const SECTIONS = [
-  { label: "Profil", view: "profil" },
-  { label: "Projekte", view: "projekte" },
-  { label: "Erfahrungen", view: "erfahrungen" },
-  { label: "Kontakt", view: "kontakt" },
+  { label: "Profil", view: "profil", heading: "Max Beispiel" },
+  { label: "Projekte", view: "projekte", heading: "Projekte" },
+  { label: "Erfahrungen", view: "erfahrungen", heading: "Erfahrungen" },
+  { label: "Kontakt", view: "kontakt", heading: "Kontakt" },
 ];
 
 function navigation(page: Page) {
@@ -41,10 +42,10 @@ test.describe("Navigation", () => {
     await expect(nav.getByRole("button", { name: "Chat" })).toHaveAttribute("aria-current", "page");
     const historyLength = await page.evaluate(() => history.length);
 
-    for (const { label, view } of SECTIONS) {
+    for (const { label, view, heading } of SECTIONS) {
       await nav.getByRole("button", { name: label, exact: true }).click();
       await expect(visibleView(page)).toHaveAttribute("data-view", view);
-      await expect(visibleView(page).getByRole("heading", { level: 1, name: label })).toBeVisible();
+      await expect(visibleView(page).getByRole("heading", { level: 1, name: heading })).toBeVisible();
       await expect(nav.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
       await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
       await expectNoHorizontalOverflow(page);
@@ -63,8 +64,8 @@ test.describe("Navigation", () => {
 
     // The site uses the fictional example data; the example name from the template only appears with a label.
     await nav.getByRole("button", { name: "Profil" }).click();
-    await expect(visibleView(page).locator(".eyebrow")).toHaveText("Profil · Beispieldaten");
-    await expect(visibleView(page).locator(".lead")).toContainText("Max Beispiel ist ein fiktiver Beispielname.");
+    await expect(visibleView(page).locator(".pill")).toHaveText("Beispieldaten");
+    await expect(visibleView(page).locator(".profile-summary")).toContainText("Fiktives Profil:");
 
     await nav.getByRole("button", { name: "Projekte" }).click();
     await expect(visibleView(page).locator(".sc b").first()).toHaveText("Its me!");
@@ -701,7 +702,7 @@ test.describe("Fehlerzustände", () => {
     // The send button is faded only while a reply is loading.
     await expect(page.getByRole("button", { name: "Frage senden" })).toHaveCSS("opacity", "0.5");
     await expect(page.getByRole("heading", { name: "Weitere Fragen" })).toHaveCount(0);
-    await navigation(page).getByRole("button", { name: "Profil" }).click();
+    await navigation(page).getByRole("button", { name: "Projekte" }).click();
     await expect(visibleView(page).getByRole("button", { name: /^Im Chat fragen/ })).toBeDisabled();
     await expectNoHorizontalOverflow(page);
   });

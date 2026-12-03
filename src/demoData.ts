@@ -22,9 +22,9 @@ export interface DemoAnswer {
   sources: DemoSource[];
 }
 
-export type SectionId = "profil" | "projekte" | "kontakt";
+export type SectionId = "projekte" | "kontakt";
 /** Views of the start page. All of them live on the same page at `/`; the navigation only switches the visible view. */
-export type ViewId = "chat" | SectionId | "erfahrungen";
+export type ViewId = "chat" | "profil" | SectionId | "erfahrungen";
 
 export interface NavItem {
   id: ViewId;
@@ -37,18 +37,13 @@ export interface SectionContent {
   eyebrow: string;
   title: string;
   text: string;
-  /**
-   * Sentence before `text` that names the fictional example name as such. It appears only while the start page title
-   * shows that name, so that a page with a file of your own never mentions the example name.
-   */
-  exampleNote?: string;
   items: { title: string; text: string }[];
   question: string;
 }
 
 /**
- * Fictional example name from the CV data template (`server/examples/cv.example.jsonl`). The start page shows it only
- * without a CV file of your own, marked with the "Beispieldaten" pill, and the "Profil" view names it as an example.
+ * Fictional example name from the CV data template (`server/examples/cv.example.jsonl`). The start page and the sample
+ * profile in the "Profil" view show it only without a CV file of your own, marked with the "Beispieldaten" pill.
  */
 export const EXAMPLE_NAME = "Max Beispiel";
 
@@ -326,19 +321,6 @@ export const DEMO_ANSWERS: Record<Language, DemoAnswer[]> = {
 
 export const SECTIONS: Record<Language, Record<SectionId, SectionContent>> = {
   de: {
-    profil: {
-      id: "profil",
-      eyebrow: "Profil · Beispieldaten",
-      title: "Profil",
-      text: "Hier erscheint später das Profil. Im Prototyp zeigt dieser Bereich nur Beispieltext.",
-      exampleNote: `${EXAMPLE_NAME} ist ein fiktiver Beispielname.`,
-      items: [
-        { title: "Werdegang", text: "Platzhalter für Stationen und Erfahrungen." },
-        { title: "Schwerpunkte", text: "Platzhalter für fachliche Themen." },
-        { title: "Aktuell", text: "Diese Website entsteht als Chat-Oberfläche." },
-      ],
-      question: "Wer steckt hinter dieser Seite?",
-    },
     projekte: {
       id: "projekte",
       eyebrow: "Projekte · Beispieldaten",
@@ -365,19 +347,6 @@ export const SECTIONS: Record<Language, Record<SectionId, SectionContent>> = {
     },
   },
   en: {
-    profil: {
-      id: "profil",
-      eyebrow: "Profile · Sample data",
-      title: "Profile",
-      text: "The profile will appear here later. In the prototype, this area only shows sample text.",
-      exampleNote: `${EXAMPLE_NAME} is a fictional sample name.`,
-      items: [
-        { title: "Career path", text: "Placeholder for stations and experience." },
-        { title: "Focus areas", text: "Placeholder for professional topics." },
-        { title: "Current", text: "This website is being built as a chat interface." },
-      ],
-      question: "Who is behind this site?",
-    },
     projekte: {
       id: "projekte",
       eyebrow: "Projects · Sample data",

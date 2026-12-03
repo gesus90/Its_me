@@ -899,6 +899,550 @@ h2 {
   letter-spacing: 0.04em;
 }
 
+/* "Profil": main profile and journey (DESIGN.md, section 12). The view is up to 1040px wide instead of 760px; there are
+   no cards, frames or background surfaces, only lines in --border. Width rules follow the width of the profile itself:
+   from 560px two columns in the head and four facts per row, from 900px strengths and work samples side by side and the
+   journey with its block of 440px next to the stations. */
+.scroll > .col:has(> .view[data-view="profil"]:not(.off)) {
+  max-width: 1040px;
+}
+
+.profile {
+  container: profile / inline-size;
+  padding: 40px 0 64px;
+}
+
+/* On narrow screens the figure comes first, above the name; from 560px it stands on the right. Without a figure the
+   head has one column and no reserved space. */
+.profile-head {
+  display: grid;
+  gap: 24px;
+}
+
+.profile-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  object-position: bottom;
+  -webkit-mask-image: linear-gradient(#000 90%, transparent);
+  mask-image: linear-gradient(#000 90%, transparent);
+  pointer-events: none;
+}
+
+.profile-intro .pill {
+  margin-bottom: 20px;
+}
+
+.profile h1 {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 600;
+  line-height: 62px;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.profile-role {
+  margin: 8px 0 0;
+  color: var(--ph);
+  font: 400 14px/22px var(--font-mono);
+}
+
+.profile-summary {
+  max-width: 32em;
+  margin: 16px 0 0;
+  color: var(--mfg);
+  font-size: 17px;
+  line-height: 28px;
+}
+
+.profile-ask,
+.lapse {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.profile-ask {
+  margin-top: 24px;
+}
+
+/* Facts: missing or unapproved fields are not rendered at all, so the remaining ones close up from the left. */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 36px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.fact dt,
+.proof-label {
+  color: var(--mfg);
+  font: 500 11px/16px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.fact dd {
+  margin: 4px 0 0;
+  font: 600 16px/24px var(--font-sans);
+}
+
+.proof {
+  display: grid;
+  gap: 36px;
+  margin-top: 36px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.proof-label {
+  margin: 0 0 16px;
+}
+
+.strengths ol,
+.works ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strengths ol {
+  display: grid;
+  gap: 24px;
+}
+
+.strength-number {
+  display: block;
+  color: var(--ph);
+  font: 500 12px/16px var(--font-mono);
+}
+
+.strength h3 {
+  margin: 8px 0 0;
+  font: 600 17px/24px var(--font-sans);
+}
+
+.strength p {
+  margin: 4px 0 0;
+  color: var(--mfg);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.evidence,
+.evidence-text {
+  margin-top: 6px;
+  color: var(--ph);
+  font: 500 12px/18px var(--font-mono);
+}
+
+.evidence,
+.station-ask {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-underline-offset: 3px;
+}
+
+.evidence:hover,
+.station-ask:hover {
+  text-decoration: underline;
+}
+
+/* A work sample is a row with a line below it. The arrow button stretches over the whole row, so the row is the hit
+   area; the focus ring is drawn around the row. */
+.work {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.work b {
+  font: 600 16px/24px var(--font-sans);
+}
+
+.work-sub {
+  grid-column: 1;
+  color: var(--mfg);
+  font: 500 12px/18px var(--font-mono);
+}
+
+.work-ask {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  place-items: center;
+  align-self: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--mfg);
+}
+
+.work-ask::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.work:hover .work-ask {
+  color: var(--fg);
+}
+
+.work-ask:focus-visible {
+  outline: none;
+}
+
+.work:has(.work-ask:focus-visible) {
+  outline: 2px solid var(--ph);
+  outline-offset: 2px;
+}
+
+/* Journey "Von der Schule bis heute" */
+.journey {
+  margin-top: 72px;
+  padding-top: 48px;
+  border-top: 1px solid var(--border);
+}
+
+.journey-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+
+.journey-eyebrow {
+  margin: 0 0 8px;
+  color: var(--ph);
+  font: 500 12px/16px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.journey h2 {
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 46px;
+  letter-spacing: -0.025em;
+}
+
+.journey-lead {
+  margin: 8px 0 0;
+  color: var(--mfg);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.journey-body {
+  display: grid;
+  gap: 24px;
+  margin-top: 40px;
+}
+
+/* Swiping across the block changes the station; vertical scrolling stays with the browser. */
+.journey-visual {
+  touch-action: pan-y;
+  user-select: none;
+}
+
+/* The space of the image follows from the aspect ratio alone, so nothing moves when it arrives. All images of the
+   journey lie on top of each other and cross-fade in at most 400ms. */
+.journey-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+}
+
+.journey-frame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom;
+  opacity: 0;
+  transition: opacity 400ms ease;
+  -webkit-mask-image: linear-gradient(#000 90%, transparent);
+  mask-image: linear-gradient(#000 90%, transparent);
+  pointer-events: none;
+}
+
+.journey-frame img.on {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journey-frame img {
+    transition: none;
+  }
+}
+
+.journey-caption {
+  margin-top: 8px;
+}
+
+.journey-year {
+  margin: 0;
+  font-size: 72px;
+  font-weight: 600;
+  line-height: 76px;
+  letter-spacing: -0.035em;
+}
+
+.journey-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  color: var(--mfg);
+  font: 500 12px/16px var(--font-mono);
+}
+
+.ai-tag {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--muted);
+  color: var(--fg);
+}
+
+/* The line runs 7px from the left edge through the centres of the dots; each station draws the segment down to the next
+   dot. Text starts 36px from the left edge. Inactive stations are dimmed by colour only, never by opacity. */
+.stations-line {
+  display: grid;
+  gap: 56px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.station {
+  position: relative;
+  padding-left: 36px;
+  color: var(--mfg);
+}
+
+.station-track {
+  position: absolute;
+  top: 8px;
+  bottom: -64px;
+  left: 7px;
+  width: 2px;
+  background: var(--border);
+}
+
+.station:last-child .station-track {
+  bottom: 0;
+}
+
+.station-dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 2px solid var(--bs);
+  border-radius: 999px;
+  background: var(--background);
+}
+
+/* Enlarges the hit area of the dot to 28px without changing its look. */
+.station-dot::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
+.station.on .station-dot {
+  border-color: var(--primary);
+  background: var(--primary);
+  box-shadow: 0 0 0 6px rgb(66 133 244 / 22%);
+}
+
+.station-kind {
+  margin: 0;
+  color: var(--ph);
+  font: 500 12px/16px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.station h3 {
+  margin: 6px 0 0;
+  font: 600 28px/34px var(--font-sans);
+  letter-spacing: -0.02em;
+}
+
+.station-place {
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.station-text {
+  max-width: 34em;
+  margin: 12px 0 0;
+  font-size: 16px;
+  line-height: 27px;
+}
+
+.station-skills {
+  margin: 10px 0 0;
+  font: 500 13px/20px var(--font-mono);
+}
+
+.station.on h3,
+.station.on .station-text {
+  color: var(--fg);
+}
+
+.station.on .station-skills {
+  color: var(--ph);
+}
+
+.station.on .station-skills span {
+  color: var(--mfg);
+}
+
+.station-ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  margin-top: 12px;
+  color: var(--ph);
+  font: 600 14px/20px var(--font-sans);
+}
+
+.station:not(.on) .station-ask {
+  visibility: hidden;
+}
+
+@container profile (min-width: 560px) {
+  .profile-head.with-figure {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 40px;
+  }
+
+  .profile-figure {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .profile-figure img {
+    width: auto;
+    max-width: 100%;
+    height: 300px;
+    margin-left: auto;
+  }
+
+  .facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  .strengths ol {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container profile (min-width: 900px) {
+  .proof {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 56px;
+  }
+
+  .proof:has(> :only-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .journey-body {
+    grid-template-columns: 440px minmax(0, 1fr);
+    align-items: start;
+    gap: 56px;
+  }
+
+  /* The scroll area starts below the 70px tall navigation; 26px there are 96px from the top of the window. */
+  .journey-visual {
+    position: sticky;
+    top: 26px;
+  }
+}
+
+/* Narrow screens: the block stands small above the stations and stays at the top below the navigation, 180 × 120 px
+   with the year next to it. Its band reaches the edges of the scroll area and covers the stations scrolling beneath it,
+   so the image and year never stand on top of text. */
+@container profile (max-width: 899px) {
+  .journey-visual {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-inline: -24px;
+    padding: 4px 24px 12px;
+    background: color-mix(in srgb, var(--background) 96%, transparent);
+  }
+
+  .journey-frame {
+    flex: none;
+    width: 180px;
+  }
+
+  .journey-caption {
+    margin-top: 0;
+  }
+
+  .journey-year {
+    font-size: 48px;
+    line-height: 52px;
+  }
+}
+
+@container profile (max-width: 559px) {
+  .profile h1 {
+    font-size: 36px;
+    line-height: 42px;
+  }
+
+  .profile-summary {
+    font-size: 15px;
+    line-height: 24px;
+  }
+
+  .journey-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .journey h2 {
+    font-size: 32px;
+    line-height: 38px;
+  }
+
+  .station h3 {
+    font-size: 24px;
+    line-height: 30px;
+  }
+}
+
 /* States "Lädt", "Keine passende Quelle" and "Fehler" (DESIGN.md, section 6) */
 .state {
   overflow-wrap: anywhere;
@@ -1532,6 +2076,11 @@ h2 {
   .sample {
     padding: 14px 16px 4px;
   }
+
+  /* The profile keeps a side margin of 24px on the smartphone as well: 16px of the scroll area plus 8px. */
+  .profile {
+    padding-inline: 8px;
+  }
 }
 
 /* Very narrow windows such as a one-third split screen (320px): all five navigation items stay visible without swiping. */
@@ -1581,5 +2130,25 @@ h2 {
      the title block's bottom padding, so the page looks as without a portrait. */
   .portrait img {
     display: none;
+  }
+
+  /* Profile: the buttons that prepare a question, the time-lapse and the block of the active station need JavaScript.
+     The evidence stays as text, the dots keep their place on the line, and every station reads like the active one. */
+  .profile-ask,
+  .evidence,
+  .work-ask,
+  .lapse,
+  .journey-visual,
+  .station-ask {
+    display: none;
+  }
+
+  .station-dot {
+    visibility: hidden;
+  }
+
+  .station h3,
+  .station-text {
+    color: var(--fg);
   }
 }

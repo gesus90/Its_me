@@ -58,7 +58,7 @@ test("der Einstieg rendert die Chat-Startseite ohne vorgerendertes HTML in der S
   expect(app?.querySelector("nav")?.getAttribute("aria-label")).toBe("Hauptnavigation");
   // The dev server reads no server configuration; the title shows the marked example name from the template.
   expect(app?.querySelector("h1")?.textContent).toBe("Hallo, ich bin Max Beispiel.");
-  expect(app?.querySelectorAll(".pill")).toHaveLength(2);
+  expect(app?.querySelectorAll(".hero .pill")).toHaveLength(2);
   expect(document.documentElement.lang).toBe("de");
   expect(document.title).toBe(documentText("de", EXAMPLE_START_NAME).title);
 
@@ -168,7 +168,10 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
   }
   for (const content of [
     "The chat needs JavaScript.",
-    "Max Beispiel is a fictional sample name. The profile will appear here later.",
+    "Fictional profile: ten years of experience leading software projects",
+    "From school to today",
+    "B. Sc. Computer Science",
+    "Skills: Python · Teamwork",
     "A selection of projects.",
     "Automation sample project",
     "CV with career path, skills and work samples.",
@@ -191,7 +194,10 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
   }
   for (const content of [
     "Der Chat braucht JavaScript.",
-    "Max Beispiel ist ein fiktiver Beispielname. Hier erscheint später das Profil.",
+    "Fiktives Profil: zehn Jahre Erfahrung in der Leitung von Softwareprojekten",
+    "Von der Schule bis heute",
+    "B. Sc. Informatik",
+    "Fähigkeiten: Python · Teamarbeit",
     "Eine Auswahl von Projekten.",
     "Beispielprojekt Automatisierung",
     "Lebenslauf mit Werdegang, Fähigkeiten und Arbeitsproben.",

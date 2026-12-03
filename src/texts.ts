@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import type { ForcedDemoMode } from "./chat";
 import { DEFAULT_LANGUAGE, type DocumentText, type Language } from "./language";
+import type { FactId, StationKind } from "./profile";
 
 /** Fixed interface texts per language. Content such as demo answers, areas and the CV lives in `demoData.ts` and `experience.ts`. */
 export interface UiTexts {
@@ -59,6 +60,68 @@ export interface UiTexts {
   languageSwitch: string;
   /** Short, invisible confirmation after a switch to this language. */
   languageChanged: string;
+  /** Texts of the main profile in the "Profil" view. */
+  profile: ProfileTexts;
+  /** Texts of the journey "Von der Schule bis heute" below the main profile. */
+  journey: JourneyTexts;
+}
+
+/** Texts of the main profile. Questions prepared from here are put into the input field and never sent on their own. */
+export interface ProfileTexts {
+  /** Heading of the profile when no display name is approved; it names nobody. */
+  neutralHeading: string;
+  /** Button that opens the chat with a prepared, editable question. */
+  ask: string;
+  /** The question "Im Chat fragen" prepares. */
+  question: string;
+  /** Accessible name of the facts row. */
+  factsLabel: string;
+  facts: Record<FactId, string>;
+  /** Label above the strengths for their number (one to three). */
+  strengths: (count: number) => string;
+  /** Label above the work samples for their number (one or two). */
+  samples: (count: number) => string;
+  /** Visible text of the evidence link below a strength. */
+  evidence: (project: string) => string;
+  evidenceQuestion: (strength: string, project: string) => string;
+  sampleQuestion: (title: string) => string;
+  /** Invisible addition to evidence links and work samples that names what they do. */
+  prepare: string;
+}
+
+/** Texts of the journey. */
+export interface JourneyTexts {
+  eyebrow: string;
+  title: string;
+  lead: string;
+  play: string;
+  pause: string;
+  /** Label of every AI image. */
+  aiImage: string;
+  kinds: Record<StationKind, string>;
+  /** Addition to the label of an ongoing station. */
+  today: string;
+  /** Years of an ongoing station. */
+  since: (year: string) => string;
+  /** Prefix of the skills of a station. */
+  skills: string;
+  /** Link of the active station that prepares a question about it. */
+  askAbout: string;
+  stationQuestion: (title: string) => string;
+  /** Accessible name of the dot of a station. */
+  dot: (number: number, count: number, title: string) => string;
+  /** Accessible name of the list of stations. */
+  stations: string;
+  /** Alternative text of a station image, only for an approved display name. */
+  imageAlt: (name: string, title: string) => string;
+}
+
+const COUNT_WORDS_DE = ["Eine", "Zwei", "Drei"];
+const COUNT_WORDS_EN = ["One", "Two", "Three"];
+
+/** Number word for one to three, as in the design ("Drei Stärken, belegt"); larger numbers stay digits. */
+function countWord(words: readonly string[], count: number): string {
+  return words[count - 1] ?? String(count);
 }
 
 const DEMO_STATES_DE: Record<ForcedDemoMode, string> = { laden: "Lädt", "keine-quelle": "Keine passende Quelle", fehler: "Fehler" };
@@ -115,6 +178,36 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
     nextSource: "Nächste Quelle",
     languageSwitch: "Sprache",
     languageChanged: "Sprache: Deutsch",
+    profile: {
+      neutralHeading: "Profil",
+      ask: "Im Chat fragen",
+      question: "Wer steckt hinter dieser Seite?",
+      factsLabel: "Eckdaten",
+      facts: { role: "Zielrolle", available: "Verfügbar", workMode: "Arbeitsweise", languages: "Sprachen" },
+      strengths: (count) => `${countWord(COUNT_WORDS_DE, count)} ${count === 1 ? "Stärke" : "Stärken"}, belegt`,
+      samples: (count) => `${countWord(COUNT_WORDS_DE, count)} ${count === 1 ? "Arbeitsprobe" : "Arbeitsproben"}`,
+      evidence: (project) => `Beleg: ${project}`,
+      evidenceQuestion: (strength, project) => `Wie zeigt sich „${strength}“ bei ${project}?`,
+      sampleQuestion: (title) => `Wie wurde das Projekt „${title}“ umgesetzt?`,
+      prepare: "Frage im Chat vorbereiten",
+    },
+    journey: {
+      eyebrow: "Profil · Meine Reise",
+      title: "Von der Schule bis heute",
+      lead: "Abschluss, Studium und alle Stationen danach.",
+      play: "Zeitraffer",
+      pause: "Pause",
+      aiImage: "KI-Bild",
+      kinds: { school: "Schule · Abschluss", study: "Studium", apprenticeship: "Ausbildung", job: "Beruf" },
+      today: "Heute",
+      since: (year) => `seit ${year}`,
+      skills: "Fähigkeiten",
+      askAbout: "Frag mich dazu",
+      stationQuestion: (title) => `Erzähl mir mehr über deine Station „${title}“.`,
+      dot: (number, count, title) => `Station ${number} von ${count}: ${title}`,
+      stations: "Stationen",
+      imageAlt: (name, title) => `Porträt von ${name} in der Station ${title}`,
+    },
   },
   en: {
     document: (name) =>
@@ -166,6 +259,36 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
     nextSource: "Next source",
     languageSwitch: "Language",
     languageChanged: "Language: English",
+    profile: {
+      neutralHeading: "Profile",
+      ask: "Ask in the chat",
+      question: "Who is behind this site?",
+      factsLabel: "Key facts",
+      facts: { role: "Target role", available: "Available", workMode: "Way of working", languages: "Languages" },
+      strengths: (count) => `${countWord(COUNT_WORDS_EN, count)} ${count === 1 ? "strength" : "strengths"}, with evidence`,
+      samples: (count) => `${countWord(COUNT_WORDS_EN, count)} ${count === 1 ? "work sample" : "work samples"}`,
+      evidence: (project) => `Evidence: ${project}`,
+      evidenceQuestion: (strength, project) => `How does “${strength}” show at ${project}?`,
+      sampleQuestion: (title) => `How was the project “${title}” built?`,
+      prepare: "Prepare a question in the chat",
+    },
+    journey: {
+      eyebrow: "Profile · My journey",
+      title: "From school to today",
+      lead: "Graduation, studies and every station since.",
+      play: "Time-lapse",
+      pause: "Pause",
+      aiImage: "AI image",
+      kinds: { school: "School · Graduation", study: "Studies", apprenticeship: "Apprenticeship", job: "Work" },
+      today: "Today",
+      since: (year) => `since ${year}`,
+      skills: "Skills",
+      askAbout: "Ask me about it",
+      stationQuestion: (title) => `Tell me more about your station “${title}”.`,
+      dot: (number, count, title) => `Station ${number} of ${count}: ${title}`,
+      stations: "Stations",
+      imageAlt: (name, title) => `Portrait of ${name} at the station ${title}`,
+    },
   },
 };
 

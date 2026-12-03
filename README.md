@@ -57,7 +57,7 @@ docker compose run --rm --entrypoint bun rag-import test ./server
 
 1. Create your own private repository from the template (for example `<owner>/its-me`) and clone it as shown in the quick start.
 2. Change the package name in `package.json` (default `its-me`) and the document title and description for both languages in `src/texts.ts` (default "Its me! – …"). `index.html` carries the English ones as the default language; the build takes them from `src/texts.ts`.
-3. Replace the demo questions, demo answers, sources, profile, projects and contact in `src/demoData.ts` and the career stations, skills and work samples in `src/experience.ts` with your own approved content, in German and English with the same IDs.
+3. Replace the demo questions, demo answers, sources, projects and contact in `src/demoData.ts`, the sample profile with facts, strengths, work samples and the journey "Von der Schule bis heute" in `src/profile.ts` and the career stations, skills and work samples in `src/experience.ts` with your own approved content, in German and English with the same IDs.
 4. Adapt the tests in `tests/` and `e2e/` to your content, especially `tests/document.test.ts`, `tests/template.test.ts`, `tests/app.test.tsx`, `tests/chat.test.ts`, `e2e/nutzerwege.spec.ts`, `e2e/language.spec.ts`, `e2e/start-name.spec.ts` and `e2e/portrait.spec.ts`, then run all checks.
 5. Never commit credentials, private raw data or machine-specific paths. The Qdrant key belongs in `.env`; real source files, exports and snapshots belong in `data/`. Create your own CV file as a copy of `server/examples/cv.example.jsonl` outside the working tree and set its directory as `CV_DIR` in `.env` ([docs/CVData.md](./docs/CVData.md)).
 6. For your name in the start page title, set `displayName` and `"publish": {"displayName": true}` in the profile of your file and build with `CV_FILE=<data-directory>/cv.jsonl bun run build`. Without approval the title stays neutral; without `CV_FILE` it shows the marked sample name ([docs/CVData.md](./docs/CVData.md), section 4).
@@ -68,7 +68,7 @@ docker compose run --rm --entrypoint bun rag-import test ./server
 
 - [AGENTS.md](./AGENTS.md) – Project context, directory boundaries and working rules for agents
 - [GUIDELINES.md](./GUIDELINES.md) – Development, style and content guidelines
-- [DESIGN.md](./DESIGN.md) – Colour tokens, typography, layout, chat states, experience section, rendering without JavaScript and language selection
+- [DESIGN.md](./DESIGN.md) – Colour tokens, typography, layout, chat states, experience section, rendering without JavaScript, language selection and the profile with its journey
 - [docs/Configuration.md](./docs/Configuration.md) – Bun scripts, pre-rendering, indexing, TypeScript, CI, protected Vercel preview, backend, Qdrant and the RAG import with the OpenCode skill
 - [docs/Tests.md](./docs/Tests.md) – Test levels, coverage per area, browser E2E, integration, measurement limits and missing tests
 - [docs/CVData.md](./docs/CVData.md) – JSONL format of the CV data, storage of your own file, display name and chat approval and error messages

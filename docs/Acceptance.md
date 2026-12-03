@@ -32,7 +32,7 @@ For each size from section 1:
 
 1. **Start view:** Header with the centred navigation (no logo, no login) and, from `700px` width, the language switch "DE | EN" at the top right; below `700px` the switch sits in the footer next to the links. Five navigation items with "Chat" active, pills, title "Hallo, ich bin Max Beispiel." and subtitle, no sample question cards and free space down to the input field, input field `60px` or `72px` high, privacy note and footer visible without scrolling, dark background, no horizontal scrolling.
 2. **Chat and source panel:** Type "Wer steckt hinter dieser Seite?" and send it. "Lädt" appears with a disabled send button, then the demo answer with three citations and three source cards. Open a citation and a source card, page forward and back, close with Escape, the close button and (bottom sheet) the scrim. From `1024px` app width the panel is docked at full height and the chat column stays `760px`; below that it opens as a bottom sheet with handle, `28px` radius and scrim.
-3. **Areas:** Open "Profil", "Projekte", "Erfahrungen" and "Kontakt", then choose "Im Chat fragen". The address stays `/`.
+3. **Areas:** Open "Projekte", "Erfahrungen" and "Kontakt", then choose "Im Chat fragen"; the question is asked in the chat. "Profil" only prepares its question in the input field (section 13). The address stays `/`.
 4. **Long input:** Send an unbreakable word with more than 70 characters. It ends as "Keine passende Quelle" and causes no horizontal scrolling.
 5. **States:** Open `/?zustand=laden`, `/?zustand=keine-quelle` and `/?zustand=fehler`, ask "Wer steckt hinter dieser Seite?" each time and compare dimensions and colours with [DESIGN.md](../DESIGN.md), sections 6.2 to 6.5. After "Erneut versuchen" the focus is in the input field.
 6. **Keyboard:** Use only Tab, Shift+Tab, Enter, Space and Escape. Tab order on the start view: navigation → language switch (from `700px`) → input field → "Impressum" → "Datenschutz" → language switch (below `700px`), each with a visible focus ring. After an answer, Enter on a further question and on a citation; focus in the panel on the close button, paging with Tab and Enter, Escape returns focus to the trigger. Space on navigation items, submit with Enter. In low bottom sheets Chrome adds the scrollable panel content to the tab order; this is expected browser behaviour.
@@ -157,7 +157,23 @@ Checks for the manually started import of approved entries into Qdrant ([Configu
 8. **Isolation:** `docker port` prints nothing for `embedding` and `qdrant`. `docker exec <embedding container> curl -m 5 https://huggingface.co` fails, and the import container cannot write into `/data`.
 9. **No external provider:** OpenCode needs no OpenRouter key for the import. Search the OpenCode session (`opencode export`) and `docker compose logs embedding qdrant` for a unique marker from the fictional file: no match.
 
-## 13. Limits of the manual acceptance
+## 13. Profile and journey
+
+Checks for the "Profil" view with the main profile and the journey "Von der Schule bis heute" ([DESIGN.md](../DESIGN.md), section 12). Use the build from section 2 without a CV file of your own.
+
+1. For each size from section 1, at least `390`, `820`, `1180` and `1440px` width, open "Profil": at the top the pill "Beispieldaten", the name "Max Beispiel", "Projektleitung Software · Beispielstadt", the short profile and "Im Chat fragen"; below it the facts with a line on top (four columns, smartphone two), then the three strengths with "Beleg: … →" and the two work samples as rows with an arrow. Further down, after a line, "Profil · Meine Reise", "Von der Schule bis heute" and "Zeitraffer". There are no cards, frames or background surfaces in the journey, the content is at most `1040px` wide, and nothing scrolls sideways.
+2. Scroll through the journey: the block with the year (and, with images, the image) stays in place, on tablet landscape and desktop `96px` below the top of the window next to the stations, on tablet portrait and smartphone small at the top below the navigation. The year and the highlighted station follow the station in view; inactive stations stay readable in grey. On the smartphone the block never stands on top of the text of a station.
+3. Press "Zeitraffer": it shows "Pause", starts at "Abitur" and moves on about every three seconds. Scroll by hand, press a dot or an arrow key: the time-lapse stops and the button reads "Zeitraffer" again.
+4. Keyboard only: Tab reaches every dot, a screen reader announces it as "Station 2 von 4: B. Sc. Informatik". Arrow keys left and right change the station, and focus follows on the dots. On a touch device (or with touch emulation), swipe horizontally across the block: the station changes; scrolling vertically still scrolls.
+5. Emulate `prefers-reduced-motion: reduce` and reload: "Zeitraffer" moves exactly one station on per press and does not play; the page jumps without animation.
+6. Press "Im Chat fragen": the chat opens with "Wer steckt hinter dieser Seite?" in the input field and the insertion point at its end; nothing is sent. Back in the profile, "Frag mich dazu" at the active station, an evidence link and a work sample row do the same with their questions. The address stays `/` and the history gets no entry.
+7. Switch to "EN": all profile and journey texts appear in English ("From school to today", "Time-lapse", "Ask me about it") in the same order and with the same dimensions.
+8. Build with a fictional CV file of your own (`CV_FILE=<file> bun run build`): the profile shows only the approved name (or "Profil" without an approved name) and "Im Chat fragen", without the pill, facts, strengths, work samples and journey, and without gaps. Nowhere "Max Beispiel".
+9. Disable JavaScript and reload: all stations are readable text, the dots, the block of the active station and all buttons of the profile are omitted, and the evidence stays as text.
+
+`bun run test:e2e` checks steps 1 to 9 on all four target sizes (`e2e/profile.spec.ts`, [Tests.md](./Tests.md), section 4.3), and `bun run test:frontend` checks images, the label "KI-Bild", alternative texts, failed images and missing fields (`tests/profile.test.tsx`). Images of real stations and the impression with a screen reader remain manual tasks.
+
+## 14. Limits of the manual acceptance
 
 - Smartphone and tablet sizes are emulated in Chrome. A spot check on real devices (Safari on iOS and iPadOS, Chrome on Android), with real iPadOS split-screen sizes and with screen readers complements the emulation.
 - The browser E2E tests run in Chromium only; Firefox and Safari need a manual check.

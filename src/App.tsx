@@ -6,10 +6,12 @@ import { Composer } from "./components/Composer";
 import { ExperienceView } from "./components/ExperienceView";
 import { LanguageSwitch } from "./components/LanguageSwitch";
 import { Navigation } from "./components/Navigation";
+import { ProfileView } from "./components/ProfileView";
 import { SectionView } from "./components/SectionView";
 import { SourcePanel } from "./components/SourcePanel";
 import { NAV_ITEMS, SECTIONS, type ViewId } from "./demoData";
 import { browserStorage, storeLanguage, type Language } from "./language";
+import { profileFor } from "./profile";
 import { documentText, type StartName } from "./startName";
 import { LanguageContext, UI_TEXTS } from "./texts";
 
@@ -67,6 +69,10 @@ export function App({ demoMode, language: initial, startName, portrait = null, r
   // The history lives only in React state and disappears on reload; there is deliberately no persistence.
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [openSource, setOpenSource] = useState<ActiveSource | null>(null);
+  // Text of the input field. It lives here so the profile can prepare a question in it without sending it.
+  const [draft, setDraft] = useState("");
+  // Counts prepared questions; every new one moves focus to the end of the input field.
+  const [prepared, setPrepared] = useState(0);
   const nextId = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -102,6 +108,14 @@ export function App({ demoMode, language: initial, startName, portrait = null, r
     if (element !== null && view === "chat") scrollToLatestQuestion(element);
   }, [messages, view]);
 
+  useEffect(() => {
+    // Only after the prepared question is in the field, so the insertion point lands at its end and it can be edited at once.
+    const field = input.current;
+    if (prepared === 0 || field === null) return;
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+  }, [prepared]);
+
   function ask(question: string) {
     const text = question.trim();
     if (text === "" || pending !== undefined) return;
@@ -124,6 +138,14 @@ export function App({ demoMode, language: initial, startName, portrait = null, r
     );
     // The button disappears with the error; without a new target, keyboard focus would land at the top of the page.
     input.current?.focus();
+  }
+
+  /** Opens the chat with a question in the input field. Nothing is sent; the visitor can edit or send it. */
+  function prepareQuestion(question: string) {
+    setDraft(question);
+    setView("chat");
+    setOpenSource(null);
+    setPrepared((count) => count + 1);
   }
 
   function selectView(next: ViewId) {
@@ -171,13 +193,16 @@ export function App({ demoMode, language: initial, startName, portrait = null, r
                         />
                       ) : item.id === "erfahrungen" ? (
                         <ExperienceView busy={pending !== undefined} onAsk={ask} />
-                      ) : (
-                        <SectionView
-                          section={SECTIONS[language][item.id]}
-                          exampleName={startName.kind === "example"}
-                          busy={pending !== undefined}
-                          onAsk={ask}
+                      ) : item.id === "profil" ? (
+                        <ProfileView
+                          profile={profileFor(language, startName)}
+                          portrait={portrait}
+                          approvedName={startName.kind === "approved" ? startName.displayName : null}
+                          visible={view === "profil"}
+                          onPrefill={prepareQuestion}
                         />
+                      ) : (
+                        <SectionView section={SECTIONS[language][item.id]} busy={pending !== undefined} onAsk={ask} />
                       )}
                     </div>
                   ))}
@@ -190,6 +215,8 @@ export function App({ demoMode, language: initial, startName, portrait = null, r
                     ready={hydrated}
                     demoMode={demoMode}
                     onSubmit={ask}
+                    value={draft}
+                    onValueChange={setDraft}
                     inputRef={input}
                     languageSwitch={<LanguageSwitch placement="foot" onSelect={chooseLanguage} />}
                   />

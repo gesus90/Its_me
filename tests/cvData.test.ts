@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { EXAMPLE_NAME, SECTIONS } from "../src/demoData";
+import { profileFor, sampleProfile } from "../src/profile";
 
 // Template and protection of the CV data from the site's point of view. Validation of the records themselves belongs to
 // the backend (server/cv.test.ts). Here the point is that the site shows the template's example name as such, that the
@@ -57,14 +58,17 @@ describe("Vorlage der Lebenslaufdaten", () => {
   });
 
   test("die Seite zeigt Beispieldaten gekennzeichnet und den Beispielnamen der Vorlage nur als Beispiel", () => {
-    expect(SECTIONS.de.profil.eyebrow).toBe("Profil · Beispieldaten");
-    expect(SECTIONS.de.profil.exampleNote).toBe(`${EXAMPLE_NAME} ist ein fiktiver Beispielname.`);
-    expect(SECTIONS.en.profil.eyebrow).toBe("Profile · Sample data");
-    expect(SECTIONS.en.profil.exampleNote).toBe(`${EXAMPLE_NAME} is a fictional sample name.`);
-    // Outside the note the areas never name the example name, so that it does not appear with a file of your own.
     for (const language of ["de", "en"] as const) {
-      const { profil, projekte, kontakt } = SECTIONS[language];
-      expect(JSON.stringify([{ ...profil, exampleNote: undefined }, projekte, kontakt])).not.toContain(EXAMPLE_NAME);
+      // The sample profile carries the example name only together with the "Beispieldaten" pill and calls itself fictional.
+      expect(sampleProfile(language)).toMatchObject({ sample: true, name: EXAMPLE_NAME });
+      expect(sampleProfile(language).summary).toMatch(/^(Fiktives Profil|Fictional profile):/);
+      expect(JSON.stringify({ ...sampleProfile(language), name: null })).not.toContain(EXAMPLE_NAME);
+      // Areas and the profile for a file of your own never name the example name.
+      expect(JSON.stringify(SECTIONS[language])).not.toContain(EXAMPLE_NAME);
+      for (const name of [{ kind: "approved", displayName: "Anna Muster" }, { kind: "neutral" }] as const) {
+        expect(JSON.stringify(profileFor(language, name))).not.toContain(EXAMPLE_NAME);
+        expect(profileFor(language, name).sample).toBe(false);
+      }
     }
   });
 

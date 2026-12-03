@@ -12,6 +12,7 @@ import {
 import { DEMO_ANSWERS, NAV_ITEMS, SECTIONS } from "../src/demoData";
 import { EXPERIENCE_TEXTS, SKILLS, STATIONS, WORK_SAMPLES, WORK_STATUS_LABELS, blocksForSkill, skillLabel } from "../src/experience";
 import { LANGUAGES } from "../src/language";
+import { sampleProfile } from "../src/profile";
 
 function pendingReply(question: string, attempt = 1): AssistantMessage {
   return { id: "antwort-1", role: "assistant", question, status: "loading", attempt, answerId: null };
@@ -145,7 +146,7 @@ describe("Beispieldaten", () => {
   });
 
   test("enthalten keine Planungsnummern", () => {
-    const texts = JSON.stringify({ DEMO_ANSWERS, SECTIONS, NAV_ITEMS, SKILLS, STATIONS, WORK_SAMPLES, EXPERIENCE_TEXTS });
+    const texts = JSON.stringify({ DEMO_ANSWERS, SECTIONS, NAV_ITEMS, SKILLS, STATIONS, WORK_SAMPLES, EXPERIENCE_TEXTS, profile: [sampleProfile("de"), sampleProfile("en")] });
     expect(texts).not.toMatch(/\b[A-Z]{2,}[-_ ]?\d+\b/);
   });
 });
