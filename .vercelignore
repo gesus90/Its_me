@@ -6,6 +6,9 @@
 /data/
 *.jsonl
 *.snapshot
+embeddings/
+*.npy
+*.faiss
 qdrant_storage/
 /storage/
 /snapshots/

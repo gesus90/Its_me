@@ -4,7 +4,7 @@ Arbeitsanweisungen für Agents im Repository **Its me**.
 
 ## 1. Projektkontext
 
-**Its me** ist eine klonbare, neutrale Vorlage für eine persönliche Website mit interaktivem Lebenslauf, etwa für Bewerbungen und Präsentationen, mit einer eigenständig gestalteten Chat-Oberfläche als Startseite. Der sichtbare Name der Website lautet „Its me!“. In der ersten Ausbaustufe wird die Oberfläche als statischer, klickbarer Prototyp mit ausschließlich fiktiven Beispieldaten (Demo-Fragen, Demo-Antworten und Demo-Quellenkarten) umgesetzt. Sie ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`, deren Startseite der Build vorrendert. Ein echtes RAG-Backend (mit echten Nutzerdaten ausschließlich lokal außerhalb von Git), DSGVO-Prüfungen für echte Nutzerdaten und die konkrete CIS-Auswahl für das spätere Produktivhosting folgen in einer späteren Ausbaustufe. Vorbereitet ist bisher nur die Infrastruktur: Qdrant als interner Dienst ohne veröffentlichten Port mit leerer Wissensbasis und eine Verbindungsprüfung des Backends unter `server/`.
+**Its me** ist eine klonbare, neutrale Vorlage für eine persönliche Website mit interaktivem Lebenslauf, etwa für Bewerbungen und Präsentationen, mit einer eigenständig gestalteten Chat-Oberfläche als Startseite. Der sichtbare Name der Website lautet „Its me!“. In der ersten Ausbaustufe wird die Oberfläche als statischer, klickbarer Prototyp mit ausschließlich fiktiven Beispieldaten (Demo-Fragen, Demo-Antworten und Demo-Quellenkarten) umgesetzt. Sie ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`, deren Startseite der Build vorrendert. Ein echtes RAG-Backend (mit echten Nutzerdaten ausschließlich lokal außerhalb von Git), DSGVO-Prüfungen für echte Nutzerdaten und die konkrete CIS-Auswahl für das spätere Produktivhosting folgen in einer späteren Ausbaustufe. Vorbereitet sind bisher nur die Infrastruktur und das Einlesen der Lebenslaufdaten: Qdrant als interner Dienst ohne veröffentlichten Port mit leerer Wissensbasis, eine Verbindungsprüfung des Backends unter `server/` und ein serverseitiger Import der Lebenslaufdaten aus einer eigenen JSONL-Datei außerhalb des Git-Arbeitsbaums oder der fiktiven Vorlage. Öffentlich geht aus den Lebenslaufdaten nur ein ausdrücklich freigegebener Anzeigename für den Titel der Startseite hervor.
 
 Verbindliche Ausgangsdokumente im Repository:
 - [README.md](./README.md) – Einstieg, lokale Befehle und Vorschau-Ablauf
@@ -12,6 +12,7 @@ Verbindliche Ausgangsdokumente im Repository:
 - [GUIDELINES.md](./GUIDELINES.md) – Verbindliche Entwicklungs-, Stil- und Inhaltsregeln
 - [docs/Konfiguration.md](./docs/Konfiguration.md) – Details zu Bun, Vorrendern, Indexierung, TypeScript, Vercel und GitHub Actions
 - [docs/Tests.md](./docs/Tests.md) – Teststufen, Abdeckung je Bereich mit Schwellen und Istwerten, Browser-E2E, Messgrenzen, Ausnahmen und fehlende Tests
+- [docs/Lebenslaufdaten.md](./docs/Lebenslaufdaten.md) – Format der JSONL-Vorlage mit Pflichtfeldern und Typen, Ablage der eigenen Datei, Freigabe des Anzeigenamens, Prüfung und Schutz der Daten
 
 ## 2. Tech-Stack und Konfiguration
 
@@ -32,14 +33,14 @@ Aktuelle Struktur im Repository:
 - `fonts/` – Lokal ausgelieferte Schriftdateien (`Outfit.woff2`, `GeistMono.woff2`) mit ihren OFL-Lizenztexten
 - `tests/` – Unit- und Komponententests und gemeinsame Test-Hilfen (`tests/dom.ts`)
 - `e2e/` – Browser-E2E mit Playwright (`e2e/nutzerwege.spec.ts`, Isolation und Hilfen in `e2e/fixtures.ts`), Konfiguration in `playwright.config.ts`
-- `server/` – Backend-Code und seine Tests (`*.test.*`): Konfiguration `server/config.ts`, Verbindungsprüfung zu Qdrant `server/qdrant.ts`, Start `server/start.ts` und `server/main.ts`, Integrationstest `server/qdrant.integration.test.ts`. Gemessen in der getrennten Backend-Abdeckung
+- `server/` – Backend-Code und seine Tests (`*.test.*`): Konfiguration `server/config.ts`, Verbindungsprüfung zu Qdrant `server/qdrant.ts`, Format und Prüfung der Lebenslaufdaten `server/cv.ts`, Laden `server/cvFile.ts`, Name für den Titel der Startseite `server/startPage.ts`, fiktive Vorlage `server/examples/cv.example.jsonl` (einzige versionierte JSONL-Datei), Start `server/start.ts` und `server/main.ts`, Integrationstests `server/qdrant.integration.test.ts` und `server/cv.integration.test.ts`. Gemessen in der getrennten Backend-Abdeckung
 - `compose.yaml`, `.env.example` – Qdrant und Backend im internen Netz, Vorlage der lokalen Serverkonfiguration mit fiktiven Werten
 - `.vercelignore` – Schließt lokale Serverkonfiguration und lokale Daten vom Hochladen aus
 - `scripts/` – Build- und Prüfskripte (`scripts/prerender.mjs` für das Vorrendern und die Verweise auf die Schriftdateien, `scripts/check-coverage.mjs` für die Bun-eigene Abdeckung, `scripts/measure-coverage.mjs` mit `scripts/coverage-config.mjs` und `scripts/coverage-preload.mjs` für die getrennte Abdeckung je Bereich, `scripts/serve-dist.mjs` für die lokale Auslieferung des Builds)
 - `docs/` – Technische Dokumentation und Konfigurationsbeschreibungen
 - `.github/workflows/ci.yml` – GitHub-Actions-CI-Workflow
 - `dist/`, `coverage/`, `test-results/`, `node_modules/`, `.vercel/` – Generierte bzw. lokale Verzeichnisse (in `.gitignore` ausgeschlossen)
-- `.env`, `data/` – Lokale Serverkonfiguration und lokale Daten wie reale Quelldateien, Exporte und Snapshots (in `.gitignore` und `.vercelignore` ausgeschlossen). Der Qdrant-Datenspeicher liegt in Docker-Volumes außerhalb des Arbeitsbaums
+- `.env`, `data/` – Lokale Serverkonfiguration und lokale Daten wie reale Quelldateien, Exporte und Snapshots (in `.gitignore` und `.vercelignore` ausgeschlossen). Die eigene Lebenslaufdatei liegt außerhalb des Arbeitsbaums (`CV_FILE` bzw. `CV_DIR`), für die Entwicklung optional unter `data/cv.jsonl`. Der Qdrant-Datenspeicher liegt in Docker-Volumes außerhalb des Arbeitsbaums
 
 Regeln für Änderungen:
 - Anwendungslogik und Komponenten gehören unter `src/`.

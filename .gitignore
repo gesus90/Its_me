@@ -9,10 +9,16 @@ test-results/
 .env.*
 !.env.example
 
-# Lokale Daten: reale Quelldateien, Exporte und Snapshots gehören nach data/ oder außerhalb des Arbeitsbaums.
+# Lokale Daten: reale Quelldateien wie die eigene Lebenslaufdatei, Exporte und Snapshots gehören außerhalb des
+# Arbeitsbaums oder nach data/. Künftige Index- und Embedding-Dateien bleiben ebenfalls lokal.
 /data/
 *.jsonl
 *.snapshot
+embeddings/
+*.npy
+*.faiss
+# Einzige versionierte JSONL-Datei: die fiktive Vorlage für die Lebenslaufdaten.
+!/server/examples/cv.example.jsonl
 
 # Standardpfade von Qdrant beim direkten Start im Repository statt über compose.yaml
 qdrant_storage/

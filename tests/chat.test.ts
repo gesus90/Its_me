@@ -134,7 +134,10 @@ describe("Lebenslauf unter Erfahrungen", () => {
     expect(backend?.status).toBe("offen");
     // Zuerst der Stand, danach die vorgesehenen Aufgaben des Backends und der Zweck von Qdrant.
     expect(backend?.paragraphs).toHaveLength(3);
-    expect(backend?.paragraphs[0]).toStartWith("Stand: Vorbereitet ist nur die Infrastruktur.");
+    expect(backend?.paragraphs[0]).toStartWith("Stand: Vorbereitet sind die Infrastruktur und das Einlesen der Lebenslaufdaten.");
+    // Der Import liest eine eigene Datei außerhalb des Repositorys oder die fiktive Vorlage und übernimmt fehlerhafte Dateien nicht.
+    expect(backend?.paragraphs[0]).toContain("aus einer eigenen JSONL-Datei außerhalb des Repositorys oder aus einer fiktiven Vorlage");
+    expect(backend?.paragraphs[0]).toContain("eine fehlerhafte Datei übernimmt es gar nicht.");
     // Der Stand nennt die vorbereitete Verbindung zu einer leeren Instanz, aber weder Inhalte noch Antworten des Backends.
     expect(backend?.paragraphs[0]).toContain("Qdrant läuft als interner Dienst ohne öffentlichen Port");
     expect(backend?.paragraphs[0]).toContain("Ein Integrationstest mit einer leeren Qdrant-Instanz sichert das ab");

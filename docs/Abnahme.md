@@ -454,3 +454,49 @@ Lokale Abnahme vom 3. Dezember 2026 für Qdrant als internen Dienst, die Verbind
 3. Testdateien unter `data/` und eine Datei `*.jsonl` an anderer Stelle anlegen. `git status` zeigt sie nicht, `git check-ignore -v <Pfad>` nennt die Regel.
 4. `dist/` löschen, `bun run build` ausführen und `dist/` nach dem Inhalt der Testdateien durchsuchen: kein Treffer. Danach die Testdateien löschen.
 5. In `.github/workflows/ci.yml` prüfen, dass kein Schritt Artefakte hochlädt. `bun test ./tests/infrastructure.test.ts` hält das fest.
+
+## 12. Import der Lebenslaufdaten
+
+Lokale Abnahme vom 3. Dezember 2026 für die JSONL-Vorlage, den serverseitigen Import und die Ausgabe des Namens für den Titel der Startseite ([Lebenslaufdaten.md](./Lebenslaufdaten.md)). Alle Daten waren fiktiv. Es wurden keine Embeddings erzeugt, nichts in Qdrant angelegt und kein Modell angebunden.
+
+### 12.1 Vorgehen
+
+- **Umgebung:** Bun `1.4.5`, Docker Engine 29.1 mit Compose `v5.8.1`, Images `qdrant/qdrant:v1.20.3` und `oven/bun:1.4.5-slim`. Die lokale `.env` enthielt einen zufällig erzeugten Schlüssel und kein `CV_DIR`.
+- **Prüfungen:** `bun ci`, `bun run lint`, `bun run check`, `bun run test:frontend`, `bun run coverage`, `bun run build` in ein zuvor gelöschtes `dist/` und `bun run test:e2e`.
+- **Compose:** `docker compose config` mit und ohne `CV_DIR`, danach `docker compose up -d --wait qdrant`, `docker compose run --rm backend` und `docker compose run --rm backend bun test ./server`.
+- **Eigene Datei über Compose:** Ein temporäres Verzeichnis außerhalb des Arbeitsbaums als `CV_DIR`, nacheinander ohne `cv.jsonl`, mit einer gültigen Datei und freigegebenem Namen, mit lokal geändertem Namen, ohne Freigabevermerk und mit ungültigen Zeilen. Jeder Wert außer dem Anzeigenamen trug die Markierung `FIKTIV`, danach wurden Ausgabe und Qdrant-Protokoll nach der Markierung, dem Pfad und dem Schlüssel durchsucht.
+- **CI-Job nachgestellt:** Der Job `integration` mit denselben Images in einem internen Netz ohne Portfreigabe. Das Backend lief auf einem Abbild der Dateien, die Git aufnehmen würde, während eine fiktive eigene Datei unter `data/cv.jsonl` im Arbeitsbaum lag.
+- **Seite:** Ansicht „Profil“ und Abschnitt „Backend und Qdrant“ im statischen Build auf `390 × 844`, `820 × 1180`, `1180 × 820` und `1440 × 900`.
+
+### 12.2 Ergebnis
+
+| Bereich | Geprüft | Ergebnis |
+| :--- | :--- | :--- |
+| Vorlage | `server/examples/cv.example.jsonl`: zehn Zeilen in UTF-8, je ein JSON-Datensatz, alle fünf Typen, Beispielname „Alex Beispiel“ ohne Freigabe. Der Anzeigename ist auf eine Zeile mit höchstens 80 Zeichen ohne Steuerzeichen begrenzt, damit er als einziger öffentlicher Wert weder den Titel umbricht noch Zeilen im Protokoll vortäuscht. Pflichtfelder, Typen und ein Beispiel zum Anpassen stehen in [Lebenslaufdaten.md](./Lebenslaufdaten.md), ein Test gleicht jedes Feld der Vorlage mit der Dokumentation ab | bestanden |
+| Keine eigene Datei | `Backend: Lebenslaufdaten aus der fiktiven Vorlage geladen, weil CV_FILE nicht gesetzt ist: 1 Profil, 2 Stationen, 3 Fähigkeiten, 2 Projekte, 2 FAQ. Titel der Startseite: Beispielname „Alex Beispiel“.`, Exit-Code `0` | bestanden |
+| Datei fehlt | `CV_DIR` ohne `cv.jsonl`: Vorlage „weil die Datei aus CV_FILE fehlt“, Beispielname, Exit-Code `0` | bestanden |
+| Gültige eigene Datei | `Lebenslaufdaten aus der Datei in CV_FILE geladen: 1 Profil, 1 Station, 1 Fähigkeit, 1 Projekt, 1 FAQ. Titel der Startseite: freigegebener Anzeigename „Kim Muster“.`, Exit-Code `0`, kein Wert mit `FIKTIV` und kein Pfad in der Ausgabe | bestanden |
+| Lokal geänderter Name | Nach Änderung in der Datei und neuem Start: `freigegebener Anzeigename „Robin Probe“` | bestanden |
+| Fehlender Freigabevermerk | `Titel der Startseite: Beispielname „Alex Beispiel“, weil kein Anzeigename zur Veröffentlichung freigegeben ist.`, der lokale Name erscheint nicht | bestanden |
+| Ungültiges JSONL | `Lebenslaufdaten ungültig. Die Datei aus CV_FILE wurde nicht übernommen, 2 Fehler:` mit `Zeile 2, Feld „answer“: fehlt.` und `Zeile 3: ist kein gültiges JSON. …`, Exit-Code `3`, keine Meldung zum Titel und keine Verbindungsprüfung, kein Inhalt in der Ausgabe | bestanden |
+| Integrationstest | `docker compose run --rm backend bun test ./server`: 113 Tests bestanden, keiner übersprungen, darunter die sechs Fälle aus [Tests.md](./Tests.md), Abschnitt 5.2 | bestanden |
+| CI-Job nachgestellt | Abbild mit 77 Dateien, kein `data/`, einzige JSONL-Datei die Vorlage. `bun server/main.ts` endet mit `0` und meldet die Vorlage, `bun test ./server` mit 113 bestandenen Tests ohne übersprungene. Qdrant ohne Portfreigabe | bestanden |
+| CI-Artefakte und Protokolle | Kein Job lädt Artefakte hoch, `CV_FILE` ist in keinem Job gesetzt. Ausgabe des Jobs und Protokoll von Qdrant enthalten weder Testinhalte noch den Schlüssel, Qdrant protokollierte nur `GET /collections` | bestanden |
+| Git | `.gitignore` nimmt nur die Vorlage aus `*.jsonl` aus. `git check-ignore` erfasst `data/cv.jsonl`, `server/examples/cv.jsonl`, `embeddings/`, `*.npy` und `*.faiss`. In einem Abbild nimmt `git add --all` als einzige JSONL-Datei die Vorlage auf | bestanden |
+| Statischer Build | Frisches `dist/` mit `index.html`, einem Skript, einem Stylesheet und zwei Schriften. Keine JSONL-Datei, keine Texte der Vorlage. Im Abbild mit fiktiven eigenen Dateien unter `data/` und außerhalb (`CV_FILE` gesetzt) fehlen deren Inhalte in `dist/` | bestanden |
+| Prüfkette | `bun run lint` und `bun run check` ohne Befund, `bun run test:frontend` 94 Tests, `bun run coverage` Frontend und Backend je 100 % für Anweisungen, Verzweigungen, Funktionen und Zeilen, `bun run test:e2e` 88 Tests auf vier Zielgrößen | bestanden |
+| Seite | „Profil · Beispieldaten“ und „Alex Beispiel ist ein fiktiver Beispielname.“ in der Ansicht „Profil“, neuer Stand im Abschnitt „Backend und Qdrant“, der „Noch nicht umgesetzt“ bleibt. Kein waagerechter Bildlauf auf den vier Zielgrößen | bestanden |
+
+### 12.3 Hinweise
+
+- **Titel der Startseite:** Das Backend gibt den Namen beim Start aus. Die statische Seite fragt das Backend noch nicht an und zeigt die gekennzeichneten Beispieldaten. Überschrift und Dokumenttitel sind unverändert, weil ihre Formulierung offen ist ([DESIGN.md](../DESIGN.md), Abschnitt 10).
+- **Kein Rückfall bei Fehlern:** Eine ungültige eigene Datei führt nicht zur Vorlage, sondern zu Exit-Code `3`. So wird eine fehlerhafte Datei nicht durch Beispieldaten verdeckt.
+- **CI auf GitHub:** Der Job `integration` wurde lokal nachgestellt. Sein Lauf auf GitHub Actions folgt mit dem nächsten Push.
+
+### 12.4 Abnahme wiederholen
+
+1. `bun test ./server` und `bun test ./tests/cvData.test.ts` ausführen.
+2. `docker compose run --rm backend` ohne `CV_DIR`: Die erste Zeile nennt die Vorlage und „Alex Beispiel“.
+3. Die Vorlage in ein Verzeichnis außerhalb des Arbeitsbaums als `cv.jsonl` kopieren, einen Anzeigenamen mit `"publish": {"displayName": true}` eintragen und `CV_DIR=<Verzeichnis> docker compose run --rm backend` starten: Die erste Zeile nennt den Anzeigenamen. Ohne Freigabe erscheint wieder „Alex Beispiel“.
+4. Eine Zeile der Kopie unvollständig machen: Exit-Code `3`, Meldung mit Zeile und Feld ohne Inhalt.
+5. `dist/` löschen, `bun run build` ausführen und `dist/` nach den Inhalten der Kopie durchsuchen: kein Treffer. Danach die Kopie löschen.

@@ -1,0 +1,189 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { MAX_PROBLEMS, RECORD_TYPES, formatProblem, parseCv, type CvResult, type Problem } from "./cv";
+import { CV_TEMPLATE_PATH } from "./cvFile";
+
+// Alle Werte sind fiktiv. Werte mit „GEHEIM“ markieren Inhalte, die in keiner Meldung auftauchen dürfen.
+type Line = Record<string, unknown>;
+
+const PROFILE: Line = {
+  type: "profile",
+  id: "profil",
+  name: "Kim Muster GEHEIM-NAME",
+  displayName: "Kim Muster",
+  publish: { displayName: true },
+  title: "Testprofil GEHEIM-TITEL",
+  location: "Teststadt GEHEIM-ORT",
+  summary: "Fiktive Zusammenfassung GEHEIM-TEXT",
+};
+const STATION: Line = { type: "station", id: "station-a", title: "Rolle", organization: "Test AG GEHEIM-FIRMA", from: "2020-01", to: "2021-12", description: "Beschreibung" };
+const SKILL: Line = { type: "skill", id: "skill-a", name: "Fähigkeit A", category: "Kategorie" };
+const PROJECT: Line = { type: "project", id: "projekt-a", title: "Projekt", summary: "Zusammenfassung", role: "Rolle", year: 2024, skills: ["skill-a"] };
+const FAQ: Line = { type: "faq", id: "faq-a", question: "Frage?", answer: "Antwort GEHEIM-ANTWORT" };
+
+function jsonl(...lines: (Line | string)[]): Uint8Array {
+  return new TextEncoder().encode(lines.map((line) => (typeof line === "string" ? line : JSON.stringify(line))).join("\n") + "\n");
+}
+
+function problems(result: CvResult): Problem[] {
+  if (result.ok) throw new Error("Die Datei wurde unerwartet angenommen.");
+  return result.problems;
+}
+
+function messages(result: CvResult): string[] {
+  return problems(result).map(formatProblem);
+}
+
+describe("Gültige Lebenslaufdaten", () => {
+  test("liest alle Typen mit Pflicht- und optionalen Feldern", () => {
+    const result = parseCv(jsonl(PROFILE, STATION, SKILL, PROJECT, FAQ));
+    expect(result).toEqual({
+      ok: true,
+      cv: {
+        profile: {
+          id: "profil",
+          name: "Kim Muster GEHEIM-NAME",
+          displayName: "Kim Muster",
+          publish: { displayName: true },
+          title: "Testprofil GEHEIM-TITEL",
+          location: "Teststadt GEHEIM-ORT",
+          summary: "Fiktive Zusammenfassung GEHEIM-TEXT",
+        },
+        stations: [{ id: "station-a", title: "Rolle", organization: "Test AG GEHEIM-FIRMA", location: null, from: "2020-01", to: "2021-12", description: "Beschreibung" }],
+        skills: [{ id: "skill-a", name: "Fähigkeit A", category: "Kategorie" }],
+        projects: [{ id: "projekt-a", title: "Projekt", summary: "Zusammenfassung", role: "Rolle", year: 2024, skills: ["skill-a"] }],
+        faq: [{ id: "faq-a", question: "Frage?", answer: "Antwort GEHEIM-ANTWORT" }],
+      },
+    });
+  });
+
+  test("optionale Felder dürfen fehlen, Texte werden an den Rändern gekürzt", () => {
+    const profile = { type: "profile", id: "p", name: "  Kim  ", title: "Titel", summary: "Text" };
+    const result = parseCv(jsonl(profile, { type: "station", id: "s", title: "Rolle", organization: "Org", location: "Ort", from: "2023-05", description: "Text" }, { type: "skill", id: "k", name: "Name" }, { type: "project", id: "x", title: "T", summary: "S" }));
+    expect(result.ok && result.cv.profile).toEqual({ id: "p", name: "Kim", displayName: null, publish: { displayName: false }, title: "Titel", location: null, summary: "Text" });
+    expect(result.ok && result.cv.stations[0]).toMatchObject({ location: "Ort", to: null });
+    expect(result.ok && result.cv.skills[0].category).toBeNull();
+    expect(result.ok && result.cv.projects[0]).toMatchObject({ role: null, year: null, skills: [] });
+    expect(result.ok && result.cv.faq).toEqual([]);
+  });
+
+  test("ein Anzeigename mit genau 80 Zeichen ist erlaubt", () => {
+    const result = parseCv(jsonl({ ...PROFILE, displayName: ` ${"ä".repeat(80)} ` }));
+    expect(result.ok && result.cv.profile.displayName).toBe("ä".repeat(80));
+  });
+
+  test("nur publish.displayName: true gibt den Anzeigenamen frei", () => {
+    for (const [publish, released] of [[undefined, false], [{}, false], [{ displayName: false }, false], [{ displayName: true }, true]] as const) {
+      const result = parseCv(jsonl({ ...PROFILE, publish }));
+      expect({ publish, released: result.ok && result.cv.profile.publish.displayName }).toEqual({ publish, released });
+    }
+  });
+
+  test("akzeptiert UTF-8 mit Byte-Order-Mark, Windows-Zeilenenden, Leerzeilen und fehlenden Zeilenumbruch am Ende", () => {
+    const text = "﻿" + JSON.stringify(PROFILE) + "\r\n\r\n   \n" + JSON.stringify({ ...SKILL, name: "Überprüfung äöü ß" });
+    const result = parseCv(new TextEncoder().encode(text));
+    expect(result.ok && result.cv.skills[0].name).toBe("Überprüfung äöü ß");
+  });
+
+  test("die mitgelieferte Vorlage ist gültig und enthält jeden Typ", () => {
+    const result = parseCv(readFileSync(CV_TEMPLATE_PATH));
+    if (!result.ok) throw new Error(result.problems.map(formatProblem).join("\n"));
+    expect(result.cv.profile.displayName).toBe("Alex Beispiel");
+    expect(result.cv.profile.publish.displayName).toBe(false);
+    for (const list of [result.cv.stations, result.cv.skills, result.cv.projects, result.cv.faq]) expect(list.length).toBeGreaterThan(0);
+  });
+});
+
+describe("Ungültige Lebenslaufdaten", () => {
+  test("nennt Zeile und Feld ohne Dateninhalt und übernimmt keinen Teilbestand", () => {
+    const result = parseCv(jsonl(PROFILE, { ...STATION, from: "Januar GEHEIM-MONAT" }, SKILL, { ...FAQ, answer: 42 }));
+    expect(result).toEqual({
+      ok: false,
+      total: 2,
+      problems: [
+        { line: 2, field: "from", message: "muss ein Monat im Format JJJJ-MM sein." },
+        { line: 4, field: "answer", message: "muss ein nicht leerer Text sein." },
+      ],
+    });
+    expect(JSON.stringify(result)).not.toContain("GEHEIM");
+    expect(result).not.toHaveProperty("cv");
+  });
+
+  test.each([
+    ["kein JSON", '{"type": "skill", "id": "GEHEIM-ID", "name": ', "Zeile 2: ist kein gültiges JSON. Jede Zeile muss ein vollständiges JSON-Objekt sein."],
+    ["eine Liste", '["GEHEIM-LISTE"]', "Zeile 2: muss ein JSON-Objekt sein, keine Liste und kein einzelner Wert."],
+    ["ein einzelner Wert", '"GEHEIM-WERT"', "Zeile 2: muss ein JSON-Objekt sein, keine Liste und kein einzelner Wert."],
+    ["null", "null", "Zeile 2: muss ein JSON-Objekt sein, keine Liste und kein einzelner Wert."],
+    ["ohne Typ", { id: "x", name: "GEHEIM" }, "Zeile 2, Feld „type“: fehlt."],
+    ["mit unbekanntem Typ", { type: "GEHEIM-TYP", id: "x" }, "Zeile 2, Feld „type“: muss einer dieser Typen sein: profile, station, skill, project, faq."],
+    ["mit Typ als Zahl", { type: 3, id: "x" }, "Zeile 2, Feld „type“: muss einer dieser Typen sein: profile, station, skill, project, faq."],
+    ["ohne Pflichtfeld", { type: "skill", id: "x" }, "Zeile 2, Feld „name“: fehlt."],
+    ["mit leerem Text", { ...SKILL, name: "   " }, "Zeile 2, Feld „name“: muss ein nicht leerer Text sein."],
+    ["mit Anzeigenamen als Zahl", { ...PROFILE, id: "zwei", displayName: 7 }, "Zeile 2, Feld „displayName“: muss ein nicht leerer, einzeiliger Text mit höchstens 80 Zeichen sein."],
+    ["mit leerem Anzeigenamen", { ...PROFILE, id: "zwei", displayName: " " }, "Zeile 2, Feld „displayName“: muss ein nicht leerer, einzeiliger Text mit höchstens 80 Zeichen sein."],
+    ["mit Zeilenumbruch im Anzeigenamen", { ...PROFILE, id: "zwei", displayName: "Kim\nBackend: GEHEIM" }, "Zeile 2, Feld „displayName“: muss ein nicht leerer, einzeiliger Text mit höchstens 80 Zeichen sein."],
+    ["mit Zeilentrenner im Anzeigenamen", { ...PROFILE, id: "zwei", displayName: "Kim\u2028GEHEIM" }, "Zeile 2, Feld „displayName“: muss ein nicht leerer, einzeiliger Text mit höchstens 80 Zeichen sein."],
+    ["mit zu langem Anzeigenamen", { ...PROFILE, id: "zwei", displayName: "GEHEIM".repeat(14) }, "Zeile 2, Feld „displayName“: muss ein nicht leerer, einzeiliger Text mit höchstens 80 Zeichen sein."],
+    ["mit ungültiger ID", { ...SKILL, id: "GEHEIM ID" }, "Zeile 2, Feld „id“: muss eine ID aus Kleinbuchstaben, Ziffern und einzelnen Bindestrichen sein."],
+    ["mit ID als Zahl", { ...SKILL, id: 7 }, "Zeile 2, Feld „id“: muss eine ID aus Kleinbuchstaben, Ziffern und einzelnen Bindestrichen sein."],
+    ["mit Monat 13", { ...STATION, to: "2021-13" }, "Zeile 2, Feld „to“: muss ein Monat im Format JJJJ-MM sein."],
+    ["mit Ende vor Beginn", { ...STATION, from: "2022-02", to: "2022-01" }, "Zeile 2, Feld „to“: liegt vor dem Monat in „from“."],
+    ["mit Jahr als Text", { ...PROJECT, year: "2024" }, "Zeile 2, Feld „year“: muss eine ganze Jahreszahl von 1900 bis 2100 sein."],
+    ["mit Jahr vor 1900", { ...PROJECT, year: 1899 }, "Zeile 2, Feld „year“: muss eine ganze Jahreszahl von 1900 bis 2100 sein."],
+    ["mit Jahr nach 2100", { ...PROJECT, year: 2101 }, "Zeile 2, Feld „year“: muss eine ganze Jahreszahl von 1900 bis 2100 sein."],
+    ["mit Jahr als Bruch", { ...PROJECT, year: 2024.5 }, "Zeile 2, Feld „year“: muss eine ganze Jahreszahl von 1900 bis 2100 sein."],
+    ["mit Fähigkeiten als Text", { ...PROJECT, skills: "skill-a" }, "Zeile 2, Feld „skills“: muss eine Liste von IDs sein."],
+    ["mit ungültiger Fähigkeits-ID", { ...PROJECT, skills: ["skill-a", "GEHEIM ID"] }, "Zeile 2, Feld „skills[1]“: muss eine ID aus Kleinbuchstaben, Ziffern und einzelnen Bindestrichen sein."],
+    ["mit unbekanntem Feld", { ...SKILL, level: "GEHEIM" }, "Zeile 2, Feld „level“: ist kein bekanntes Feld für den Typ „skill“."],
+    ["mit unbekanntem Feld, dessen Name Inhalt tragen könnte", { ...SKILL, "GEHEIM Name": 1 }, "Zeile 2: enthält ein unbekanntes Feld für den Typ „skill“."],
+    ["mit Feld __proto__", '{"type":"skill","id":"x","name":"n","__proto__":{"GEHEIM":1}}', "Zeile 2: enthält ein unbekanntes Feld für den Typ „skill“."],
+    ["mit Freigabe als Wert", { ...PROFILE, id: "zwei", publish: true }, 'Zeile 2, Feld „publish“: muss ein Objekt sein, zum Beispiel {"displayName": true}.'],
+    ["mit Freigabe als Liste", { ...PROFILE, id: "zwei", publish: ["displayName"] }, 'Zeile 2, Feld „publish“: muss ein Objekt sein, zum Beispiel {"displayName": true}.'],
+    ["mit Freigabe als Text", { ...PROFILE, id: "zwei", publish: { displayName: "ja" } }, "Zeile 2, Feld „publish.displayName“: muss true oder false sein."],
+    ["mit unbekannter Freigabe", { ...PROFILE, id: "zwei", publish: { name: true } }, "Zeile 2, Feld „publish.name“: ist kein bekanntes Feld in „publish“."],
+    ["mit unbekannter Freigabe, deren Name Inhalt tragen könnte", { ...PROFILE, id: "zwei", publish: { "GEHEIM Name": true } }, "Zeile 2, Feld „publish“: enthält ein unbekanntes Feld in „publish“."],
+  ])("erkennt eine Zeile %s", (_name, line, message) => {
+    const result = parseCv(jsonl(PROFILE, line as Line | string, SKILL));
+    expect(messages(result)).toEqual([message]);
+    expect(JSON.stringify(result)).not.toContain("GEHEIM");
+  });
+
+  test("erkennt ungültiges UTF-8 mit Zeilennummer", () => {
+    const bytes = new Uint8Array([...jsonl(PROFILE), ...new TextEncoder().encode('{"type":"skill","id":"x","name":"'), 0xff, 0xfe, ...new TextEncoder().encode('"}\n')]);
+    expect(messages(parseCv(bytes))).toEqual(["Zeile 2: ist kein gültiges UTF-8."]);
+  });
+
+  test("erkennt doppelte IDs auch über Typen hinweg und ein zweites Profil", () => {
+    const result = parseCv(jsonl(PROFILE, SKILL, { ...FAQ, id: "skill-a" }, { ...PROFILE, id: "profil-zwei" }));
+    expect(messages(result)).toEqual([
+      "Zeile 3, Feld „id“: kommt schon in Zeile 2 vor.",
+      "Zeile 4, Feld „type“: zweites Profil. Die Datei darf nur eines enthalten, das erste steht in Zeile 1.",
+    ]);
+  });
+
+  test("verlangt genau ein Profil und Fähigkeiten, auf die Projekte verweisen", () => {
+    expect(messages(parseCv(jsonl(SKILL, FAQ)))).toEqual(["Datei: enthält kein Profil. Genau ein Datensatz muss den Typ „profile“ haben."]);
+    expect(messages(parseCv(new Uint8Array()))).toEqual(["Datei: enthält kein Profil. Genau ein Datensatz muss den Typ „profile“ haben."]);
+    expect(messages(parseCv(jsonl(PROFILE, { ...PROJECT, skills: ["skill-a", "fehlt"] }, SKILL)))).toEqual(["Zeile 2, Feld „skills[1]“: verweist auf keine Fähigkeit in dieser Datei."]);
+  });
+
+  test("prüft Querbezüge erst, wenn alle Zeilen gültig sind", () => {
+    // Die Fähigkeit in Zeile 3 ist ungültig; ein zusätzlicher Fehler zum Verweis aus Zeile 2 wäre nur ein Folgefehler.
+    expect(messages(parseCv(jsonl(PROFILE, PROJECT, { ...SKILL, name: "" })))).toEqual(["Zeile 3, Feld „name“: muss ein nicht leerer Text sein."]);
+  });
+
+  test("meldet höchstens 20 Fehler und nennt die Gesamtzahl", () => {
+    const lines = Array.from({ length: 25 }, (_, index) => ({ type: "skill", id: `skill-${index}` }));
+    const result = parseCv(jsonl(PROFILE, ...lines));
+    expect(result.ok ? 0 : result.total).toBe(25);
+    expect(problems(result)).toHaveLength(MAX_PROBLEMS);
+    expect(problems(result)[0]).toEqual({ line: 2, field: "name", message: "fehlt." });
+  });
+
+  test("Meldungen für die ganze Datei, eine Zeile und ein Feld", () => {
+    expect(formatProblem({ line: null, field: null, message: "enthält kein Profil." })).toBe("Datei: enthält kein Profil.");
+    expect(formatProblem({ line: 4, field: null, message: "ist kein gültiges JSON." })).toBe("Zeile 4: ist kein gültiges JSON.");
+    expect(formatProblem({ line: 4, field: "from", message: "fehlt." })).toBe("Zeile 4, Feld „from“: fehlt.");
+    expect(RECORD_TYPES).toEqual(["profile", "station", "skill", "project", "faq"]);
+  });
+});

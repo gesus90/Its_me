@@ -38,10 +38,11 @@ jobs:
 
   integration:
     runs-on: ubuntu-latest
-    # Backend-Tests einschließlich der Integration mit einer leeren Qdrant-Instanz. Der Job läuft im Bun-Image, Qdrant als
-    # Service-Container im selben Job-Netz ohne „ports“: Qdrant veröffentlicht keinen Port auf dem Runner, nur der
-    # Job-Container erreicht ihn unter dem Dienstnamen. Die Instanz ist leer und wird mit dem Job verworfen. Der Schlüssel
-    # ist ein fiktiver Wert nur für diese Instanz.
+    # Backend-Tests einschließlich der Integration mit einer leeren Qdrant-Instanz und des Imports der Lebenslaufdaten. Der
+    # Job läuft im Bun-Image, Qdrant als Service-Container im selben Job-Netz ohne „ports“: Qdrant veröffentlicht keinen
+    # Port auf dem Runner, nur der Job-Container erreicht ihn unter dem Dienstnamen. Die Instanz ist leer und wird mit dem
+    # Job verworfen. Der Schlüssel ist ein fiktiver Wert nur für diese Instanz. Lebenslaufdaten gibt es nur als fiktive
+    # Vorlage aus dem Checkout und als fiktive Testdateien in temporären Verzeichnissen; CV_FILE ist nicht gesetzt.
     container:
       image: oven/bun:1.4.5-slim
     services:
@@ -61,5 +62,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: bun server/main.ts
-      - run: bun test ./server
+      - name: Backend starten (Vorlage der Lebenslaufdaten, Verbindung zu Qdrant)
+        run: bun server/main.ts
+      - name: Backend-Tests mit Qdrant und Import fiktiver Lebenslaufdateien
+        run: bun test ./server

@@ -105,7 +105,7 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
   expect(/<h1 id="hero-title">([\s\S]*?)<\/h1>/.exec(root)?.[1].replace(/<[^>]+>/g, "")).toBe("Frag mich, was du wissen möchtest.");
   for (const content of [
     "Der Chat braucht JavaScript.",
-    "Hier erscheint später das Profil.",
+    "Alex Beispiel ist ein fiktiver Beispielname. Hier erscheint später das Profil.",
     "Eine Auswahl von Projekten.",
     "Beispielprojekt Automatisierung",
     "Lebenslauf mit Werdegang, Fähigkeiten und Arbeitsproben.",
@@ -113,7 +113,7 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
     "Stationen folgen",
     "Arbeitsprobe 1 · Diese Website",
     "was ich umgesetzt habe, wie die Single-Page-Anwendung aufgebaut ist, welche Aufgaben das Backend übernehmen soll, wofür Qdrant gedacht ist und wie ich alles prüfe",
-    "Stand: Vorbereitet ist nur die Infrastruktur.",
+    "Stand: Vorbereitet sind die Infrastruktur und das Einlesen der Lebenslaufdaten.",
     "Aufgaben des Backends: Es soll die Fragen aus dem Chat entgegennehmen",
     "Zweck von Qdrant: Qdrant ist eine Vektordatenbank.",
     "Noch nicht umgesetzt",

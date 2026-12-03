@@ -34,10 +34,12 @@ describe("Integration mit einer leeren Qdrant-Instanz", () => {
 
   withService("der Start des Backends meldet den Dienst als erreichbar", async () => {
     const lines: string[] = [];
-    const code = await startBackend(process.env, { log: (message) => lines.push(message), error: (message) => lines.push(message) });
+    // Ohne CV_FILE lädt der Start die fiktive Vorlage; eine eigene Datei aus der Umgebung bleibt aus dem Test.
+    const code = await startBackend({ ...process.env, CV_FILE: undefined }, { log: (message) => lines.push(message), error: (message) => lines.push(message) });
     expect(code).toBe(EXIT.ok);
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^Backend: Qdrant \d+\.\d+\.\d+ unter .+ ist erreichbar, 0 Collections\.$/);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toStartWith("Backend: Lebenslaufdaten aus der fiktiven Vorlage geladen");
+    expect(lines[1]).toMatch(/^Backend: Qdrant \d+\.\d+\.\d+ unter .+ ist erreichbar, 0 Collections\.$/);
   });
 
   withService("Qdrant weist einen falschen Schlüssel ab und das Backend meldet das verständlich", async () => {
@@ -52,8 +54,8 @@ describe("Integration mit einer leeren Qdrant-Instanz", () => {
     const lines: string[] = [];
     const code = await startBackend({ QDRANT_URL: url, QDRANT_API_KEY: "fiktiver-schluessel", QDRANT_TIMEOUT_MS: "2000" }, { log: (message) => lines.push(message), error: (message) => lines.push(message) });
     expect(code).toBe(EXIT.qdrant);
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toStartWith(`Backend: Qdrant-Prüfung fehlgeschlagen (nicht-erreichbar). Qdrant unter ${url} ist nicht erreichbar (`);
-    expect(lines[0]).not.toContain("fiktiver-schluessel");
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toStartWith(`Backend: Qdrant-Prüfung fehlgeschlagen (nicht-erreichbar). Qdrant unter ${url} ist nicht erreichbar (`);
+    expect(lines.join("\n")).not.toContain("fiktiver-schluessel");
   });
 });

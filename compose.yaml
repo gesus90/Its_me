@@ -1,7 +1,7 @@
 # Lokale Infrastruktur für das Backend. Qdrant läuft als interner Dienst ohne veröffentlichten Port: Kein Dienst hat
 # einen „ports“-Eintrag, und das Netz „qdrant-intern“ ist intern und vom Rechner isoliert. Nur der Dienst „backend“
 # hängt im selben Netz und erreicht Qdrant unter http://qdrant:6333, zusätzlich verlangt Qdrant einen API-Schlüssel.
-# Die Wissensbasis bleibt leer, es werden keine Collections angelegt.
+# Die Wissensbasis bleibt leer, es werden keine Collections angelegt. Das Backend lädt beim Start die Lebenslaufdaten.
 # Start und Prüfung: docs/Konfiguration.md, Abschnitt 10.
 name: its-me
 
@@ -32,15 +32,24 @@ services:
   backend:
     image: oven/bun:1.4.5-slim
     working_dir: /app
-    # Prüft beim Start die Verbindung zu Qdrant und beendet sich mit 0 (erreichbar), 1 (Ausfall) oder 2 (Konfiguration).
+    # Lädt beim Start die Lebenslaufdaten, prüft die Verbindung zu Qdrant und beendet sich mit 0 (erreichbar), 1 (Ausfall),
+    # 2 (Konfiguration) oder 3 (Lebenslaufdaten ungültig).
     command: ["bun", "server/main.ts"]
     environment:
       QDRANT_URL: http://qdrant:6333
       QDRANT_API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY fehlt. .env.example nach .env kopieren und einen eigenen Schlüssel eintragen.}
       QDRANT_TIMEOUT_MS: ${QDRANT_TIMEOUT_MS:-2000}
-    # Nur der Backend-Code, schreibgeschützt. Lokale Daten und die übrige Arbeitskopie sieht der Container nicht.
+      # Eigene Lebenslaufdatei nur, wenn CV_DIR in .env ein Verzeichnis außerhalb des Arbeitsbaums nennt; sonst bleibt
+      # CV_FILE leer und das Backend lädt die fiktive Vorlage (docs/Lebenslaufdaten.md).
+      CV_FILE: ${CV_DIR:+/data/cv.jsonl}
+    # Der Backend-Code und das Verzeichnis der eigenen Lebenslaufdatei, beides schreibgeschützt. Ohne CV_DIR liegt unter
+    # /data nur das Verzeichnis der Vorlage. Die übrige Arbeitskopie und data/ sieht der Container nicht.
     volumes:
       - ./server:/app/server:ro
+      - type: bind
+        source: ${CV_DIR:-./server/examples}
+        target: /data
+        read_only: true
     networks:
       - qdrant-intern
     security_opt:

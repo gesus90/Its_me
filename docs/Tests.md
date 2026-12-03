@@ -6,12 +6,12 @@ Teststufen, Befehle, Abdeckung je Bereich, Messgrenzen, begründete Ausnahmen un
 
 | Stufe | Befehl | Umfang | Umgebung |
 | :--- | :--- | :--- | :--- |
-| Unit- und Komponententests | `bun run test:frontend` | Chat-Logik, Beispieldaten, Erfahrungen samt Abgleich des Abschnitts „Prüfung“ mit Skripten, Schwellen und CI-Workflow, Komponenten, Navigation, Demo-Zustände, Vorrendern, Übernahme durch React, Schriften, Stylesheet-Regeln, Unabhängigkeit vom Backend, Name und Neutralität der Vorlage, Abdeckungsmessung an Messprojekten (Abschnitt 2.3), Qdrant-Infrastruktur und Schutz lokaler Daten (`tests/infrastructure.test.ts`, Abschnitt 5.1) | `bun test` mit Happy DOM, Dateien unter `tests/` |
-| Unit-Tests des Backends | `bun test ./server` | Konfiguration, Verbindungsprüfung und Start des Backends gegen einen nachgespielten Qdrant auf `127.0.0.1`: Erfolg, Ablehnung des Schlüssels, Serverfehler, fehlerhafte Antworten, Zeitüberschreitung, Ausfall | `bun test`, Dateien `*.test.ts` unter `server/`, auch in `bun run coverage` |
+| Unit- und Komponententests | `bun run test:frontend` | Chat-Logik, Beispieldaten, Erfahrungen samt Abgleich des Abschnitts „Prüfung“ mit Skripten, Schwellen und CI-Workflow, Komponenten, Navigation, Demo-Zustände, Vorrendern, Übernahme durch React, Schriften, Stylesheet-Regeln, Unabhängigkeit vom Backend, Name und Neutralität der Vorlage, Abdeckungsmessung an Messprojekten (Abschnitt 2.3), Qdrant-Infrastruktur und Schutz lokaler Daten (`tests/infrastructure.test.ts`, Abschnitt 5.1), Vorlage der Lebenslaufdaten und Schutz eigener Dateien vor Git und Build (`tests/cvData.test.ts`, Abschnitt 5.2) | `bun test` mit Happy DOM, Dateien unter `tests/` |
+| Unit-Tests des Backends | `bun test ./server` | Konfiguration, Verbindungsprüfung und Start des Backends gegen einen nachgespielten Qdrant auf `127.0.0.1`: Erfolg, Ablehnung des Schlüssels, Serverfehler, fehlerhafte Antworten, Zeitüberschreitung, Ausfall. Prüfung und Laden der Lebenslaufdaten (`server/cv.test.ts`, `server/cvFile.test.ts`), Name für den Titel der Startseite (`server/startPage.test.ts`) und Start mit eigener, fehlender und ungültiger Datei | `bun test`, Dateien `*.test.ts` unter `server/`, auch in `bun run coverage` |
 | Abdeckung | `bun run coverage` | Bun-eigene Zeilen- und Funktionsabdeckung und getrennte Messung von Frontend und Backend mit Anweisungen, Verzweigungen, Funktionen und Zeilen (Abschnitt 2) | wie Unit- und Komponententests |
 | Build | `bun run build` | Statischer Build mit vorgerenderter Startseite, bricht bei weiteren HTML-Dokumenten oder fehlenden Schriftdateien ab | Bun |
 | Browser-E2E | `bun run test:e2e` | Wichtigste Nutzerwege, Startansicht nach Entwurf, Schriften und Titelverlauf im gebauten Stand auf vier Zielgrößen (Abschnitt 4) | Playwright mit Chromium gegen `bun run preview` unter `http://127.0.0.1:4174` |
-| Integration | `docker compose run --rm backend bun test ./server` | Verbindung des Backends über seine Konfiguration zu einer leeren Qdrant-Instanz, falscher Schlüssel, Ausfall des Dienstes (Abschnitt 5.1) | Backend-Container im internen Netz von `compose.yaml`, in der CI Job `integration` |
+| Integration | `docker compose run --rm backend bun test ./server` | Verbindung des Backends über seine Konfiguration zu einer leeren Qdrant-Instanz, falscher Schlüssel, Ausfall des Dienstes (Abschnitt 5.1). Import der Lebenslaufdaten über den echten Startpunkt mit fiktiven Dateien (Abschnitt 5.2) | Backend-Container im internen Netz von `compose.yaml`, in der CI Job `integration` |
 
 Unit-, Komponenten-, Abdeckungs- und Build-Prüfungen laufen lokal vor jedem Commit und in der CI bei jedem Push und Pull Request. Die Browser-E2E und die Integration mit Qdrant laufen in der CI ebenfalls bei jedem Push und Pull Request, lokal bei jeder Änderung an der Oberfläche bzw. an Backend und Infrastruktur.
 
@@ -46,10 +46,10 @@ Nach der ersten vollständigen Messung gelten für beide Bereiche je **100 %** f
 
 | Bereich | Dateien | Anweisungen | Verzweigungen | Funktionen | Zeilen |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Frontend | 17, alle von Tests geladen | 100 % (214 / 214) | 100 % (123 / 123) | 100 % (104 / 104) | 100 % (189 / 189) |
-| Backend | 4, alle von Tests geladen | 100 % (76 / 76) | 100 % (75 / 75) | 100 % (12 / 12) | 100 % (66 / 66) |
+| Frontend | 17, alle von Tests geladen | 100 % (215 / 215) | 100 % (123 / 123) | 100 % (104 / 104) | 100 % (190 / 190) |
+| Backend | 7, alle von Tests geladen | 100 % (278 / 278) | 100 % (218 / 218) | 100 % (46 / 46) | 100 % (230 / 230) |
 
-Die erste vollständige Messung ergab im Frontend 99,18 % Verzweigungen (122 / 123): In `src/components/SourcePanel.tsx` fehlte der Fall, dass beim Öffnen des Quellenpanels kein Element den Fokus hat. Ein Komponententest deckt ihn jetzt ab. Die Bun-eigene Messung meldet für alle 17 Dateien 100 % Zeilen und Funktionen. Das Backend (`server/config.ts`, `server/qdrant.ts`, `server/start.ts`, `server/main.ts`) erreicht die Werte mit den Unit-Tests gegen den nachgespielten Qdrant. Die Fälle mit laufendem Dienst entfallen in dieser Messung (Abschnitt 6). Aktuelle Werte stehen nach jedem Lauf in `coverage/summary.json`.
+Die erste vollständige Messung ergab im Frontend 99,18 % Verzweigungen (122 / 123): In `src/components/SourcePanel.tsx` fehlte der Fall, dass beim Öffnen des Quellenpanels kein Element den Fokus hat. Ein Komponententest deckt ihn jetzt ab. Die Bun-eigene Messung meldet für alle 17 Dateien 100 % Zeilen und Funktionen. Das Backend (`server/config.ts`, `server/qdrant.ts`, `server/cv.ts`, `server/cvFile.ts`, `server/startPage.ts`, `server/start.ts`, `server/main.ts`) erreicht die Werte mit den Unit-Tests gegen den nachgespielten Qdrant und mit fiktiven Lebenslaufdateien. Die Fälle mit laufendem Dienst entfallen in dieser Messung (Abschnitt 6). Aktuelle Werte stehen nach jedem Lauf in `coverage/summary.json`.
 
 ### 2.3 Prüfung der Messung
 
@@ -79,7 +79,7 @@ Im Anwendungscode gibt es keine Ausnahmen und keine `istanbul ignore`-Kommentare
 
 | Nutzerweg | Prüfung |
 | :--- | :--- |
-| Name der Vorlage | Dokumenttitel „Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)“, erste Projektkarte und Titel der ersten Arbeitsprobe „Its me!“, Quelle 1 der Demo-Antworten heißt „Its me!“ |
+| Name der Vorlage | Dokumenttitel „Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)“, erste Projektkarte und Titel der ersten Arbeitsprobe „Its me!“, Quelle 1 der Demo-Antworten heißt „Its me!“. Das Profil trägt „Profil · Beispieldaten“ und nennt „Alex Beispiel“ als fiktiven Beispielnamen |
 | Navigation | Alle fünf Punkte vollständig sichtbar, jeder Bereich erreichbar, `aria-current` am gewählten Punkt, Adresse bleibt `/`, keine Verlaufseinträge, „Im Chat fragen“ führt in den Chat |
 | Startansicht | Pillen, jede Zeile von Titel und Untertitel sowie die Beispielfragen stehen auf der Spaltenmitte, die Spalte ist höchstens `760px` breit (Smartphone `16px` Seitenabstand). Abstand oben `clamp(40px, 13vh, 130px)`, Pille zu Titel `20px`, Titel zu Untertitel `16px`, Untertitel zu Beispielfragen `32px`, Titel `46px` / `56px` (Smartphone `32px` / `40px`), Untertitel höchstens `34em`. Der Hinweis zu den freigegebenen Quellen steht als Pille über dem Titel, über dem Eingabefeld steht nichts, „Beispielfragen“ ist nur für Screenreader da. Beide Pillen gleich gestaltet (`28px` hoch, Rahmen, Fläche, Geist Mono `12px`, Punkt `6 × 6 px` mit `8px` Abstand), nebeneinander oder untereinander mit `8px` Abstand. Ohne Demo-Pille bleibt der Titelblock stehen bzw. rückt auf dem Smartphone um die entfallene Pillenzeile nach oben, die übrige Pille steht mittig. Senden-Knopf als heller Kreis `44 × 44 px` mit dunklem Pfeil, auch gesperrt bei leerem Feld. Textcursor `2 × 22 px` mit Verlauf, senkrecht mittig und an der Einfügemarke, auch nach Pfeiltasten. Datenschutzsatz `10px` unter dem Eingabefeld in Outfit `12px` / `18px` mit Schloss `13 × 13 px`, darunter die Links in Geist Mono `11.5px`, je `24px` hoch mit `16px` Abstand, unterstrichen nur bei Hover und Tastaturfokus |
 | Erfahrungen | Menüpunkt vollständig sichtbar und vom Seitenanfang per Tab erreichbar, sichtbarer Fokusrahmen, Enter öffnet den Bereich, `aria-current` und Fokus bleiben am Menüpunkt. Zwischenüberschriften Werdegang, Fähigkeiten und Arbeitsproben, Platzhalter im Werdegang, erste Arbeitsprobe „Its me!“ mit fünf Abschnitten und ihrem Stand („Backend und Qdrant“ als „Noch nicht umgesetzt“ mit Stand, Aufgaben des Backends und Zweck von Qdrant, „RAG-Funktionen“ als „Geplant“ ohne verfügbare Suche oder Modellantworten). „Tests und CI“ per Leertaste wählen und per Enter abwählen, Live-Region nennt die Zahl der Abschnitte. Adresse bleibt `/`, keine Verlaufseinträge |
@@ -114,13 +114,31 @@ In jedem Test gelten außerdem:
 
 Ohne `QDRANT_URL`, etwa in `bun run coverage` auf dem Rechner, überspringt `bun test` die vier Fälle mit laufendem Dienst sichtbar („4 skip“). Der Ausfall läuft immer. Den Ausfall eines laufenden Dienstes zeigt zusätzlich `docker compose stop qdrant` mit anschließendem `docker compose run --rm --no-deps backend` (Exit-Code `1`). `tests/infrastructure.test.ts` prüft ohne Docker, dass `compose.yaml` und der CI-Job keinen Port veröffentlichen, dass nur das Backend im Netz von Qdrant hängt, dass Git und `.vercelignore` lokale Daten ausschließen und dass kein CI-Job Artefakte hochlädt. Außerdem gleicht er die Jobs des Workflows mit [Konfiguration.md](./Konfiguration.md), Abschnitt 7 ab.
 
-### 5.2 Fehlende Tests
+### 5.2 Import der Lebenslaufdaten
+
+Der Import liest die Datei aus `CV_FILE` oder die Vorlage `server/examples/cv.example.jsonl` ([Lebenslaufdaten.md](./Lebenslaufdaten.md)). Alle Tests nutzen fiktive Dateien in temporären Verzeichnissen außerhalb des Arbeitsbaums und setzen die Umgebung selbst, eine eigene Datei des Rechners oder aus `CV_DIR` fließt nie ein. Werte mit der Markierung „GEHEIM“ stehen für Inhalte, die in keiner Meldung und keiner Ausgabe vorkommen dürfen.
+
+`server/cv.integration.test.ts` startet den echten Startpunkt `bun server/main.ts` als eigenen Prozess gegen einen nachgespielten Qdrant auf `127.0.0.1` und läuft deshalb lokal und im CI-Job `integration` gleich, ohne laufenden Dienst:
+
+| Fall | Erwartung |
+| :--- | :--- |
+| Keine eigene Datei | Exit-Code `0`, Vorlage „weil CV_FILE nicht gesetzt ist“, Beispielname „Alex Beispiel“ |
+| Datei fehlt | Exit-Code `0`, Rückfall auf die Vorlage „weil die Datei aus CV_FILE fehlt“, kein Pfad in der Ausgabe |
+| Gültige eigene Datei | Exit-Code `0`, Zahl der Datensätze je Typ, freigegebener Anzeigename. Kein anderer Wert und kein Pfad in der Ausgabe |
+| Lokal geänderter freigegebener Name | Nach dem nächsten Start erscheint der geänderte Name, der alte nicht mehr |
+| Fehlender Freigabevermerk oder fehlender Anzeigename | Beispielname mit Begründung, der lokale Name erscheint nicht |
+| Ungültiges JSONL | Exit-Code `3`, Fehler mit Zeile und Feld ohne Inhalt, keine Meldung zum Titel, also weder Teilbestand noch Rückfall, keine Anfrage an Qdrant |
+
+Die Unit-Tests prüfen dazu jede Regel des Formats einzeln (`server/cv.test.ts`: Typen, Pflichtfelder, IDs, Monate, Jahre, einzeiliger Anzeigename mit höchstens 80 Zeichen, Freigaben, unbekannte Felder, UTF-8, doppelte IDs, Querbezüge, höchstens 20 Fehler), das Laden mit nicht lesbaren Pfaden, Größengrenze und fehlender Vorlage (`server/cvFile.test.ts`), die öffentliche Angabe (`server/startPage.test.ts`) und die Meldungen beim Start (`server/start.test.ts`).
+
+`tests/cvData.test.ts` prüft den Schutz vor Git und Build: In einem Abbild aller Dateien, die Git aufnehmen würde, liegen eine fiktive eigene Datei unter `data/cv.jsonl` und eine zweite außerhalb, auf die `CV_FILE` zeigt. `git add --all` nimmt als einzige JSONL-Datei die Vorlage auf. `bun run build` erzeugt ein `dist/` ohne JSONL-Dateien, ohne die Inhalte beider fiktiver Dateien und ohne die längeren Texte der Vorlage. Außerdem prüft der Test, dass die Vorlage fiktiv ist, den Beispielnamen nicht freigibt, die Seite ihn gekennzeichnet zeigt und [Lebenslaufdaten.md](./Lebenslaufdaten.md) jedes Feld nennt. Dass kein CI-Job Artefakte hochlädt und `CV_FILE` in der CI nicht gesetzt ist, hält `tests/infrastructure.test.ts` fest.
+
+### 5.3 Fehlende Tests
 
 Diese Tests verlangt die Abnahme, sie lassen sich aber erst mit der zugehörigen Funktion schreiben:
 
 | Fehlender Test | Grund |
 | :--- | :--- |
-| Integrationstests für den JSONL-Import mit fiktiven Daten: gültige Datei, fehlende Datei, ungültige Zeilen, Schutz lokaler Daten vor Git, Build und Protokollen | Es gibt keinen JSONL-Import |
 | Integrationstests für Suche und Antworten aus Qdrant | Es gibt keine Collections, keine Embeddings und keine Modellanbindung |
 | Browser-E2E für die Sprachwahl | Die Oberfläche hat keine Sprachwahl, sie ist nur auf Deutsch |
 

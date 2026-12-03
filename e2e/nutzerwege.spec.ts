@@ -54,10 +54,15 @@ test.describe("Navigation", () => {
     expect(await page.evaluate(() => history.length)).toBe(historyLength);
   });
 
-  test("Dokumenttitel, Projekte und erste Arbeitsprobe tragen den Namen „Its me!“", async ({ page }) => {
+  test("Dokumenttitel, Projekte und erste Arbeitsprobe tragen den Namen „Its me!“, das Profil den gekennzeichneten Beispielnamen", async ({ page }) => {
     await openStartPage(page);
     await expect(page).toHaveTitle("Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)");
     const nav = navigation(page);
+
+    // Die Seite nutzt die fiktiven Beispieldaten; der Beispielname aus der Vorlage steht nur mit Kennzeichnung da.
+    await nav.getByRole("button", { name: "Profil" }).click();
+    await expect(visibleView(page).locator(".eyebrow")).toHaveText("Profil · Beispieldaten");
+    await expect(visibleView(page).locator(".lead")).toContainText("Alex Beispiel ist ein fiktiver Beispielname.");
 
     await nav.getByRole("button", { name: "Projekte" }).click();
     await expect(visibleView(page).locator(".sc b").first()).toHaveText("Its me!");
@@ -582,7 +587,7 @@ test.describe("Erfahrungen", () => {
     await expect(sample.getByRole("heading", { level: 4 })).toHaveText(BLOCKS);
     await expect(sample.locator(".blk .tag")).toHaveText(STATES);
     const backend = sample.locator(".blk.offen");
-    await expect(backend).toContainText("Stand: Vorbereitet ist nur die Infrastruktur.");
+    await expect(backend).toContainText("Stand: Vorbereitet sind die Infrastruktur und das Einlesen der Lebenslaufdaten.");
     await expect(backend).toContainText("Aufgaben des Backends:");
     await expect(backend).toContainText("Zweck von Qdrant: Qdrant ist eine Vektordatenbank.");
     await expect(sample.locator(".blk.geplant")).toContainText("Suche und Modellantworten sind noch nicht verfügbar");

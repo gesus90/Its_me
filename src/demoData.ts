@@ -45,6 +45,12 @@ export interface SectionContent {
  */
 export const USES_DEMO_DATA = true;
 
+/**
+ * Fiktiver Beispielname aus der Vorlage der Lebenslaufdaten (`server/examples/cv.example.jsonl`). Die Seite nennt ihn
+ * immer zusammen mit dem Hinweis, dass es ein Beispiel ist. Einen eigenen Namen zeigt sie erst, wenn er freigegeben ist.
+ */
+export const EXAMPLE_NAME = "Alex Beispiel";
+
 export const NAV_ITEMS: NavItem[] = [
   { id: "chat", label: "Chat" },
   { id: "profil", label: "Profil" },
@@ -191,7 +197,7 @@ export const SECTIONS: Record<SectionId, SectionContent> = {
     id: "profil",
     eyebrow: "Profil · Beispieldaten",
     title: "Profil",
-    text: "Hier erscheint später das Profil. Im Prototyp zeigt dieser Bereich nur Beispieltext.",
+    text: `${EXAMPLE_NAME} ist ein fiktiver Beispielname. Hier erscheint später das Profil. Im Prototyp zeigt dieser Bereich nur Beispieltext.`,
     items: [
       { title: "Werdegang", text: "Platzhalter für Stationen und Erfahrungen." },
       { title: "Schwerpunkte", text: "Platzhalter für fachliche Themen." },

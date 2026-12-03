@@ -13,7 +13,7 @@ type Service = {
   ports?: unknown;
   expose?: string[];
   environment?: Record<string, string>;
-  volumes?: string[];
+  volumes?: (string | { type: string; source: string; target: string; read_only?: boolean })[];
   networks?: string[];
 };
 type Compose = {
@@ -41,7 +41,7 @@ const compose = readYaml<Compose>("compose.yaml");
 const workflow = readYaml<Workflow>(".github/workflows/ci.yml");
 
 /** Muster für lokale Daten und Zugangsdaten, die weder in Git noch in ein Deployment gelangen. */
-const LOCAL_DATA_PATTERNS = [".env", ".env.*", "!.env.example", "/data/", "*.jsonl", "*.snapshot", "qdrant_storage/", "/storage/", "/snapshots/"];
+const LOCAL_DATA_PATTERNS = [".env", ".env.*", "!.env.example", "/data/", "*.jsonl", "*.snapshot", "embeddings/", "*.npy", "*.faiss", "qdrant_storage/", "/storage/", "/snapshots/"];
 
 /** Zahlwörter, mit denen die Dokumentation die Zahl der CI-Jobs nennt. */
 const COUNT_WORDS: Record<string, number> = { zwei: 2, drei: 3, vier: 4, fünf: 5 };
@@ -72,17 +72,19 @@ describe("Qdrant als interner Dienst (compose.yaml)", () => {
   test("Datenspeicher und Snapshots liegen in benannten Volumes außerhalb des Git-Arbeitsbaums", () => {
     const volumes = compose.services.qdrant.volumes ?? [];
     expect(volumes).toEqual(["qdrant-storage:/qdrant/storage", "qdrant-snapshots:/qdrant/snapshots"]);
-    for (const volume of volumes) expect(Object.keys(compose.volumes)).toContain(volume.split(":")[0]);
+    for (const volume of volumes) expect(Object.keys(compose.volumes)).toContain(String(volume).split(":")[0]);
   });
 
-  test("das Backend verbindet sich über seine Konfiguration und sieht nur den eigenen Code", () => {
+  test("das Backend verbindet sich über seine Konfiguration und sieht nur den eigenen Code und das Verzeichnis der Lebenslaufdatei", () => {
     const backend = compose.services.backend;
     const bunVersion = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { packageManager: string }).packageManager.replace("bun@", "");
     expect(backend.image).toBe(`oven/bun:${bunVersion}-slim`);
     expect(backend.command).toEqual(["bun", "server/main.ts"]);
     expect(backend.environment?.QDRANT_URL).toBe("http://qdrant:6333");
     expect(backend.environment?.QDRANT_API_KEY).toStartWith("${QDRANT_API_KEY:?");
-    expect(backend.volumes).toEqual(["./server:/app/server:ro"]);
+    // Die eigene Lebenslaufdatei kommt schreibgeschützt aus CV_DIR; ohne CV_DIR bleibt CV_FILE leer und es gilt die Vorlage.
+    expect(backend.environment?.CV_FILE).toBe("${CV_DIR:+/data/cv.jsonl}");
+    expect(backend.volumes).toEqual(["./server:/app/server:ro", { type: "bind", source: "${CV_DIR:-./server/examples}", target: "/data", read_only: true }]);
   });
 });
 
@@ -100,6 +102,8 @@ describe("Integration in der CI (.github/workflows/ci.yml)", () => {
     expect(job.env?.QDRANT_URL).toBe("http://qdrant:6333");
     expect(job.env?.QDRANT_API_KEY).toBe(qdrant?.env?.QDRANT__SERVICE__API_KEY);
     expect(job.steps.map((step) => step.run).filter(Boolean)).toEqual(["bun server/main.ts", "bun test ./server"]);
+    // Ohne CV_FILE lädt der Start die fiktive Vorlage; die Tests des Imports legen eigene fiktive Dateien an.
+    expect(job.env?.CV_FILE).toBeUndefined();
   });
 
   test("kein Job veröffentlicht Ports von Service-Containern", () => {
@@ -138,6 +142,11 @@ describe("Lokale Daten bleiben außerhalb von Git, Build und Deployment", () => 
       ".env",
       ".env.local",
       "data/quellen/lebenslauf.jsonl",
+      "data/cv.jsonl",
+      "server/examples/cv.jsonl",
+      "embeddings/lebenslauf.bin",
+      "index/vektoren.npy",
+      "index/lebenslauf.faiss",
       "data/exporte/wissensbasis.json",
       "data/snapshots/wissensbasis.snapshot",
       "notizen/quellen.jsonl",
@@ -151,8 +160,8 @@ describe("Lokale Daten bleiben außerhalb von Git, Build und Deployment", () => 
     }
   });
 
-  test("Vorlage, Infrastruktur und Backend-Code bleiben versioniert", () => {
-    for (const path of [".env.example", "compose.yaml", ".vercelignore", "server/main.ts", "server/qdrant.integration.test.ts"]) {
+  test("Vorlagen, Infrastruktur und Backend-Code bleiben versioniert", () => {
+    for (const path of [".env.example", "compose.yaml", ".vercelignore", "server/main.ts", "server/qdrant.integration.test.ts", "server/examples/cv.example.jsonl"]) {
       expect({ path, ignored: ignored(path) }).toEqual({ path, ignored: false });
     }
   });
