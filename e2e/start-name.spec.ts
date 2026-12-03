@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, expectNoHorizontalOverflow, expectTitleBreaksBeforeName, openStartPage, test, titleLayout } from "./fixtures";
-import { INTERNAL_NAME, nameCaseUrl } from "./nameCases";
+import { buildCaseUrl, INTERNAL_NAME } from "./buildCases";
 
-// The start page title for a CV file of your own, on builds with fictional files (e2e/serve-name-case.ts), with one
+// The start page title for a CV file of your own, on builds with fictional files (e2e/serve-build-case.ts), with one
 // Playwright project per target size. The build without a file of your own (example name) is covered by
 // e2e/nutzerwege.spec.ts and e2e/language.spec.ts.
 
@@ -25,7 +25,7 @@ async function expectTitleBlock(page: Page) {
 }
 
 test.describe("Eigene JSONL mit freigegebenem Namen", () => {
-  test.use({ baseURL: nameCaseUrl("approved") });
+  test.use({ baseURL: buildCaseUrl("approved") });
 
   test("der Titel nennt den freigegebenen Namen im Verlauf, ohne Pille „Beispieldaten“, und bricht vor dem Namen um", async ({ page }) => {
     await openStartPage(page);
@@ -87,7 +87,7 @@ test.describe("Eigene JSONL mit freigegebenem Namen", () => {
 });
 
 test.describe("Eigene JSONL ohne freigegebenen Namen", () => {
-  test.use({ baseURL: nameCaseUrl("neutral") });
+  test.use({ baseURL: buildCaseUrl("neutral") });
 
   test("der neutrale Titel erscheint ohne Verlauf und ohne Lücke, nie der Beispielname", async ({ page, request }) => {
     const html = await (await request.get("/")).text();

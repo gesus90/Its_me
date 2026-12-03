@@ -16,6 +16,11 @@ export interface UiTexts {
   /** Title of the start view when no name is approved for publication; it names nobody and has no gradient. */
   neutralTitle: string;
   heroLead: string;
+  /**
+   * Alternative text of the portrait between subtitle and input field, only for an approved display name. Without one the
+   * image stays decorative with an empty alternative text.
+   */
+  portraitAlt: (name: string) => string;
   /** Replacement note under the title when the page is shown without JavaScript. */
   noScript: string;
   sourcesPill: string;
@@ -75,6 +80,7 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
     heroTitle: { before: "Hallo, ich bin ", after: "." },
     neutralTitle: "Frag mich, was du wissen möchtest.",
     heroLead: "Frag mich nach meiner Erfahrung, meinen Projekten und meinen Fähigkeiten.",
+    portraitAlt: (name) => `Porträt von ${name} mit offenen Händen`,
     noScript: "Der Chat braucht JavaScript. Profil, Projekte, Erfahrungen und Kontakt stehen weiter unten auf dieser Seite.",
     sourcesPill: "Antworten nur aus freigegebenen Quellen",
     samplePill: "Beispieldaten",
@@ -125,6 +131,7 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
     heroTitle: { before: "Hi, I am ", after: "." },
     neutralTitle: "Ask me anything.",
     heroLead: "Ask me about my experience, my projects and my skills.",
+    portraitAlt: (name) => `Portrait of ${name} with open hands`,
     noScript: "The chat needs JavaScript. Profile, projects, experience and contact are further down on this page.",
     sourcesPill: "Answers only from approved sources",
     samplePill: "Sample data",

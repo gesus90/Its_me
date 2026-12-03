@@ -3,6 +3,7 @@ import type { StartName } from "../startName";
 import { useLanguage, useTexts } from "../texts";
 import { AssistantReply } from "./AssistantReply";
 import { HeroPills } from "./HeroPills";
+import { HeroPortrait } from "./HeroPortrait";
 import { HeroTitle } from "./HeroTitle";
 import { Suggestions } from "./Suggestions";
 
@@ -16,6 +17,8 @@ export interface ActiveSource {
 interface ChatViewProps {
   /** Name of the person in the title of the landing view. */
   startName: StartName;
+  /** Address of the portrait between subtitle and input field, or `null` without an image. */
+  portrait: string | null;
   messages: ChatMessage[];
   busy: boolean;
   activeSource: ActiveSource | null;
@@ -24,17 +27,19 @@ interface ChatViewProps {
   onOpenSource: (source: ActiveSource) => void;
 }
 
-export function ChatView({ startName, messages, busy, activeSource, onAsk, onRetry, onOpenSource }: ChatViewProps) {
+export function ChatView({ startName, portrait, messages, busy, activeSource, onAsk, onRetry, onOpenSource }: ChatViewProps) {
   const language = useLanguage();
   const texts = useTexts();
 
   if (messages.length === 0) {
     return (
-      // Only pills, title and subtitle: the area down to the input field stays free.
+      // Only pills, title and subtitle: the area down to the input field stays free unless the person provides a portrait.
+      // The portrait belongs to the title block, so it disappears with it after the first question.
       <section className="hero" aria-labelledby="hero-title">
         <HeroPills sample={startName.kind === "example"} />
         <HeroTitle name={startName} />
         <p className="lead">{texts.heroLead}</p>
+        {portrait !== null && <HeroPortrait src={portrait} name={startName} />}
         <p className="nojs note">{texts.noScript}</p>
       </section>
     );

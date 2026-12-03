@@ -128,7 +128,22 @@ Checks for German and English ([DESIGN.md](../DESIGN.md), section 10). Start eve
 
 `bun run test:e2e` checks steps 1 to 7 and 9 on all four target sizes automatically ([Tests.md](./Tests.md), section 4.1). The screen reader check remains a manual task.
 
-## 11. Limits of the manual acceptance
+## 11. Portrait on the start page
+
+Checks for the optional portrait between subtitle and input field ([DESIGN.md](../DESIGN.md), section 4, portrait). Use the fictional placeholder silhouette from the browser tests, not a real photo, unless the person responsible for the site checks their own approved image.
+
+1. Write the placeholder into the local, Git-ignored folder `assets/` and build: `mkdir -p assets && bun -e 'import { portraitPng } from "./e2e/portraitImage.ts"; await Bun.write("assets/portrait.png", portraitPng())'`, delete `dist/`, run `bun run build` and `bun run preview`. The build prints `Vorrendern: Bild der Startseite: assets/portrait.png (1800 × 1200 px) als portrait-<hash>.png.`; `git status` does not show `assets/`.
+2. For each size from section 1, at least `390`, `820`, `1180` and `1440px` width: the image stands between subtitle and input field, centred, in colour, without frame or card, in the format 3:2 and at most `380px` high; on the smartphone `358 × 239 px`. At least `24px` (smartphone `20px`) below the subtitle, `12px` (smartphone `8px`) above the input field. The hands end about `45px` (smartphone `30px`) above the field, are not cut off, and the body fades out at the bottom.
+3. Under "Network" with "Slow 3G" and the cache disabled, reload: pills, title, subtitle and input field stand in place from the start and do not move when the image arrives. The image comes from `127.0.0.1` as `portrait-<hash>.png`; there is no request to another server.
+4. Click or tap the image: nothing happens and nothing gets focus. Tab from the top of the page: the order is navigation, language switch, input field, as without the image. Typing and sending work; after the first question the image disappears with the title block.
+5. Smartphone in landscape (`844 × 390`) and `200 %` zoom on desktop: the image is omitted, title and input field stand as without the image. Under "Rendering", emulate `prefers-reduced-motion: reduce` and reload: the image appears without fading in.
+6. Build with a fictional CV file that approves a display name (`CV_FILE=<file> bun run build`): a screen reader announces "Porträt von <Name> mit offenen Händen", and after switching to English "Portrait of <Name> with open hands". Without an approved name, or with the sample name, the image is not announced.
+7. Replace the file with an image without transparency, in another format or smaller than `1800 × 1200 px` (for example a renamed JPEG): `bun run build` stops with a message naming the requirement.
+8. Delete `assets/portrait.png`, delete `dist/` and build again: no image block, and the start view looks as in section 7. `dist/` contains no `portrait-*` file.
+
+`bun run test:e2e` checks steps 2 to 6 on all four target sizes with the placeholder (`e2e/portrait.spec.ts`, [Tests.md](./Tests.md), section 4.2), and `bun run test:frontend` checks the file requirements and the build (step 7 and 8). The visual impression of a real photo remains a manual task.
+
+## 12. Limits of the manual acceptance
 
 - Smartphone and tablet sizes are emulated in Chrome. A spot check on real devices (Safari on iOS and iPadOS, Chrome on Android), with real iPadOS split-screen sizes and with screen readers complements the emulation.
 - The browser E2E tests run in Chromium only; Firefox and Safari need a manual check.

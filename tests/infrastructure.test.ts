@@ -173,6 +173,15 @@ describe("Lokale Daten bleiben außerhalb von Git, Build und Deployment", () => 
     }
   });
 
+  // The portrait for the start page shows a real person. It stays out of Git but is part of the delivered page, so a
+  // deployment from the working copy takes it into the build like the rest of the site.
+  test("ein eigenes Bild unter assets/ gelangt nicht in Git, wohl aber in den Build", () => {
+    for (const path of ["assets/portrait.webp", "assets/portrait.png", "assets/entwurf/portrait.png"]) expect({ path, ignored: ignored(path) }).toEqual({ path, ignored: true });
+    expect(ignored("src/assets/symbol.svg")).toBe(false);
+    expect(readFileSync(join(ROOT, ".gitignore"), "utf8").split("\n")).toContain("/assets/");
+    expect(readFileSync(join(ROOT, ".vercelignore"), "utf8")).not.toContain("assets");
+  });
+
   // Temporary files belong outside the repository. The only allowed folder inside the working tree is tmp/ at the root,
   // and neither Git nor a Vercel upload may pick it up. A folder named tmp deeper in the tree stays a normal path.
   test("temporäre Dateien unter tmp/ am Repository-Stamm gelangen weder in Git noch in ein Deployment", () => {

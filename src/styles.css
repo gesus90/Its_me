@@ -526,6 +526,84 @@ h2 {
   margin-inline: auto;
 }
 
+/* Portrait between subtitle and input field (DESIGN.md, section 4, start view). Only while the visible start view holds
+   a portrait does the chain from the scroll area down to the title block become a flex column that fills the scroll
+   area, so that the portrait can take the free space below the subtitle. Without a portrait none of these rules applies
+   and the start view stays exactly as it is. The title block keeps its top padding, so pills, title and subtitle stay in
+   place. */
+.scroll:has(> .col > .view:not(.off) .portrait) {
+  display: flex;
+  flex-direction: column;
+}
+
+.scroll:has(> .col > .view:not(.off) .portrait) > .col,
+.view:not(.off):has(.portrait),
+.hero:has(.portrait) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.hero:has(.portrait) {
+  padding-bottom: 0;
+}
+
+/* The block takes the free space below the subtitle and is a size container, so the image can follow its height. It
+   replaces the 32px bottom padding of the title block and is at least that tall: with too little room it takes exactly
+   that space and nothing else moves. 24px above the image; 4px below it plus the 8px top padding of the input dock give
+   12px above the input field. No frame, no card, no clicks. */
+.portrait {
+  container: portrait / size;
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 32px;
+  padding: 24px 0 4px;
+  pointer-events: none;
+}
+
+/* 3:2, at most 380px high and at most as wide as the column, smaller when there is little height. The size follows from
+   the layout alone, never from the file, so nothing moves when the image arrives. The image is shown in colour without a
+   filter; the mask lets its lowest 8 % fade into transparency. */
+.portrait img {
+  flex: none;
+  height: min(380px, 100cqh, 100cqw / 1.5);
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  -webkit-mask-image: linear-gradient(#000 92%, transparent);
+  mask-image: linear-gradient(#000 92%, transparent);
+  animation: portrait-in 200ms ease-out;
+}
+
+/* Only the opacity fades in; the image does not move. */
+@keyframes portrait-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Below 160px of free height, for example on a smartphone in landscape or at 200 % zoom, the image is omitted so title
+   and input field keep their room. Its block keeps its height, so nothing else moves. */
+@container portrait (height < 160px) {
+  .portrait img {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portrait img {
+    animation: none;
+  }
+}
+
+/* Browsers without container units could neither size nor hide the image; there the page stays as without a portrait. */
+@supports not (height: 1cqh) {
+  .portrait img {
+    display: none;
+  }
+}
+
 .log + .sug {
   margin-top: 8px;
   padding-bottom: 24px;
@@ -1430,6 +1508,11 @@ h2 {
     border-radius: 20px;
   }
 
+  /* 20px below the subtitle; the input dock has no top padding here, so 8px below the image are the gap to the field. */
+  .portrait {
+    padding: 20px 0 8px;
+  }
+
   .pn {
     height: 62%;
   }
@@ -1491,6 +1574,12 @@ h2 {
   .skills,
   .skill-hint,
   .lang {
+    display: none;
+  }
+
+  /* The portrait presents the input field, which needs JavaScript, so it is omitted as well. Its block keeps the 32px of
+     the title block's bottom padding, so the page looks as without a portrait. */
+  .portrait img {
     display: none;
   }
 }

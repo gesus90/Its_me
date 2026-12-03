@@ -21,7 +21,7 @@ afterEach(async () => {
 const APPROVED: StartName = { kind: "approved", displayName: "Anna Muster" };
 const NEUTRAL: StartName = { kind: "neutral" };
 
-async function renderApp(demoMode: DemoMode = "normal", replyDelayMs = 0, language: Language = "de", startName: StartName = EXAMPLE_START_NAME) {
+async function renderApp(demoMode: DemoMode = "normal", replyDelayMs = 0, language: Language = "de", startName: StartName = EXAMPLE_START_NAME, portrait?: string) {
   // Load react-dom only after registering Happy DOM so that it detects a browser environment.
   const { createRoot } = await import("react-dom/client");
   const { App } = await import("../src/App");
@@ -29,9 +29,12 @@ async function renderApp(demoMode: DemoMode = "normal", replyDelayMs = 0, langua
   document.body.append(container);
   const mounted = createRoot(container);
   root = mounted;
-  await act(async () => mounted.render(<App demoMode={demoMode} language={language} startName={startName} replyDelayMs={replyDelayMs} />));
+  await act(async () => mounted.render(<App demoMode={demoMode} language={language} startName={startName} portrait={portrait} replyDelayMs={replyDelayMs} />));
   return container;
 }
+
+/** Address of a fictional portrait in the build, as `portraitAddress` creates it. */
+const PORTRAIT = "./portrait-0123abcd.webp";
 
 /** The language button in the header; the stylesheet shows it from 700px app width, below that the one in the footer. */
 function languageButton(container: HTMLElement, language: Language, placement: "top" | "foot" = "top") {
@@ -175,6 +178,83 @@ describe("Startansicht", () => {
       container.remove();
     }
     meta.remove();
+  });
+});
+
+describe("Bild zwischen Untertitel und Eingabefeld", () => {
+  test("ohne Bild gibt es keinen Bildblock und keinen Platzhalter", async () => {
+    const container = await renderApp("normal", 0, "de", APPROVED);
+    expect(container.querySelector(".portrait, img")).toBeNull();
+    expect(Array.from(element(container, ".hero").children, (child) => child.className)).toEqual(["pills", "", "lead", "nojs note"]);
+  });
+
+  test("mit Bild steht ein eigener Block ohne Rahmen zwischen Untertitel und Eingabefeld, nicht anklickbar und nicht fokussierbar", async () => {
+    const container = await renderApp("normal", 0, "de", APPROVED, PORTRAIT);
+    const hero = element(container, ".hero");
+    expect(Array.from(hero.children, (child) => `${child.tagName.toLowerCase()}.${child.className}`)).toEqual(["div.pills", "h1.", "p.lead", "div.portrait", "p.nojs note"]);
+    const block = element(hero, ".portrait");
+    // Only the image itself: no frame, no card, no link or button around it and no tab stop.
+    expect(Array.from(block.children, (child) => child.tagName)).toEqual(["IMG"]);
+    const image = element<HTMLImageElement>(block, "img");
+    expect(Array.from(image.attributes, (attribute) => [attribute.name, attribute.value]).sort()).toEqual([
+      ["alt", "Porträt von Anna Muster mit offenen Händen"],
+      ["src", PORTRAIT],
+    ]);
+    expect(block.querySelector("a, button, [tabindex]")).toBeNull();
+    // Pills, title and subtitle stay as without an image, and the input field still follows the title block.
+    expect(element(container, "h1").textContent).toBe("Hallo, ich bin Anna Muster.");
+    expect(Array.from(container.querySelectorAll(".pill"), (pill) => pill.textContent)).toEqual(["Antworten nur aus freigegebenen Quellen"]);
+    expect(element(container, ".cm").previousElementSibling).toBeNull();
+  });
+
+  test("der Alternativtext nennt nur einen freigegebenen Namen, in beiden Sprachen; sonst ist das Bild dekorativ", async () => {
+    for (const [language, name, alt] of [
+      ["de", APPROVED, "Porträt von Anna Muster mit offenen Händen"],
+      ["en", APPROVED, "Portrait of Anna Muster with open hands"],
+      ["de", EXAMPLE_START_NAME, ""],
+      ["en", EXAMPLE_START_NAME, ""],
+      ["de", NEUTRAL, ""],
+      ["en", NEUTRAL, ""],
+    ] as const) {
+      const container = await renderApp("normal", 0, language, name, PORTRAIT);
+      const image = element<HTMLImageElement>(container, ".hero .portrait img");
+      expect({ language, kind: name.kind, alt: image.getAttribute("alt") }).toEqual({ language, kind: name.kind, alt });
+      expect(image.getAttribute("src")).toBe(PORTRAIT);
+      container.remove();
+    }
+    expect(UI_TEXTS.de.portraitAlt("Kim Muster")).toBe("Porträt von Kim Muster mit offenen Händen");
+    expect(UI_TEXTS.en.portraitAlt("Kim Muster")).toBe("Portrait of Kim Muster with open hands");
+  });
+
+  test("der Alternativtext folgt dem Sprachwechsel, das Bild bleibt dasselbe", async () => {
+    const container = await renderApp("normal", 0, "de", APPROVED, PORTRAIT);
+    const image = element<HTMLImageElement>(container, ".portrait img");
+    await click(languageButton(container, "en"));
+    expect(element(container, ".portrait img") === image).toBe(true);
+    expect(image.alt).toBe("Portrait of Anna Muster with open hands");
+    await click(languageButton(container, "de"));
+    expect(image.alt).toBe("Porträt von Anna Muster mit offenen Händen");
+    localStorage.clear();
+  });
+
+  test("nach der ersten Frage verschwindet das Bild mit dem Titelblock, die Chat-Ansicht bleibt unverändert", async () => {
+    const plain = await renderApp("normal", 0, "de", APPROVED);
+    await askQuestion(plain, "Woran arbeitest du gerade?");
+    await wait();
+    // React numbers its generated IDs per root; they are the only thing allowed to differ.
+    const chatView = (scope: HTMLElement) => element(scope, '[data-view="chat"]').innerHTML.replace(/_r_\w+_/g, "_r_id_");
+    const withoutImage = chatView(plain);
+    plain.remove();
+
+    const container = await renderApp("normal", 0, "de", APPROVED, PORTRAIT);
+    // Switching to another area and back keeps the start view with its image as long as nothing has been asked.
+    await click(buttonByText(element(container, "nav"), "Profil"));
+    await click(buttonByText(element(container, "nav"), "Chat"));
+    expect(container.querySelectorAll(".portrait img")).toHaveLength(1);
+    await askQuestion(container, "Woran arbeitest du gerade?");
+    await wait();
+    expect(container.querySelector(".hero, .portrait, img")).toBeNull();
+    expect(chatView(container)).toBe(withoutImage);
   });
 });
 

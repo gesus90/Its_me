@@ -281,6 +281,26 @@ test("der Name wird aus dem Startpunkt gelesen, unklare Angaben ergeben den neut
   }
 });
 
+test("ein Bild aus assets steht vorgerendert zwischen Untertitel und Eingabefeld, ohne Bild fehlt jede Spur davon", async () => {
+  const portrait = "./portrait-0123abcd.png";
+  const page = renderStaticPage(await template(), APPROVED, portrait);
+  expect(page).toContain(`<div id="root" data-start-name="approved" data-display-name="Anna Muster" data-portrait="${portrait}">`);
+  // The image block is part of the markup in both languages, with the alternative text of each language.
+  const root = page.slice(page.indexOf('<div id="root"'), page.indexOf("<template"));
+  const german = page.slice(page.indexOf('<template data-language="de">'), page.indexOf("</template>"));
+  expect(root).toContain(`<p class="lead">Ask me about my experience, my projects and my skills.</p><div class="portrait"><img src="${portrait}" alt="Portrait of Anna Muster with open hands"/></div><p class="nojs note">`);
+  expect(german).toContain(`<div class="portrait"><img src="${portrait}" alt="Porträt von Anna Muster mit offenen Händen"/></div><p class="nojs note">`);
+  // With the example name the image stays decorative.
+  expect(renderStaticPage(await template(), EXAMPLE_START_NAME, portrait)).toContain(`<img src="${portrait}" alt=""/>`);
+
+  // Without an image the HTML is the same as before there was a portrait: no attribute, no block, no placeholder.
+  for (const name of [EXAMPLE_START_NAME, APPROVED, NEUTRAL]) {
+    const plain = renderStaticPage(await template(), name);
+    expect(plain).toBe(renderStaticPage(await template(), name, null));
+    for (const trace of ["data-portrait", 'class="portrait"', "<img"]) expect(plain).not.toContain(trace);
+  }
+});
+
 test("ohne leeren Startpunkt bricht das Vorrendern ab", () => {
   expect(() => renderStaticPage("<body></body>", EXAMPLE_START_NAME)).toThrow("Das HTML-Dokument braucht genau einen leeren Startpunkt.");
   expect(() => renderStaticPage('<div id="root"></div><div id="root"></div>', EXAMPLE_START_NAME)).toThrow("genau einen leeren Startpunkt");
@@ -341,6 +361,26 @@ test("mit deutscher Region übernimmt React das deutsche HTML aus der Vorlage oh
   expect(document.activeElement === english).toBe(true);
   expect(localStorage.getItem(STORAGE_KEY)).toBe("en");
   localStorage.clear();
+});
+
+test("React übernimmt das Bild aus dem HTML ohne Abweichung, auf Deutsch wie auf Englisch", async () => {
+  const { mountStartPage } = await act(async () => import("../src/main"));
+  for (const [locale, alt] of [
+    ["de-DE", "Porträt von Anna Muster mit offenen Händen"],
+    ["en-US", "Portrait of Anna Muster with open hands"],
+  ] as const) {
+    preferLocales(locale);
+    loadBuiltPage(renderStaticPage(await template(), APPROVED, "./portrait-0123abcd.webp"));
+    const image = element<HTMLImageElement>(document, "#root .hero .portrait img");
+    const errors = spyOn(console, "error");
+    await act(async () => mountStartPage());
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+    // React keeps the delivered image element instead of creating a new one, so nothing loads or moves twice.
+    expect(element(document, "#root .hero .portrait img") === image).toBe(true);
+    expect(image.getAttribute("src")).toBe("./portrait-0123abcd.webp");
+    expect(image.alt).toBe(alt);
+  }
 });
 
 test("React übernimmt einen freigegebenen Namen und den neutralen Titel aus dem HTML ohne Abweichung", async () => {

@@ -1,9 +1,12 @@
 import { describeStartPageName, loadStartPageName } from "../server/startPage.ts";
+import { checkPortrait, PORTRAIT_FILES, portraitAddress } from "../src/portrait.ts";
 import { linkFontFiles, renderStaticPage } from "../src/staticPage.tsx";
 
-// Runs after `bun build` and writes the prerendered HTML into the built index.html. The optional argument names the
-// build directory (default dist/); the browser E2E tests use it for builds with fictional CV files of their own.
+// Runs after `bun build` and writes the prerendered HTML into the built index.html. The optional first argument names
+// the build directory (default dist/), the optional second one the directory with the portrait (default assets/). The
+// browser E2E tests use them for builds with fictional CV files and a fictional portrait of their own.
 const DIR = process.argv[2] ?? "dist";
+const ASSETS = process.argv[3] ?? "assets";
 
 // The name for the start page title comes from the backend: the approved display name from the CV file in CV_FILE,
 // the example name without a file of your own, or the neutral title. Only this value reaches the HTML, never the file.
@@ -11,8 +14,27 @@ const startName = await loadStartPageName();
 if (!startName.ok) throw new Error(`Der Name für den Titel der Startseite fehlt. ${startName.message}`);
 console.log(`Vorrendern: Titel der Startseite: ${describeStartPageName(startName.name)}.`);
 
+// The portrait between subtitle and input field: the first file from PORTRAIT_FILES in the assets directory. It is
+// copied unchanged under a name with a content hash; without a file the start page has no image block. A file that does
+// not meet the requirements stops the build instead of delivering a page with a wrong image. Copies from earlier builds
+// are removed first, so that an image taken out of assets/ does not stay in the build.
+for (const stale of new Bun.Glob("portrait-*.{webp,png}").scanSync({ cwd: DIR, onlyFiles: true })) await Bun.file(`${DIR}/${stale}`).delete();
+let portrait = null;
+for (const { name, type } of PORTRAIT_FILES) {
+  const source = Bun.file(`${ASSETS}/${name}`);
+  if (!(await source.exists())) continue;
+  const bytes = new Uint8Array(await source.arrayBuffer());
+  const check = checkPortrait(bytes, type);
+  if (!check.ok) throw new Error(`Das Bild der Startseite ${ASSETS}/${name} wurde nicht übernommen. ${check.message}`);
+  portrait = portraitAddress(type, new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 8));
+  await Bun.write(`${DIR}/${portrait.slice(2)}`, bytes);
+  console.log(`Vorrendern: Bild der Startseite: ${ASSETS}/${name} (${check.width} × ${check.height} px) als ${portrait.slice(2)}.`);
+  break;
+}
+if (portrait === null) console.log(`Vorrendern: Bild der Startseite: keines, ${ASSETS}/ enthält weder ${PORTRAIT_FILES.map((file) => file.name).join(" noch ")}.`);
+
 const page = Bun.file(`${DIR}/index.html`);
-await Bun.write(page, renderStaticPage(await page.text(), startName.name));
+await Bun.write(page, renderStaticPage(await page.text(), startName.name, portrait));
 
 // Bun emits the fonts requested via preload as separate files but additionally inlines them in the stylesheet as
 // data: URLs. The stylesheet should reference the files so that each font is loaded only once.

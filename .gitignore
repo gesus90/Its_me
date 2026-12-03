@@ -24,6 +24,10 @@ embeddings/
 # The only versioned JSONL file: the fictional template for the CV data.
 !/server/examples/cv.example.jsonl
 
+# Your own portrait for the start page (assets/portrait.webp or assets/portrait.png) shows a real person. It stays local
+# and reaches only the build, which copies it into dist/.
+/assets/
+
 # Default Qdrant paths when it is started directly in the repository instead of via compose.yaml
 qdrant_storage/
 /storage/

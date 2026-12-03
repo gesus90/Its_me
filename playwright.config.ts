@@ -1,8 +1,8 @@
 import { defineConfig } from "@playwright/test";
-import { NAME_CASES, nameCaseUrl, type NameCase } from "./e2e/nameCases";
+import { BUILD_CASES, buildCaseUrl, type BuildCase } from "./e2e/buildCases";
 
-/** Address of the static build served by `bun run preview`. */
-const BASE_URL = "http://127.0.0.1:4174";
+/** Address of the build in the default state of the template: example name, no portrait. */
+const BASE_URL = buildCaseUrl("example");
 
 /** The four target sizes from DESIGN.md, section 4. Smartphone and tablets are emulated with touch and a mobile viewport. */
 const TARGETS = [
@@ -32,20 +32,14 @@ export default defineConfig({
     name,
     use: { viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 },
   })),
-  // Rebuilds before every run so the tests always check the current prerendered state: the build without a CV file of
-  // its own (example name), and two builds with fictional files for an approved name and without one.
-  webServer: [
-    {
-      command: "bun run build && bun run preview",
-      url: `${BASE_URL}/`,
-      reuseExistingServer: false,
-    },
-    ...(Object.keys(NAME_CASES) as NameCase[]).map((nameCase) => ({
-      command: `bun e2e/serve-name-case.ts ${nameCase}`,
-      url: `${nameCaseUrl(nameCase)}/`,
-      reuseExistingServer: false,
-      // SIGTERM lets the script remove its temporary build directory before it ends.
-      gracefulShutdown: { signal: "SIGTERM" as const, timeout: 2000 },
-    })),
-  ],
+  // Rebuilds before every run so the tests always check the current prerendered state. Every build runs with the build
+  // command from package.json into a temporary directory and reads neither CV_FILE nor the local assets/: the default
+  // state at BASE_URL, builds with fictional CV files and builds with a fictional portrait (e2e/buildCases.ts).
+  webServer: (Object.keys(BUILD_CASES) as BuildCase[]).map((buildCase) => ({
+    command: `bun e2e/serve-build-case.ts ${buildCase}`,
+    url: `${buildCaseUrl(buildCase)}/`,
+    reuseExistingServer: false,
+    // SIGTERM lets the script remove its temporary build directory before it ends.
+    gracefulShutdown: { signal: "SIGTERM" as const, timeout: 2000 },
+  })),
 });

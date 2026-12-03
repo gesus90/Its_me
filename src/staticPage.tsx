@@ -2,16 +2,17 @@ import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import { App } from "./App";
 import { DEFAULT_LANGUAGE, LANGUAGES, languageBootScript, type Language } from "./language";
+import { PORTRAIT_ATTRIBUTE } from "./portrait";
 import { documentText, START_NAME_ATTRIBUTES, type StartName } from "./startName";
 
 const ROOT = '<div id="root"></div>';
 const INLINE_FONT = /url\((["']?)data:font\/woff2;base64,([A-Za-z0-9+/=]+)\1\)/g;
 
 /** The start page in one language, with the same tree as in `src/main.tsx`. */
-function renderApp(language: Language, startName: StartName): string {
+function renderApp(language: Language, startName: StartName, portrait: string | null): string {
   return renderToString(
     <StrictMode>
-      <App demoMode="normal" language={language} startName={startName} />
+      <App demoMode="normal" language={language} startName={startName} portrait={portrait} />
     </StrictMode>,
   );
 }
@@ -27,6 +28,11 @@ function startNameAttributes(startName: StartName): string {
   return ` ${START_NAME_ATTRIBUTES.kind}="${startName.kind}" ${START_NAME_ATTRIBUTES.displayName}="${escapeHtml(startName.displayName)}"`;
 }
 
+/** Attribute of the root element with the address of the portrait, which `readPortrait` reads back; none without an image. */
+function portraitAttribute(portrait: string | null): string {
+  return portrait === null ? "" : ` ${PORTRAIT_ATTRIBUTE}="${escapeHtml(portrait)}"`;
+}
+
 /**
  * Inserts the prerendered start page into the empty root element of an HTML document so that React can hydrate it in
  * the browser without a mismatch.
@@ -39,17 +45,21 @@ function startNameAttributes(startName: StartName): string {
  * `startName` is the name of the person for the start page title as the backend provides it (`server/startPage.ts`).
  * It is part of the markup in every language, of title and description, and of the root element, from which React reads
  * it back. The HTML thus already names the person when it arrives, and the title does not change while loading.
+ *
+ * `portrait` is the address of the portrait copied from `assets/` into the build (`portraitAddress`), or `null`. With an
+ * address the image block is part of the markup in every language and the root element carries the address; without
+ * one, neither appears and the HTML is the same as before there was a portrait.
  */
-export function renderStaticPage(template: string, startName: StartName): string {
+export function renderStaticPage(template: string, startName: StartName, portrait: string | null = null): string {
   const parts = template.split(ROOT);
   if (parts.length !== 2) {
     throw new Error("Das HTML-Dokument braucht genau einen leeren Startpunkt.");
   }
   const others = LANGUAGES.filter((language) => language !== DEFAULT_LANGUAGE)
-    .map((language) => `<template data-language="${language}">${renderApp(language, startName)}</template>`)
+    .map((language) => `<template data-language="${language}">${renderApp(language, startName, portrait)}</template>`)
     .join("");
   const documents = { de: documentText("de", startName), en: documentText("en", startName) };
-  const root = `<div id="root"${startNameAttributes(startName)}>${renderApp(DEFAULT_LANGUAGE, startName)}</div>`;
+  const root = `<div id="root"${startNameAttributes(startName)}${portraitAttribute(portrait)}>${renderApp(DEFAULT_LANGUAGE, startName, portrait)}</div>`;
   const page = parts.join(`${root}${others}<script>${languageBootScript(documents)}</script>`);
   const { title, description } = documents[DEFAULT_LANGUAGE];
   // Replacement functions instead of strings: a name may contain "$&" or "$1", which a replacement string would expand.

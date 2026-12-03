@@ -26,6 +26,11 @@ export interface AppProps {
    * markup (`readStartName`), so that the title does not change while the page loads.
    */
   startName: StartName;
+  /**
+   * Address of the portrait between subtitle and input field. In the build it comes from `assets/` and is part of the
+   * prerendered markup (`readPortrait`); without an image, and on the development server, there is none.
+   */
+  portrait?: string | null;
   /** Simulated demo response time in milliseconds. */
   replyDelayMs?: number;
 }
@@ -54,7 +59,7 @@ function scrollToLatestQuestion(element: HTMLElement) {
   element.scrollTop = latest === null ? 0 : latest.offsetTop - 12;
 }
 
-export function App({ demoMode, language: initial, startName, replyDelayMs = 900 }: AppProps) {
+export function App({ demoMode, language: initial, startName, portrait = null, replyDelayMs = 900 }: AppProps) {
   const [language, setLanguage] = useState<Language>(initial);
   // Confirms a manual switch to screen readers; empty on load, so nothing is announced then.
   const [announcement, setAnnouncement] = useState("");
@@ -156,6 +161,7 @@ export function App({ demoMode, language: initial, startName, replyDelayMs = 900
                       {item.id === "chat" ? (
                         <ChatView
                           startName={startName}
+                          portrait={portrait}
                           messages={messages}
                           busy={pending !== undefined}
                           activeSource={openSource}
