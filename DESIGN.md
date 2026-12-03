@@ -1,318 +1,324 @@
 # DESIGN.md
 
-Verbindliche Gestaltungs- und Layoutvorgaben für **Its me** (erste Ausbaustufe: klickbarer Chat-Prototyp als Single-Page-Anwendung unter `/`).
+Binding design and layout rules for **Its me** (first stage: clickable chat prototype as a single-page application at `/`). Interface texts are German and are quoted here verbatim.
 
-## 1. Grundprinzipien
+## 1. Core principles
 
-- **Ausschließlich Dark Mode:** Der Prototyp nutzt ausschließlich das dunkle Farbschema. Ein Theme-Umschalter ist in der ersten Ausbaustufe nicht vorgesehen.
-- **Keine Anmeldung, kein Element oben links:** Die Kopfzeile enthält kein Logo links und keinen Anmelde-Button.
-- **Zentrierte Navigation:** Die fünf Bereiche **Chat**, **Profil**, **Projekte**, **Erfahrungen** und **Kontakt** stehen gleichberechtigt in einer mittigen Kapsel-Navigation (`<nav>`). **Chat** ist beim Start dezent als aktiv markiert (`background: var(--muted)`, `aria-current="page"`). Auf Smartphones bleibt dieselbe Navigation kompakt ohne Menü-Button und ohne doppelte Direktlinks.
-- **Eine Seite, eine Adresse:** Alle Bereiche sind Ansichten derselben Seite unter `/`. Die Navigationspunkte sind Schaltflächen (`<button type="button">`), keine Links. Ein Wechsel ändert weder Pfad noch Fragment und legt keinen Verlaufseintrag an. Der Fokus bleibt auf dem gewählten Navigationspunkt, der Fokusrahmen liegt innen (`outline-offset: -2px`), weil die Kapsel überstehende Ränder abschneidet.
-- **Transparenz und Datenschutz:** Über dem Titel der Startansicht steht der Hinweis „Antworten nur aus freigegebenen Quellen“ als Pille, daneben, solange Beispieldaten verwendet werden, die gleich gestaltete Pille „Demo · Beispieldaten“. Die Ansicht „Profil“ nennt dann den Beispielnamen „Alex Beispiel“ aus der Vorlage der Lebenslaufdaten ausdrücklich als fiktiven Beispielnamen ([docs/Lebenslaufdaten.md](./docs/Lebenslaufdaten.md), Abschnitt 4). Unter dem Eingabefeld steht der Satz „Kein Tracking. Der Chatverlauf wird nicht gespeichert.“ mit Schloss-Symbol, darunter getrennt die Links zu Impressum und Datenschutz (Abschnitt 4, Startansicht).
+- **Dark mode only:** The prototype uses the dark colour scheme exclusively. A theme switch is not planned for the first stage.
+- **No login, no element at the top left:** The header contains no logo on the left and no login button.
+- **Centred navigation:** The five areas **Chat**, **Profil**, **Projekte**, **Erfahrungen** and **Kontakt** sit side by side as equals in a centred capsule navigation (`<nav>`). **Chat** is subtly marked as active at start (`background: var(--muted)`, `aria-current="page"`). On smartphones the same navigation stays compact, without a menu button and without duplicate direct links.
+- **One page, one address:** All areas are views of the same page at `/`. The navigation items are buttons (`<button type="button">`), not links. Switching changes neither the path nor the fragment and creates no history entry. Focus stays on the selected navigation item; the focus ring is drawn inside (`outline-offset: -2px`) because the capsule clips overflowing edges.
+- **Transparency and privacy:** Above the title of the start view, the note "Antworten nur aus freigegebenen Quellen" appears as a pill; next to it, as long as sample data is used, the identically styled pill "Demo · Beispieldaten". The "Profil" view then explicitly names the sample name "Alex Beispiel" from the CV data template as a fictional sample name ([docs/CVData.md](./docs/CVData.md), section 4). Below the input field is the sentence "Kein Tracking. Der Chatverlauf wird nicht gespeichert." with a lock icon, and below that, separately, the links to "Impressum" and "Datenschutz" (section 4, start view).
 
-## 2. Farb-Tokens (Dark Mode)
+## 2. Colour tokens (dark mode)
 
-Orientierung an der Antigravity- / Pages-Farbpalette (`[data-theme="dark"]`):
+Based on the Antigravity / Pages colour palette (`[data-theme="dark"]`):
 
-| Token | Wert | Verwendung |
+| Token | Value | Usage |
 | :--- | :--- | :--- |
-| `--background` | `#0e0f13` | Seitenhintergrund |
-| `--surface` | `#17181d` | Karten, Eingabefeld, Quellenpanel |
-| `--fg` | `#e8eaed` | Primärer Text |
-| `--muted` | `#23252b` | Aktiver Navigationspunkt, Nutzer-Nachricht, Badge-Hintergrund |
-| `--mfg` | `#9aa0a6` | Sekundärtext, Platzhalter, Metadaten |
-| `--border` | `#2b2d34` | Standardrahmen |
-| `--bs` | `#3c4048` | Verstärkter Rahmen (sekundäre Schaltflächen, Sheet-Griff) |
-| `--primary` | `#4285f4` | Primärer Akzent, aktive Zitate und Karten |
-| `--ph` | `#8ab4f8` | Primärer Akzenttext auf dunklem Hintergrund |
-| `--ps` | `#1b2a47` | Hervorgehobener Flächenhintergrund (aktive Quellenkarte, Avatar) |
-| `--ink` | `#e8eaed` | Kontrastfläche (Senden-Button, primäre Panel-Schaltfläche) |
-| `--inkfg` | `#0e0f13` | Text/Icon auf `--ink` |
-| `--success` | `#34d399` | Statuspunkt in den Hinweis-Pillen und Freigabe-Tag |
-| `--danger` | `#f28b82` | Statusmarke und Tag-Text im Zustand „Fehler“ (Kontrast auf `--surface` 7,4 : 1) |
-| `--danger-line` | `rgb(242 139 130 / 40%)` | Rahmen der Fehlerkarte |
-| `--spec` | `linear-gradient(100deg, #4285f4 10%, #9b72cb 55%, #d96570 100%)` | Hervorgehobener Titel-Verlauf und Eingaberahmen |
-| `--caret` | `linear-gradient(#4285f4, #34a853 35%, #fbbc04 65%, #ea4335)` | Textcursor im Eingabefeld (von oben nach unten Blau, Grün, Gelb, Rot) |
-| `--glow-blue` | `rgb(66 133 244 / 14%)` | Blaue Farbfläche im Hintergrund (`#4285f4` aus `--spec`) |
-| `--glow-violet` | `rgb(155 114 203 / 10%)` | Violette Farbfläche im Hintergrund (`#9b72cb` aus `--spec`) |
-| `--glow-coral` | `rgb(217 101 112 / 5%)` | Korallfarbene Farbfläche im Hintergrund (`#d96570` aus `--spec`) |
+| `--background` | `#0e0f13` | Page background |
+| `--surface` | `#17181d` | Cards, input field, source panel |
+| `--fg` | `#e8eaed` | Primary text |
+| `--muted` | `#23252b` | Active navigation item, user message, badge background |
+| `--mfg` | `#9aa0a6` | Secondary text, placeholders, metadata |
+| `--border` | `#2b2d34` | Default border |
+| `--bs` | `#3c4048` | Stronger border (secondary buttons, sheet handle) |
+| `--primary` | `#4285f4` | Primary accent, active citations and cards |
+| `--ph` | `#8ab4f8` | Primary accent text on dark background |
+| `--ps` | `#1b2a47` | Highlighted surface background (active source card, avatar) |
+| `--ink` | `#e8eaed` | Contrast surface (send button, primary panel button) |
+| `--inkfg` | `#0e0f13` | Text/icon on `--ink` |
+| `--success` | `#34d399` | Status dot in the note pills and approval tag |
+| `--danger` | `#f28b82` | Status mark and tag text in the "Fehler" state (contrast on `--surface` 7.4 : 1) |
+| `--danger-line` | `rgb(242 139 130 / 40%)` | Border of the error card |
+| `--spec` | `linear-gradient(100deg, #4285f4 10%, #9b72cb 55%, #d96570 100%)` | Highlighted title gradient and input border |
+| `--caret` | `linear-gradient(#4285f4, #34a853 35%, #fbbc04 65%, #ea4335)` | Text cursor in the input field (top to bottom blue, green, yellow, red) |
+| `--glow-blue` | `rgb(66 133 244 / 14%)` | Blue background glow (`#4285f4` from `--spec`) |
+| `--glow-violet` | `rgb(155 114 203 / 10%)` | Violet background glow (`#9b72cb` from `--spec`) |
+| `--glow-coral` | `rgb(217 101 112 / 5%)` | Coral background glow (`#d96570` from `--spec`) |
 
-## 3. Typografie und Schriften
+## 3. Typography and fonts
 
-Es gibt genau zwei Schriften. Beide werden aus dem eigenen Build ausgeliefert, es gibt keine Anfrage an Google Fonts oder ein anderes CDN:
+There are exactly two fonts. Both are served from the project's own build; there is no request to Google Fonts or any other CDN:
 
-| Schriftfamilie | Einsatzbereich | Datei (`fonts/`) |
+| Font family | Usage | File (`fonts/`) |
 | :--- | :--- | :--- |
-| `Outfit` | Titel, Zwischenüberschriften, Fließtext, Chat-Antworten, Beispielfragen, Quellentitel, Navigation, Schaltflächen, Eingabe, Datenschutzsatz in der Fußzeile | `fonts/Outfit.woff2`, variabel, Gewichte `400` bis `700` |
-| `Geist Mono` | Kleine Etiketten: Eyebrow, Kategorien (zum Beispiel „PROJEKTE“, „PROFIL“, „KONTAKT“, „PROJEKT“), Status- und Stand-Tags, Freigabe-Tag, Panel-Kopf, Zitatnummern, Fähigkeitsmarken, Hinweis-Pillen über dem Titel („Antworten nur aus freigegebenen Quellen“, „Demo · Beispieldaten“), Links „Impressum“ und „Datenschutz“ sowie der Demo-Zustand in der Fußzeile | `fonts/GeistMono.woff2`, variabel, Gewichte `400` bis `600` |
+| `Outfit` | Titles, subheadings, body text, chat answers, sample questions, source titles, navigation, buttons, input, privacy sentence in the footer | `fonts/Outfit.woff2`, variable, weights `400` to `700` |
+| `Geist Mono` | Small labels: eyebrow, categories (for example "PROJEKTE", "PROFIL", "KONTAKT", "PROJEKT"), status and progress tags, approval tag, panel header, citation numbers, skill marks, note pills above the title ("Antworten nur aus freigegebenen Quellen", "Demo · Beispieldaten"), the links "Impressum" and "Datenschutz" and the demo state in the footer | `fonts/GeistMono.woff2`, variable, weights `400` to `600` |
 
-Beide Dateien sind Teilmengen mit dem Latin-Zeichensatz (inklusive Umlaute, ß, typografischer Anführungszeichen, Gedankenstrich und Mittelpunkt). Die Lizenztexte (SIL Open Font License 1.1) liegen als `fonts/OFL-Outfit.txt` und `fonts/OFL-GeistMono.txt` daneben.
+Both files are subsets with the Latin character set (including umlauts, ß, typographic quotation marks, en dash and middle dot). The licence texts (SIL Open Font License 1.1) are next to them as `fonts/OFL-Outfit.txt` and `fonts/OFL-GeistMono.txt`.
 
-### 3.1 Einbindung
+### 3.1 Integration
 
-- **`@font-face`** mit `font-display: swap`. `index.html` lädt beide Dateien mit `<link rel="preload" as="font" type="font/woff2" crossorigin>` vor dem Stylesheet vor.
-- **Schriftstapel:** `--font-sans: "Outfit", "Outfit Fallback", ui-sans-serif, system-ui, sans-serif` und `--font-mono: "Geist Mono", ui-monospace, monospace`. Alle Regeln setzen Schriften nur über diese beiden Variablen.
-- **Ersatzschrift beim Laden (`Outfit Fallback`):** Solange Outfit lädt, zeichnet der Browser mit einer lokal installierten Arial bzw. einer maßgleichen Schrift (`Liberation Sans`, `Arimo`, `Helvetica`), die über `size-adjust`, `ascent-override`, `descent-override` und `line-gap-override: 0%` an Outfit angeglichen ist. Ohne diese Angleichung bricht der Titel mit der breiteren Systemschrift zweizeilig um, und beim Wechsel zu Outfit springen Einleitung und Beispielfragen um `56px`. Es gibt vier Regeln: `400` mit Arial (`size-adjust: 99%`), `500` mit Arial (`94.6%`), `600` und `700` mit Arial Bold (`94.6%` bzw. `98.1%`). Outfit `500` läuft im Verhältnis zu Arial schmaler als Outfit `400`. Mit einer gemeinsamen Regel für `400` und `500` brach auf dem Smartphone eine Beispielfrage in der Ersatzschrift zweizeilig um, und die Karte darunter sprang beim Wechsel zu Outfit um `21px` nach oben. Ober- und Unterlänge entsprechen nach `size-adjust` denen von Outfit (`1000` und `260` je `1000`). Die Ersatzschrift wird nicht geladen, sie kommt über `local()` vom Gerät. Ist keine dieser Schriften installiert, gilt der übrige Stapel. Für Geist Mono ist keine Angleichung nötig, die üblichen Monospace-Schriften haben dieselbe Zeichenbreite von `0.6em`.
+- **`@font-face`** with `font-display: swap`. `index.html` preloads both files with `<link rel="preload" as="font" type="font/woff2" crossorigin>` before the stylesheet.
+- **Font stacks:** `--font-sans: "Outfit", "Outfit Fallback", ui-sans-serif, system-ui, sans-serif` and `--font-mono: "Geist Mono", ui-monospace, monospace`. All rules set fonts only via these two variables.
+- **Fallback font while loading (`Outfit Fallback`):** While Outfit loads, the browser draws with a locally installed Arial or a metric-compatible font (`Liberation Sans`, `Arimo`, `Helvetica`), adjusted to Outfit via `size-adjust`, `ascent-override`, `descent-override` and `line-gap-override: 0%`. Without this adjustment, the title wraps onto two lines with the wider system font, and the introduction and sample questions jump by `56px` when Outfit arrives. There are four rules: `400` with Arial (`size-adjust: 99%`), `500` with Arial (`94.6%`), `600` and `700` with Arial Bold (`94.6%` and `98.1%`). Relative to Arial, Outfit `500` runs narrower than Outfit `400`. With a shared rule for `400` and `500`, a sample question wrapped onto two lines in the fallback font on the smartphone, and the card below jumped up by `21px` when Outfit arrived. After `size-adjust`, ascent and descent match those of Outfit (`1000` and `260` per `1000`). The fallback font is not downloaded; it comes from the device via `local()`. If none of these fonts is installed, the rest of the stack applies. Geist Mono needs no adjustment; common monospace fonts share the same character width of `0.6em`.
 
-### 3.2 Größen
+### 3.2 Sizes
 
-| Element | Schrift | Desktop und Tablet | Smartphone (App-Breite unter `560px`) |
+| Element | Font | Desktop and tablet | Smartphone (app width below `560px`) |
 | :--- | :--- | :--- | :--- |
-| Titel (`.hero h1`, `.sec h1`) | Outfit `600`, `letter-spacing: -0.025em` | `46px` / `56px` | `32px` / `40px` |
-| Fließtext und Untertitel (`body`, `.lead`) | Outfit `400` | `16px` / `26px` | `15px` / `24px` |
-| Chat-Antworten und Zustandstexte (`.ab`) | Outfit `400` | `16px` / `27px` | `16px` / `27px` |
-| Beispielfragen (`.chip .q`) | Outfit `500` | `14px` / `21px` | `14px` / `21px` |
-| Quellentitel (`.sc b`) | Outfit `600` | `14px` / `20px` | `14px` / `20px` |
-| Navigation (`.nav button`) | Outfit `600` | `14px` | `13px` (unter `360px` `12px`) |
-| Schaltflächen (`.btn1`, `.btn2`, `.skill`) | Outfit `600` | `14px` | `14px` |
-| Etiketten (`.eyebrow`, `.cat`, `.tag`, `.ok`, `.ph`) | Geist Mono `500`, Großbuchstaben | `11px` bis `12px`, `letter-spacing` `0.06em` bis `0.08em` | wie Desktop |
-| Hinweis-Pillen (`.pill`) | Geist Mono `500` | `12px` / `16px` | wie Desktop |
-| Datenschutzsatz (`.privacy`) | Outfit `400` | `12px` / `18px` | wie Desktop |
-| Fußzeilenlinks und Demo-Zustand (`.foot a`, `.mode`) | Geist Mono `500` | `11.5px` / `16px` | wie Desktop |
+| Title (`.hero h1`, `.sec h1`) | Outfit `600`, `letter-spacing: -0.025em` | `46px` / `56px` | `32px` / `40px` |
+| Body text and subtitle (`body`, `.lead`) | Outfit `400` | `16px` / `26px` | `15px` / `24px` |
+| Chat answers and state texts (`.ab`) | Outfit `400` | `16px` / `27px` | `16px` / `27px` |
+| Sample questions (`.chip .q`) | Outfit `500` | `14px` / `21px` | `14px` / `21px` |
+| Source titles (`.sc b`) | Outfit `600` | `14px` / `20px` | `14px` / `20px` |
+| Navigation (`.nav button`) | Outfit `600` | `14px` | `13px` (below `360px`: `12px`) |
+| Buttons (`.btn1`, `.btn2`, `.skill`) | Outfit `600` | `14px` | `14px` |
+| Labels (`.eyebrow`, `.cat`, `.tag`, `.ok`, `.ph`) | Geist Mono `500`, upper case | `11px` to `12px`, `letter-spacing` `0.06em` to `0.08em` | as desktop |
+| Note pills (`.pill`) | Geist Mono `500` | `12px` / `16px` | as desktop |
+| Privacy sentence (`.privacy`) | Outfit `400` | `12px` / `18px` | as desktop |
+| Footer links and demo state (`.foot a`, `.mode`) | Geist Mono `500` | `11.5px` / `16px` | as desktop |
 
-- **Zeilenhöhe des Titels:** Outfit braucht mindestens `1.18`, damit Umlaute und Unterlängen nicht an die Nachbarzeile stoßen. `56 / 46` und `40 / 32` ergeben rund `1.22` und `1.25`.
-- **Großbuchstaben:** Kategorien, Status-Tags, Freigabe-Tag, Eyebrow und Panel-Kopf stehen in Großbuchstaben. Die Hinweis-Pillen, die Fußzeilenlinks und die Fähigkeitsmarken behalten wie im Entwurf ihre Schreibweise.
-- **Kein Fließtext in Geist Mono:** Sätze, Antworten, Beispielfragen und der Datenschutzsatz in der Fußzeile stehen immer in Outfit.
+- **Title line height:** Outfit needs at least `1.18` so that umlauts and descenders do not touch the neighbouring line. `56 / 46` and `40 / 32` give about `1.22` and `1.25`.
+- **Upper case:** Categories, status tags, approval tag, eyebrow and panel header are upper case. The note pills, the footer links and the skill marks keep their spelling as in the design.
+- **No body text in Geist Mono:** Sentences, answers, sample questions and the privacy sentence in the footer are always set in Outfit.
 
-### 3.3 Titelverlauf
+### 3.3 Title gradient
 
-- Der Verlauf `--spec` liegt nur auf dem Wort „mich“ (`<span class="spec">mich</span>`), nicht auf dem ganzen Satz.
-- Die Verlaufsfläche hat oben und unten Luft: `padding-block: 0.1em` vergrößert die Fläche, `margin-block: -0.1em` gleicht das aus, die Zeilenhöhe bleibt gleich. So werden Umlautpunkte und Unterlängen nicht abgeschnitten.
-- `background-clip: text` mit `-webkit-background-clip: text`, `color: transparent` und `-webkit-text-fill-color: transparent` als Rückfall für ältere WebKit-Versionen.
-- Abnahme mit Messwerten: [docs/Abnahme.md](./docs/Abnahme.md), Abschnitt 9.
+- The gradient `--spec` lies only on the word "mich" (`<span class="spec">mich</span>`), not on the whole sentence.
+- The gradient area has room above and below: `padding-block: 0.1em` enlarges the area, `margin-block: -0.1em` compensates, and the line height stays the same. This way umlaut dots and descenders are not clipped.
+- `background-clip: text` with `-webkit-background-clip: text`, `color: transparent` and `-webkit-text-fill-color: transparent` as a fallback for older WebKit versions.
+- Reusable acceptance steps: [docs/Acceptance.md](./docs/Acceptance.md), section 6.
 
-## 4. Layout, Zielgrößen und Container Queries
+## 4. Layout, target sizes and container queries
 
-Die Oberfläche muss für alle vier Zielgrößen ausgelegt und abgenommen werden:
+The interface must be designed and accepted for all four target sizes:
 - **Desktop:** `1440 × 900`
-- **Tablet Querformat:** `1180 × 820`
-- **Tablet Hochformat:** `820 × 1180`
+- **Tablet landscape:** `1180 × 820`
+- **Tablet portrait:** `820 × 1180`
 - **Smartphone:** `390 × 844`
 
-### Responsive Regeln
+### Responsive rules
 
-- **Zentrale Spalte:** `.col` nutzt `max-width: 760px`, zentriert innerhalb `.chat`.
-- **Container Queries:**
-  - `.app` (`container-name: app`): Ab `@container app (min-width: 560px)` werden die drei Beispiel-Chips nebeneinander (`repeat(3, 1fr)`) dargestellt; darunter (`max-width: 559px`) einspaltig als kompakte horizontale Zeilen, der Assistant-Avatar (`.av`) wird ausgeblendet und Abstände/Radien werden verkleinert (`padding: 0 16px`, `.cm` mit `border-radius: 20px`).
-  - `.a .t` (`container-name: ans`): Ab `@container ans (min-width: 560px)` stehen bis zu drei Quellenkarten nebeneinander (`repeat(3, 1fr)`), darunter einspaltig.
-  - `.ab` (`container-name: reply`): Antwortspalte für die Chat-Zustände. Unter `560px` gelten kompakte Zustandskarten, ab `560px` ein dreispaltiges Quellen-Skelett (Details in Abschnitt 6).
-- **Keine Viewport-Breakpoints:** Breitenabhängige Regeln stehen ausschließlich in Container Queries. `@media` wird nur für Nutzereinstellungen wie `prefers-reduced-motion` und `scripting` verwendet.
-- **Geöffnetes Quellenpanel (`.pn`):**
-  - **Desktop (`1440 × 900`) und Tablet Querformat (`1180 × 820`):** Ab `@container app (min-width: 1024px)` dockt das Quellenpanel rechts an (`width: 400px`, zwischen `1024px` und `1279px` App-Breite `360px`) und reicht bis nach oben. Die Navigation (`<header>`) sitzt in der Chat-Spalte (`.chat`), sodass sie über dem Chat zentriert bleibt.
-  - **Tablet Hochformat (`820 × 1180`) und Smartphone (`390 × 844`):** Bis `@container app (max-width: 1023px)` öffnet sich das Quellenpanel als Bottom Sheet mit abgedunkeltem Hintergrund (`.scrim`), `border-radius: 28px 28px 0 0` und Griffleiste (`height: 38%` auf Tablet hoch, `62%` unter `560px` App-Breite).
+- **Central column:** `.col` uses `max-width: 760px`, centred inside `.chat`.
+- **Container queries:**
+  - `.app` (`container-name: app`): From `@container app (min-width: 560px)` the three sample chips are shown side by side (`repeat(3, 1fr)`); below that (`max-width: 559px`) in one column as compact horizontal rows, the assistant avatar (`.av`) is hidden and spacing/radii shrink (`padding: 0 16px`, `.cm` with `border-radius: 20px`).
+  - `.a .t` (`container-name: ans`): From `@container ans (min-width: 560px)` up to three source cards sit side by side (`repeat(3, 1fr)`), below that in one column.
+  - `.ab` (`container-name: reply`): Answer column for the chat states. Below `560px` compact state cards apply, from `560px` a three-column source skeleton (details in section 6).
+- **No viewport breakpoints:** Width-dependent rules live exclusively in container queries. `@media` is used only for user preferences such as `prefers-reduced-motion` and `scripting`.
+- **Open source panel (`.pn`):**
+  - **Desktop (`1440 × 900`) and tablet landscape (`1180 × 820`):** From `@container app (min-width: 1024px)` the source panel docks on the right (`width: 400px`, `360px` between `1024px` and `1279px` app width) and reaches up to the top. The navigation (`<header>`) sits in the chat column (`.chat`) so that it stays centred above the chat.
+  - **Tablet portrait (`820 × 1180`) and smartphone (`390 × 844`):** Up to `@container app (max-width: 1023px)` the source panel opens as a bottom sheet with a darkened background (`.scrim`), `border-radius: 28px 28px 0 0` and a handle (`height: 38%` on tablet portrait, `62%` below `560px` app width).
 
-### Startansicht
+### Start view
 
-Auf allen Zielgrößen gilt dasselbe Layout. Pillen, Titel, Untertitel und Beispielfragen stehen mittig in der Spalte `.col` (höchstens `760px`), nichts hängt links.
+The same layout applies on all target sizes. Pills, title, subtitle and sample questions are centred in the column `.col` (at most `760px`); nothing hangs to the left.
 
-- **Titelblock (`.hero`):** `text-align: center`, Abstand oben `clamp(40px, 13vh, 130px)`, unten `32px`. Abstand Pille zu Titel `20px`, Titel zu Untertitel `16px`, Untertitel zu Beispielfragen `32px`.
-- **Hinweis-Pillen (`.pills`, `.pill`):** Über dem Titel, als Gruppe mittig mit `8px` Abstand. Passen beide nicht nebeneinander, stehen sie mittig untereinander, auf dem Smartphone (`390px`) ist das der Fall. Jede Pille ist `28px` hoch (`min-height`), hat den Innenabstand `4px 12px`, Rahmen `1px` `--border`, `border-radius: 999px`, Fläche `--surface` und Text in Geist Mono `500` `12px` / `16px` in `--mfg`. Vor dem Text steht ein Punkt `6 × 6 px` in `--success` mit `8px` Abstand. Einzeilig ergibt sich die Höhe aus `min-height`, das Polster oben und unten greift nur, wenn der Text in sehr schmalen Fenstern umbricht.
-- **Demo-Pille:** „Demo · Beispieldaten“ ist die zweite, gleich gestaltete Pille. Sie hängt an `USES_DEMO_DATA` in `src/demoData.ts` und entfällt mit echten Daten. Die Pille zu den freigegebenen Quellen bleibt dann mittig, der Abstand zum Titel bleibt `20px`. Auf Desktop und Tablet steht der Titel danach an derselben Stelle, auf dem Smartphone entfällt die zweite Pillenzeile und der Titel rückt um sie nach oben.
-- **Titel:** Größen siehe Abschnitt 3.2, mittig.
-- **Untertitel (`.hero .lead`):** mittig, höchstens `34em` breit, `16px` / `26px` (Smartphone `15px` / `24px`), Farbe `--mfg`.
-- **Beispielfragen:** Ohne sichtbare Zwischenüberschrift, die Karten tragen ihre eigenen Etiketten. Die Überschrift „Beispielfragen“ bleibt für Screenreader (`.sr-only`). Ab `560px` App-Breite drei Spalten, darunter einspaltig als Zeilen. Abstand `12px`, `border-radius: 20px`, Innenabstand `14px 18px` (einspaltig `12px 14px`). Der Kartentext bleibt linksbündig.
-- **Eingabefeld:** Darüber steht keine Zeile. Maße siehe Abschnitt 5.
-- **Datenschutzzeile und Fußzeile (`.foot`):** `10px` unter dem Eingabefeld der Satz „Kein Tracking. Der Chatverlauf wird nicht gespeichert.“ (`.privacy`) mit Schloss-Symbol `13 × 13 px` und `6px` Abstand, in Outfit `12px` / `18px`, mittig, Farbe `--mfg`. `6px` darunter getrennt die Links „Impressum“ und „Datenschutz“ (`.legal`) in Geist Mono `500` `11.5px` / `16px` mit `16px` Abstand. Die Links sind nicht unterstrichen, nur bei Hover und Tastaturfokus (`:focus-visible`, zusätzlich zum Fokusrahmen). Ein Polster von `4px` oben und unten macht sie `24px` hoch. Ein erzwungener Demo-Zustand steht in derselben Zeile hinter den Links.
-- **Abnahme mit Messwerten:** [docs/Abnahme.md](./docs/Abnahme.md), Abschnitt 10.
+- **Title block (`.hero`):** `text-align: center`, top spacing `clamp(40px, 13vh, 130px)`, bottom `32px`. Spacing pill to title `20px`, title to subtitle `16px`, subtitle to sample questions `32px`.
+- **Note pills (`.pills`, `.pill`):** Above the title, centred as a group with `8px` gap. If both do not fit side by side, they stack centred; on the smartphone (`390px`) this is the case. Each pill is `28px` high (`min-height`), has padding `4px 12px`, border `1px` `--border`, `border-radius: 999px`, surface `--surface` and text in Geist Mono `500` `12px` / `16px` in `--mfg`. Before the text there is a `6 × 6 px` dot in `--success` with `8px` spacing. On a single line the height results from `min-height`; the top and bottom padding only takes effect when the text wraps in very narrow windows.
+- **Demo pill:** "Demo · Beispieldaten" is the second, identically styled pill. It depends on `USES_DEMO_DATA` in `src/demoData.ts` and disappears with real data. The pill about approved sources then stays centred, and the spacing to the title stays `20px`. On desktop and tablet the title then stays in the same place; on the smartphone the second pill row disappears and the title moves up by its height.
+- **Title:** Sizes see section 3.2, centred.
+- **Subtitle (`.hero .lead`):** centred, at most `34em` wide, `16px` / `26px` (smartphone `15px` / `24px`), colour `--mfg`.
+- **Sample questions:** No visible subheading; the cards carry their own labels. The heading "Beispielfragen" remains for screen readers (`.sr-only`). From `560px` app width three columns, below that one column as rows. Gap `12px`, `border-radius: 20px`, padding `14px 18px` (single column `12px 14px`). The card text stays left-aligned.
+- **Input field:** No line above it. Dimensions see section 5.
+- **Privacy line and footer (`.foot`):** `10px` below the input field the sentence "Kein Tracking. Der Chatverlauf wird nicht gespeichert." (`.privacy`) with a `13 × 13 px` lock icon and `6px` spacing, in Outfit `12px` / `18px`, centred, colour `--mfg`. `6px` below, separately, the links "Impressum" and "Datenschutz" (`.legal`) in Geist Mono `500` `11.5px` / `16px` with `16px` gap. The links are not underlined except on hover and keyboard focus (`:focus-visible`, in addition to the focus ring). A padding of `4px` above and below makes them `24px` high. A forced demo state appears in the same line after the links.
+- **Reusable acceptance steps:** [docs/Acceptance.md](./docs/Acceptance.md), section 7.
 
-## 5. Radien und Komponenten-Details
+## 5. Radii and component details
 
-- **Navigation-Kapsel & Buttons:** `border-radius: 999px` (Höhe Navigations-Links `36px`, Icon-Buttons `40px`, Panel-Buttons `44px`, Senden-Button `44px`).
-- **Navigation je Breite:** Navigationspunkte mit Innenabstand `0 16px` und `14px` Schrift. Unter `560px` App-Breite `0 9px` und `13px` (Kapsel auf dem Smartphone `347px` von `358px` verfügbarer Breite), unter `360px` `0 5px`, `12px` und ohne Abstand zwischen den Punkten, damit alle fünf Punkte auch bei `320px` ohne Wischen sichtbar bleiben. Reicht die Breite trotzdem nicht, lässt sich die Kapsel seitlich wischen (`overflow-x: auto`), sie bricht nie um. Die beiden Panel-Buttons teilen sich die Breite und haben einen Innenabstand von `0 12px`, damit „Nächste Quelle“ auch bei `320px` Breite einzeilig bleibt.
-- **Eingabefeld (`.cm`):** `border-radius: 28px` (`20px` auf Smartphone), `min-height: 72px` (`60px` auf Smartphone), mit Verlauf-Rahmen (`--spec`).
-- **Senden-Button (`.send`):** Heller Kreis `44 × 44 px` mit Fläche `--ink` und dunklem Pfeil in `--inkfg`. Er sieht auch bei leerem Feld so aus, obwohl er dann gesperrt ist, weil es nichts zu senden gibt. Blass (Deckkraft `0.5`) ist er nur, während eine Antwort lädt (Abschnitt 6.2, Klasse `busy` am Formular).
-- **Textcursor (`.caret`):** `2 × 22 px`, `border-radius: 1px`, Fläche `--caret`, senkrecht mittig im Feld. Einen Verlauf kann der native Cursor nicht tragen. Er ist deshalb unsichtbar (`caret-color: transparent`), und eine Ebene über dem Feld (`.caret-line`) zeichnet den Cursor hinter einer unsichtbaren Kopie des Texts bis zur Einfügemarke. Sie folgt Tippen, Pfeiltasten, Klicks und dem waagerechten Bildlauf. Rechts ragt sie um die Cursorbreite über das Feld hinaus, damit der Cursor am Ende eines langen Texts nicht abgeschnitten wird. Der Cursor erscheint nur bei Fokus und ohne Markierung. Er blinkt im Takt `1.06s`, bei reduzierter Bewegung steht er still. Im Kontrastmodus (`forced-colors: active`) gilt wieder der native Cursor.
-- **Hinweis-Pillen:** `border-radius: 999px`, Maße siehe Abschnitt 4, Startansicht.
-- **Chips & Quellenkarten:** `border-radius: 20px` (Chips) bzw. `18px` (Quellenkarten).
-- **Zitat-Badges (`.cite`):** `20 × 20 px`, `border-radius: 6px`, aktive Quelle in `--primary` mit weißer Schrift.
+- **Navigation capsule & buttons:** `border-radius: 999px` (height of navigation links `36px`, icon buttons `40px`, panel buttons `44px`, send button `44px`).
+- **Navigation per width:** Navigation items with padding `0 16px` and `14px` font. Below `560px` app width `0 9px` and `13px` (capsule on the smartphone `347px` of `358px` available width), below `360px` `0 5px`, `12px` and no gap between the items, so that all five items stay visible without swiping even at `320px`. If the width is still not enough, the capsule can be swiped sideways (`overflow-x: auto`); it never wraps. The two panel buttons share the width and have a padding of `0 12px` so that "Nächste Quelle" stays on one line even at `320px` width.
+- **Input field (`.cm`):** `border-radius: 28px` (`20px` on smartphone), `min-height: 72px` (`60px` on smartphone), with gradient border (`--spec`).
+- **Send button (`.send`):** Light `44 × 44 px` circle with surface `--ink` and a dark arrow in `--inkfg`. It looks like this even with an empty field, although it is disabled then because there is nothing to send. It is faded (opacity `0.5`) only while an answer is loading (section 6.2, class `busy` on the form).
+- **Text cursor (`.caret`):** `2 × 22 px`, `border-radius: 1px`, surface `--caret`, vertically centred in the field. The native cursor cannot carry a gradient. It is therefore invisible (`caret-color: transparent`), and a layer above the field (`.caret-line`) draws the cursor behind an invisible copy of the text up to the insertion point. It follows typing, arrow keys, clicks and horizontal scrolling. On the right it extends beyond the field by the cursor width so that the cursor is not clipped at the end of a long text. The cursor appears only with focus and without a selection. It blinks at `1.06s`; with reduced motion it stands still. In forced colours mode (`forced-colors: active`) the native cursor applies again.
+- **Note pills:** `border-radius: 999px`, dimensions see section 4, start view.
+- **Chips & source cards:** `border-radius: 20px` (chips) and `18px` (source cards).
+- **Citation badges (`.cite`):** `20 × 20 px`, `border-radius: 6px`, active source in `--primary` with white text.
 
-## 6. Chat-Zustände
+## 6. Chat states
 
-Nach dem Absenden einer Frage durchläuft die Antwort den Zustand **Lädt** und endet als Antwort mit Quellen, als **Keine passende Quelle** oder als **Fehler**. Alle drei Zustände lassen sich im Prototyp über den URL-Parameter `zustand` erzwingen (siehe [README.md](./README.md)).
+After a question is sent, the answer passes through the state **"Lädt"** (loading) and ends as an answer with sources, as **"Keine passende Quelle"** (no matching source) or as **"Fehler"** (error). In the prototype, all three states can be forced for every question with the URL parameter `zustand`. The forced state is shown in the footer. Without the parameter, the loading view appears briefly before every answer.
 
-### 6.1 Gemeinsame Regeln
+| Address | State |
+| :--- | :--- |
+| `/?zustand=laden` | The loading view stays; further questions are blocked. |
+| `/?zustand=keine-quelle` | Every question ends without a matching source. |
+| `/?zustand=fehler` | The first attempt of every question ends with an error; "Erneut versuchen" delivers the answer. |
 
-- **Ort:** Der Zustand steht in derselben Antwort (`article.a` mit der Klasse `loading`, `no-source` oder `error`) an der Stelle, an der später die Antwort erscheint. Abstand zur vorherigen Nachricht `24px` (`.log`, `gap`). Der Avatar (`.av`, `32 × 32 px`, Abstand `16px`) bleibt sichtbar, solange er auch bei Antworten sichtbar ist.
-- **Status-Tag (`.tag`):** `Geist Mono` `500`, `11px` / `16px`, `letter-spacing: 0.06em`, Großbuchstaben, Abstand nach unten `6px`. Der Tag-Text benennt den Zustand immer ausdrücklich, Farbe ist nie das einzige Merkmal.
-- **Statusmarke:** Bei „Keine passende Quelle“ und „Fehler“ steht vor dem Tag-Text eine Marke von `6 × 6 px` mit `8px` Abstand (`.tag` als `display: flex` mit `align-items: center`, Marke als `::before`).
-- **Text:** `Outfit` `16px` / `27px` wie Antworten, Absatzabstand `12px`. Zustandstexte brechen auch bei langen Wörtern um (`overflow-wrap: anywhere`), damit eine zitierte Frage auf dem Smartphone keinen horizontalen Bildlauf erzeugt. Dasselbe gilt für die Nutzer-Nachricht (`.u`).
-- **Zustandskarte (`.notice`):** Nur „Keine passende Quelle“ und „Fehler“ stehen in einer Karte: Hintergrund `--surface`, Rahmen `1px`, `border-radius: 18px` wie Quellenkarten, Innenabstand `16px 18px 4px` (mit dem Absatzabstand von `12px` ergibt sich unten `16px`).
-- **Eingabe und Hinweise:** Eingabefeld, Datenschutzhinweise und Navigation bleiben in allen Zuständen sichtbar.
-- **Barrierefreiheit:** Zustandswechsel werden über den Chatverlauf (`role="log"`, höfliche Ansage) vorgelesen. Ladepunkte, Skelette und Statusmarken sind `aria-hidden`.
-- **Bewegung:** Im Vordergrund bewegen sich nur die Ladepunkte. Bei `prefers-reduced-motion: reduce` stehen sie still mit Deckkraft `0.8`. Die Farbflächen im Hintergrund folgen Abschnitt 7 und ändern sich mit den Zuständen nicht.
+### 6.1 Common rules
 
-### 6.2 Lädt
+- **Position:** The state appears in the same answer (`article.a` with the class `loading`, `no-source` or `error`) where the answer will later appear. Spacing to the previous message `24px` (`.log`, `gap`). The avatar (`.av`, `32 × 32 px`, spacing `16px`) stays visible as long as it is also visible for answers.
+- **Status tag (`.tag`):** `Geist Mono` `500`, `11px` / `16px`, `letter-spacing: 0.06em`, upper case, bottom spacing `6px`. The tag text always names the state explicitly; colour is never the only indicator.
+- **Status mark:** For "Keine passende Quelle" and "Fehler" a `6 × 6 px` mark with `8px` spacing precedes the tag text (`.tag` as `display: flex` with `align-items: center`, mark as `::before`).
+- **Text:** `Outfit` `16px` / `27px` like answers, paragraph spacing `12px`. State texts wrap even with long words (`overflow-wrap: anywhere`) so that a quoted question does not cause horizontal scrolling on the smartphone. The same applies to the user message (`.u`).
+- **State card (`.notice`):** Only "Keine passende Quelle" and "Fehler" are shown in a card: background `--surface`, border `1px`, `border-radius: 18px` like source cards, padding `16px 18px 4px` (with the paragraph spacing of `12px` this gives `16px` at the bottom).
+- **Input and notes:** Input field, privacy notes and navigation stay visible in all states.
+- **Accessibility:** State changes are announced via the chat log (`role="log"`, polite announcement). Loading dots, skeletons and status marks are `aria-hidden`.
+- **Motion:** In the foreground only the loading dots move. With `prefers-reduced-motion: reduce` they stand still with opacity `0.8`. The background glows follow section 7 and do not change with the states.
 
-- **Keine Karte:** Der Ladezustand hat keinen Rahmen, damit die Antwort ohne Formwechsel an seine Stelle treten kann.
-- **Tag:** „Lädt“ in `--mfg`, ohne Statusmarke.
-- **Statuszeile:** Drei Punkte `6 × 6 px` (`border-radius: 999px`, Abstand `4px`, Farbe `--ph`, Abstand zum Text `10px`). Sie pulsieren mit `1.2s ease-in-out` von Deckkraft `0.25` auf `1`, versetzt um `0s`, `0.15s` und `0.3s`. Text „Durchsuche die freigegebenen Demo-Quellen …“ in `--mfg`.
-- **Text-Skelett (`.skel`):** Drei Balken, `12px` hoch, `border-radius: 6px`, Abstand `8px`, Breiten `100 %`, `80 %` und `55 %`, Farbe `--muted`.
-- **Quellen-Skelett:** `16px` unter dem Text-Skelett folgen Platzhalterkarten mit `min-height: 96px`, `border-radius: 18px`, Rahmen `1px` `--border` und Hintergrund `--surface`. Das Raster folgt der Quellenkarten-Regel: ab `560px` Antwortbreite drei Spalten mit `12px` Abstand, darunter nur eine Platzhalterkarte.
-- **Bedienung:** Der Senden-Button ist gesperrt (Deckkraft `0.5`, `cursor: not-allowed`), das Eingabefeld bleibt beschreibbar. Nur in diesem Zustand ist er blass; nach dem Laden ist er auch bei leerem Feld wieder ein heller Kreis. „Weitere Fragen“ sind ausgeblendet, „Im Chat fragen“ in den Bereichen ist gesperrt. Die Navigation bleibt bedienbar.
+### 6.2 Loading ("Lädt")
 
-### 6.3 Keine passende Quelle
+- **No card:** The loading state has no border so that the answer can take its place without a change of shape.
+- **Tag:** "Lädt" in `--mfg`, without status mark.
+- **Status line:** Three `6 × 6 px` dots (`border-radius: 999px`, gap `4px`, colour `--ph`, spacing to the text `10px`). They pulse with `1.2s ease-in-out` from opacity `0.25` to `1`, offset by `0s`, `0.15s` and `0.3s`. Text "Durchsuche die freigegebenen Demo-Quellen …" in `--mfg`.
+- **Text skeleton (`.skel`):** Three bars, `12px` high, `border-radius: 6px`, gap `8px`, widths `100 %`, `80 %` and `55 %`, colour `--muted`.
+- **Source skeleton:** `16px` below the text skeleton follow placeholder cards with `min-height: 96px`, `border-radius: 18px`, border `1px` `--border` and background `--surface`. The grid follows the source card rule: from `560px` answer width three columns with `12px` gap, below that only one placeholder card.
+- **Interaction:** The send button is disabled (opacity `0.5`, `cursor: not-allowed`); the input field stays editable. Only in this state is it faded; after loading it is a light circle again even with an empty field. "Weitere Fragen" are hidden, "Im Chat fragen" in the areas is disabled. The navigation stays usable.
 
-- **Karte:** `.notice` mit Rahmen `--border`.
-- **Tag:** „Keine passende Quelle“ in `--mfg`, Statusmarke als Ring (`1.5px` Rand in `--mfg`, transparente Füllung). Der Zustand ist ein regulärer Ausgang und kein Fehler.
-- **Text:** Erster Absatz in `--fg`: „Zu „{Frage}“ gibt es in den freigegebenen Demo-Quellen keine passende Quelle. Ohne Quelle gibt es keine Antwort.“ Zweiter Absatz in `--mfg`: „Probiere eine der Beispielfragen.“
-- **Keine Schaltfläche, keine Zitatnummern und keine Quellenkarten:** Ein erneuter Versuch würde dasselbe Ergebnis liefern. Der Weg weiter führt über die direkt folgenden „Weitere Fragen“ oder eine neue Eingabe.
+### 6.3 No matching source ("Keine passende Quelle")
 
-### 6.4 Fehler
+- **Card:** `.notice` with border `--border`.
+- **Tag:** "Keine passende Quelle" in `--mfg`, status mark as a ring (`1.5px` border in `--mfg`, transparent fill). The state is a regular outcome and not an error.
+- **Text:** First paragraph in `--fg`: "Zu „{Frage}“ gibt es in den freigegebenen Demo-Quellen keine passende Quelle. Ohne Quelle gibt es keine Antwort." Second paragraph in `--mfg`: "Probiere eine der Beispielfragen."
+- **No button, no citation numbers and no source cards:** Another attempt would give the same result. The way forward is the directly following "Weitere Fragen" or a new input.
 
-- **Karte:** `.notice` mit Rahmen `--danger-line`.
-- **Tag:** „Fehler“ in `--danger`, Statusmarke gefüllt in `--danger`.
-- **Text:** „Die Demo-Antwort konnte nicht geladen werden. Es wurden keine Daten gesendet oder gespeichert.“ in `--fg`.
-- **Schaltfläche „Erneut versuchen“ (`.btn2`):** `min-height: 44px`, Innenabstand `0 20px`, `border-radius: 999px`, Rahmen `1px` `--bs`, Text `14px` / `600`, Abstand nach unten `12px`. In der schmalen Stufe nimmt sie die volle Kartenbreite ein.
-- **Nach dem Klick:** Dieselbe Antwort wechselt an Ort und Stelle zurück in „Lädt“. Der Fokus springt auf das Eingabefeld, damit Tastaturnutzer nicht auf dem Seitenanfang landen.
-- „Weitere Fragen“ bleiben unter der Karte verfügbar.
+### 6.4 Error ("Fehler")
 
-### 6.5 Maße je Zielgröße
+- **Card:** `.notice` with border `--danger-line`.
+- **Tag:** "Fehler" in `--danger`, status mark filled in `--danger`.
+- **Text:** "Die Demo-Antwort konnte nicht geladen werden. Es wurden keine Daten gesendet oder gespeichert." in `--fg`.
+- **Button "Erneut versuchen" (`.btn2`):** `min-height: 44px`, padding `0 20px`, `border-radius: 999px`, border `1px` `--bs`, text `14px` / `600`, bottom spacing `12px`. In the narrow tier it takes the full card width.
+- **After the click:** The same answer switches back to "Lädt" in place. Focus moves to the input field so that keyboard users do not land at the top of the page.
+- "Weitere Fragen" stay available below the card.
 
-Die Zustände richten sich nach der Breite der Antwortspalte (`.ab`), nicht nach dem Gerät. Bei Tablet quer und Desktop bleibt die Spalte auch mit angedocktem Quellenpanel `760px` breit. Allgemein ist die Antwortspalte mit angedocktem Panel mindestens `568px` breit (App-Breite `1024px` abzüglich `360px` Panel, `48px` Seitenrand und `48px` Avatar mit Abstand) und bleibt damit in der breiten Stufe. Das Bottom Sheet ändert die Zustände nicht, es legt sich mit Scrim darüber. Zwischen `560px` und `655px` App-Breite ist die Antwortspalte trotz sichtbarem Avatar schmaler als `560px` und nutzt die kompakte Stufe.
+### 6.5 Dimensions per target size
 
-| Zielgröße | Viewport | Spalte `.col` | Antwortspalte `.ab` | Avatar | Innenabstand `.notice` | Quellen-Skelett | „Erneut versuchen“ |
+The states depend on the width of the answer column (`.ab`), not on the device. On tablet landscape and desktop the column stays `760px` wide even with a docked source panel. In general, the answer column with a docked panel is at least `568px` wide (app width `1024px` minus `360px` panel, `48px` side margin and `48px` avatar with spacing) and therefore stays in the wide tier. The bottom sheet does not change the states; it lies on top of them with a scrim. Between `560px` and `655px` app width the answer column is narrower than `560px` despite the visible avatar and uses the compact tier.
+
+| Target size | Viewport | Column `.col` | Answer column `.ab` | Avatar | Padding `.notice` | Source skeleton | "Erneut versuchen" |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Smartphone | `390 × 844` | `358px` (Rand `16px`) | `358px` | ausgeblendet | `14px 16px 2px` | 1 Karte, volle Breite | volle Breite (`324px`) |
-| Tablet Hochformat | `820 × 1180` | `760px` | `712px` | sichtbar | `16px 18px 4px` | 3 Spalten à rund `229px` | Inhaltsbreite |
-| Tablet Querformat | `1180 × 820` | `760px`, auch mit Panel (`360px`) | `712px` | sichtbar | `16px 18px 4px` | 3 Spalten à rund `229px` | Inhaltsbreite |
-| Desktop | `1440 × 900` | `760px`, auch mit Panel (`400px`) | `712px` | sichtbar | `16px 18px 4px` | 3 Spalten à rund `229px` | Inhaltsbreite |
+| Smartphone | `390 × 844` | `358px` (margin `16px`) | `358px` | hidden | `14px 16px 2px` | 1 card, full width | full width (`324px`) |
+| Tablet portrait | `820 × 1180` | `760px` | `712px` | visible | `16px 18px 4px` | 3 columns of about `229px` | content width |
+| Tablet landscape | `1180 × 820` | `760px`, also with panel (`360px`) | `712px` | visible | `16px 18px 4px` | 3 columns of about `229px` | content width |
+| Desktop | `1440 × 900` | `760px`, also with panel (`400px`) | `712px` | visible | `16px 18px 4px` | 3 columns of about `229px` | content width |
 
-### 6.6 Container Queries für die Zustände
+### 6.6 Container queries for the states
 
-| Container | Element | Abfrage | Wirkung |
+| Container | Element | Query | Effect |
 | :--- | :--- | :--- | :--- |
-| `app` | `.app` | `max-width: 559px` | Avatar aus, Seitenrand `16px`. Die Zustände nutzen die volle Spaltenbreite. |
-| `app` | `.app` | `min-width: 1024px` / `max-width: 1023px` | Quellenpanel angedockt bzw. als Bottom Sheet. Keine Änderung an den Zuständen. |
-| `reply` | `.ab` | `max-width: 559px` | `.notice` mit Innenabstand `14px 16px 2px`, „Erneut versuchen“ mit `width: 100%`, im Quellen-Skelett nur die erste Platzhalterkarte. |
-| `reply` | `.ab` | `min-width: 560px` | Quellen-Skelett mit `grid-template-columns: repeat(3, minmax(0, 1fr))` und `gap: 12px`. |
-| `ans` | `.a .t` | `min-width: 560px` | Quellenkarten der fertigen Antwort dreispaltig. Gleiche Schwelle wie das Skelett, damit beim Wechsel von „Lädt“ zur Antwort nichts springt. |
+| `app` | `.app` | `max-width: 559px` | Avatar hidden, side margin `16px`. The states use the full column width. |
+| `app` | `.app` | `min-width: 1024px` / `max-width: 1023px` | Source panel docked or as bottom sheet. No change to the states. |
+| `reply` | `.ab` | `max-width: 559px` | `.notice` with padding `14px 16px 2px`, "Erneut versuchen" with `width: 100%`, only the first placeholder card in the source skeleton. |
+| `reply` | `.ab` | `min-width: 560px` | Source skeleton with `grid-template-columns: repeat(3, minmax(0, 1fr))` and `gap: 12px`. |
+| `ans` | `.a .t` | `min-width: 560px` | Source cards of the finished answer in three columns. Same threshold as the skeleton so that nothing jumps when "Lädt" changes to the answer. |
 
-Die Antwortspalte wird mit `container: reply / inline-size;` zum Container. Die Schwelle `560px` gilt für Antwortspalte, Quellenkarten und Beispielfragen gleichermaßen.
+The answer column becomes a container with `container: reply / inline-size;`. The threshold `560px` applies equally to the answer column, source cards and sample questions.
 
-### 6.7 Umsetzung im Prototyp
+### 6.7 Implementation in the prototype
 
-Der Prototyp setzt diesen Abschnitt vollständig um:
-- `--danger` und `--danger-line` stehen in `:root`.
-- `.ab` ist der Container `reply` mit den Regeln aus 6.6.
-- Die Statusmarken stehen als `::before` vor den Tags von `.no-source` (Ring) und `.error` (gefüllt). Fehler-Tag in `--danger`, Rahmen der Fehlerkarte in `--danger-line`.
-- Die Statuszeile des Ladezustands (`.status`) steht in `--mfg`, das Quellen-Skelett (`.skel-src`) folgt unter dem Text-Skelett.
-- Zustandstexte (`.state`) und die Nutzer-Nachricht (`.u`) brechen mit `overflow-wrap: anywhere` um.
-- Nach „Erneut versuchen“ liegt der Fokus im Eingabefeld.
-- Der Stylesheet-Test prüft `container: reply / inline-size;` und beide `@container reply`-Abfragen. Das Abnahmeprotokoll mit Messwerten je Ansichtsgröße steht in [docs/Abnahme.md](./docs/Abnahme.md).
+The prototype implements this section completely:
+- `--danger` and `--danger-line` are defined in `:root`.
+- `.ab` is the container `reply` with the rules from 6.6.
+- The status marks are `::before` elements in front of the tags of `.no-source` (ring) and `.error` (filled). Error tag in `--danger`, border of the error card in `--danger-line`.
+- The status line of the loading state (`.status`) is in `--mfg`; the source skeleton (`.skel-src`) follows below the text skeleton.
+- State texts (`.state`) and the user message (`.u`) wrap with `overflow-wrap: anywhere`.
+- After "Erneut versuchen" focus is in the input field.
+- The stylesheet test checks `container: reply / inline-size;` and both `@container reply` queries. Reusable acceptance steps per view size are in [docs/Acceptance.md](./docs/Acceptance.md), section 3.
 
-## 7. Hintergrund
+## 7. Background
 
-Hinter allem Inhalt liegen drei weiche Farbflächen, die sich langsam bewegen. Die Bewegung soll kaum als Bewegung wahrnehmbar sein und nicht vom Chat ablenken. Sie ist reines CSS mit `@keyframes`, ohne Skript, Bilder, Canvas, WebGL oder Bibliothek.
+Behind all content lie three soft colour glows that move slowly. The motion should barely be perceptible as motion and must not distract from the chat. It is pure CSS with `@keyframes`, without script, images, canvas, WebGL or a library.
 
-### 7.1 Aufbau
+### 7.1 Structure
 
-- **Ebene (`.bg`):** Erstes Kind von `.app`, `aria-hidden="true"`, mit `position: absolute`, `inset: 0`, `overflow: hidden`, `pointer-events: none` und `z-index: 0`. Das Raster `.frame` mit Kopfzeile, Chat und Quellenpanel liegt mit `position: relative` und `z-index: 1` darüber. Die Ebene erzeugt keinen Scrollbalken und verschiebt kein Layout.
-- **Flächen (`.glow`):** Drei `span`-Elemente mit `border-radius: 50%` und `background: radial-gradient(closest-side, Farbe, transparent 70%)`. Es gibt kein `filter: blur`.
-- **Farben:** Nur die drei Verlaufsfarben aus `--spec`, als durchscheinende Tokens `--glow-blue`, `--glow-violet` und `--glow-coral`. Die Deckkraft bleibt konstant.
+- **Layer (`.bg`):** First child of `.app`, `aria-hidden="true"`, with `position: absolute`, `inset: 0`, `overflow: hidden`, `pointer-events: none` and `z-index: 0`. The grid `.frame` with header, chat and source panel lies above it with `position: relative` and `z-index: 1`. The layer creates no scroll bar and shifts no layout.
+- **Glows (`.glow`):** Three `span` elements with `border-radius: 50%` and `background: radial-gradient(closest-side, colour, transparent 70%)`. There is no `filter: blur`.
+- **Colours:** Only the three gradient colours from `--spec`, as translucent tokens `--glow-blue`, `--glow-violet` and `--glow-coral`. The opacity stays constant.
 
-### 7.2 Flächen
+### 7.2 Glows
 
-Desktopmaße. Die Größen und Abstände nach oben bzw. unten werden mit dem Faktor `--k` skaliert.
+Desktop dimensions. Sizes and distances to the top or bottom are scaled with the factor `--k`.
 
-| Fläche | Token | Größe | Position | Loop |
+| Glow | Token | Size | Position | Loop |
 | :--- | :--- | :--- | :--- | :--- |
-| Blau | `--glow-blue` (`14 %`) | `1000 × 700 px` | `left: 8%`, `top: -300px` | `38s` |
-| Violett | `--glow-violet` (`10 %`) | `900 × 620 px` | `right: -4%`, `top: -240px` | `46s` |
-| Koralle | `--glow-coral` (`5 %`) | `900 × 520 px` | `left: 30%`, `bottom: -340px` | `54s` |
+| Blue | `--glow-blue` (`14 %`) | `1000 × 700 px` | `left: 8%`, `top: -300px` | `38s` |
+| Violet | `--glow-violet` (`10 %`) | `900 × 620 px` | `right: -4%`, `top: -240px` | `46s` |
+| Coral | `--glow-coral` (`5 %`) | `900 × 520 px` | `left: 30%`, `bottom: -340px` | `54s` |
 
-| Zielgröße | App-Breite | `--k` |
+| Target size | App width | `--k` |
 | :--- | :--- | :--- |
-| Desktop | ab `1280px` | `1` |
-| Tablet hoch und quer | `560px` bis `1279px` | `0.85` |
-| Smartphone | unter `560px` | `0.7` |
+| Desktop | from `1280px` | `1` |
+| Tablet portrait and landscape | `560px` to `1279px` | `0.85` |
+| Smartphone | below `560px` | `0.7` |
 
-Die Schwellen stehen wie alle Breitenregeln in Container Queries auf `app`. Das Quellenpanel ändert die App-Breite nicht, die Flächen bleiben deshalb auch bei geöffnetem Panel gleich.
+Like all width rules, the thresholds are container queries on `app`. The source panel does not change the app width, so the glows stay the same with an open panel.
 
-### 7.3 Bewegung
+### 7.3 Motion
 
-- Animiert wird ausschließlich `transform` (`translate3d` und `scale`), mit `will-change: transform`. Der Browser bewegt die Flächen so auf dem Compositor, ohne die Ebene neu zu zeichnen.
-- Alle drei Loops laufen mit `ease-in-out`, `infinite` und `alternate`. Durch die unterschiedlichen Laufzeiten wiederholt sich das Gesamtbild nicht sichtbar.
+- Only `transform` is animated (`translate3d` and `scale`), with `will-change: transform`. The browser moves the glows on the compositor without repainting the layer.
+- All three loops run with `ease-in-out`, `infinite` and `alternate`. Because of the different durations, the overall picture does not visibly repeat.
 
-| Fläche | Anfangsbild (Grundregel) | Wendepunkt (`to`) |
+| Glow | Start frame (base rule) | Turning point (`to`) |
 | :--- | :--- | :--- |
-| Blau | `translate3d(-6%, 0, 0) scale(1)` | `translate3d(10%, 8%, 0) scale(1.14)` |
-| Violett | `translate3d(6%, 4%, 0) scale(1.08)` | `translate3d(-12%, -2%, 0) scale(0.96)` |
-| Koralle | `translate3d(-8%, 0, 0) scale(1)` | `translate3d(12%, -6%, 0) scale(1.12)` |
+| Blue | `translate3d(-6%, 0, 0) scale(1)` | `translate3d(10%, 8%, 0) scale(1.14)` |
+| Violet | `translate3d(6%, 4%, 0) scale(1.08)` | `translate3d(-12%, -2%, 0) scale(0.96)` |
+| Coral | `translate3d(-8%, 0, 0) scale(1)` | `translate3d(12%, -6%, 0) scale(1.12)` |
 
-- Die Prozentwerte beziehen sich auf die Fläche selbst. Auf Tablet und Smartphone verkürzen sich die Wege deshalb im selben Verhältnis wie die Flächen.
-- Am Desktop legt eine Fläche in der schnellsten Phase rund `8px` pro Sekunde zurück.
+- The percentages refer to the glow itself. On tablet and smartphone the paths therefore shorten in the same ratio as the glows.
+- On desktop a glow travels about `8px` per second in its fastest phase.
 
-### 7.4 Ruhe und Zugänglichkeit
+### 7.4 Calm and accessibility
 
-- **Reduzierte Bewegung:** Bei `prefers-reduced-motion: reduce` gilt `animation: none`. Die Flächen stehen dann auf dem Anfangsbild aus der Grundregel still.
-- **Verdeckter Tab:** Der Browser hält CSS-Animationen in verdeckten Tabs von sich aus an. Dafür gibt es kein Skript.
-- **Vordergrund:** Text, Beispielfragen, Eingabefeld samt Verlaufsrand, Navigation und Quellenkarten bewegen sich nicht. Es gibt keinen Schalter für die Animation.
-- **Kontrast:** Die Deckkräfte sind so gewählt, dass jeder Text über jeder Stellung der Flächen mindestens `4,5 : 1` Kontrast behält. Das gilt auch für die dunkelste Stelle des Titelverlaufs. Die Beispielwerte aus dem Entwurf (`28 %`, `20 %`, `10 %`) erreichten das nicht. Bei ihnen fiel der Titelverlauf am Desktop bei `38s` auf `3,94 : 1` und `--mfg` auf dem Tablet im Hochformat auf `4,01 : 1`. Deshalb gilt die halbe Deckkraft bei gleichem Verhältnis der Flächen. Messwerte stehen in [docs/Abnahme.md](./docs/Abnahme.md), Abschnitt 7, für den Verlauf auf dem Wort „mich“ in Abschnitt 9.
-- **Datenschutz:** Die Ebene setzt keine Cookies, stellt keine Anfragen und lädt nichts nach.
+- **Reduced motion:** With `prefers-reduced-motion: reduce`, `animation: none` applies. The glows then stand still on the start frame of the base rule.
+- **Hidden tab:** The browser pauses CSS animations in hidden tabs on its own. There is no script for this.
+- **Foreground:** Text, sample questions, input field including its gradient border, navigation and source cards do not move. There is no switch for the animation.
+- **Contrast:** The opacities are chosen so that every text keeps a contrast of at least `4.5 : 1` over every position of the glows. This also applies to the darkest point of the title gradient. The sample values from the design draft (`28 %`, `20 %`, `10 %`) did not achieve this: with them, the title gradient on desktop dropped to `3.94 : 1` at `38s`, and `--mfg` on tablet portrait to `4.01 : 1`. Therefore half the opacity applies with the same ratio between the glows. The repeatable contrast check is described in [docs/Acceptance.md](./docs/Acceptance.md), section 4, and for the gradient on the word "mich" in section 6.
+- **Privacy:** The layer sets no cookies, makes no requests and loads nothing.
 
-### 7.5 Umsetzung im Prototyp
+### 7.5 Implementation in the prototype
 
-- Die Ebene rendert `src/components/Backdrop.tsx`, Maße, Farben und Bewegung stehen in `src/styles.css`.
-- `tests/background.test.ts` prüft die Ebene, die Farb-Tokens gegen `--spec`, die Kreisverläufe, die Keyframes (nur `transform`), Laufzeiten und Richtung, die Regel für reduzierte Bewegung und die Faktoren je Zielgröße. `tests/app.test.tsx` prüft, dass die Ebene bei Quellenpanel, Zuständen und Bereichen dieselbe bleibt.
+- The layer is rendered by `src/components/Backdrop.tsx`; dimensions, colours and motion are in `src/styles.css`.
+- `tests/background.test.ts` checks the layer, the colour tokens against `--spec`, the radial gradients, the keyframes (only `transform`), durations and direction, the rule for reduced motion and the factors per target size. `tests/app.test.tsx` checks that the layer stays the same with the source panel, the states and the areas.
 
-## 8. Erfahrungen
+## 8. Experience
 
-Der Bereich **Erfahrungen** ist ein interaktiver Lebenslauf mit Platz für den freigegebenen Werdegang, Fähigkeiten und Arbeitsproben. Er ist auf allen Zielgrößen über den gleichnamigen Punkt der Hauptnavigation erreichbar, mit Maus, Touch und Tastatur (Tab, Enter oder Leertaste); die Adresse bleibt `/`. Fähigkeiten stehen nicht als bloße Liste, sondern an den Abschnitten der Arbeitsproben, die sie belegen. Inhalte stehen in `src/experience.ts`, die Ansicht in `src/components/ExperienceView.tsx`.
+The area **Erfahrungen** (experience) is an interactive CV with room for the approved career path, skills and work samples. It is reachable on all target sizes via the navigation item of the same name, with mouse, touch and keyboard (Tab, Enter or Space); the address stays `/`. Skills are not shown as a bare list but at the sections of the work samples that demonstrate them. Content is in `src/experience.ts`, the view in `src/components/ExperienceView.tsx`.
 
-### 8.1 Aufbau
+### 8.1 Structure
 
-- **Kopf:** Eyebrow „Erfahrungen · Lebenslauf“, Überschrift `h1` und Einleitung wie bei den übrigen Bereichen (`.sec`).
-- **Zwischenüberschriften (`.sub`):** `h2` „Werdegang“, „Fähigkeiten“, „Arbeitsproben“ in `Outfit` `700` `22px` / `28px`, Abstand `40px` nach oben und `14px` nach unten.
-- **Werdegang:** Liste der Stationen im Stil der Bereichskarten (`.sc`, Liste `.stations`). Solange keine Stationen freigegeben sind, steht dort ein Eintrag, der als „Platzhalter“ gekennzeichnet ist. Persönliche Angaben erscheinen erst nach Freigabe durch den Seitenverantwortlichen.
-- **Fähigkeiten (`.skills`):** Gruppe von Schaltflächen (`role="group"`) mit „Alle“ und je einer Schaltfläche pro Fähigkeit. Höhe mindestens `36px`, Innenabstand `0 14px`, `border-radius: 999px`, Rahmen `--border`, Text `--mfg` `14px` / `600`. Die gewählte Schaltfläche (`aria-pressed="true"`) hat Rahmen `--primary`, Hintergrund `--ps` und Text `--fg`. Darunter erklärt eine höfliche Live-Region (`.skill-hint`, `--mfg`, `14px` / `20px`) die Auswahl.
-- **Arbeitsproben (`.sample`):** Karte mit Hintergrund `--surface`, Rahmen `1px` `--border`, `border-radius: 18px`, Innenabstand `18px 20px 6px` (unter `560px` App-Breite `14px 16px 4px`). Kategorie in `Geist Mono`, Titel `h3` in `Outfit` `700` `22px` / `28px`, Zusammenfassung in `--mfg`.
-- **Abschnitte (`.blk`):** Durch eine Linie `--border` getrennt, Titel `h4` in `Outfit` `700` `16px` / `22px`, darunter der Stand als Tag und die Absätze. Am Ende stehen die belegten Fähigkeiten als Marken (`.use`, `Geist Mono` `500` `11px` / `18px`, Hintergrund `--muted`, Text `--mfg`).
+- **Header:** Eyebrow "Erfahrungen · Lebenslauf", heading `h1` and introduction as in the other areas (`.sec`).
+- **Subheadings (`.sub`):** `h2` "Werdegang", "Fähigkeiten", "Arbeitsproben" in `Outfit` `700` `22px` / `28px`, spacing `40px` above and `14px` below.
+- **Career path ("Werdegang"):** List of stations in the style of the area cards (`.sc`, list `.stations`). As long as no stations are approved, it contains one entry marked as "Platzhalter" (placeholder). Personal details appear only after approval by the person responsible for the site.
+- **Skills (`.skills`):** Group of buttons (`role="group"`) with "Alle" and one button per skill. Height at least `36px`, padding `0 14px`, `border-radius: 999px`, border `--border`, text `--mfg` `14px` / `600`. The selected button (`aria-pressed="true"`) has border `--primary`, background `--ps` and text `--fg`. Below it, a polite live region (`.skill-hint`, `--mfg`, `14px` / `20px`) explains the selection.
+- **Work samples (`.sample`):** Card with background `--surface`, border `1px` `--border`, `border-radius: 18px`, padding `18px 20px 6px` (below `560px` app width `14px 16px 4px`). Category in `Geist Mono`, title `h3` in `Outfit` `700` `22px` / `28px`, summary in `--mfg`.
+- **Sections (`.blk`):** Separated by a line `--border`, title `h4` in `Outfit` `700` `16px` / `22px`, below it the progress as a tag and the paragraphs. At the end the demonstrated skills appear as marks (`.use`, `Geist Mono` `500` `11px` / `18px`, background `--muted`, text `--mfg`).
 
-### 8.2 Stand der Abschnitte
+### 8.2 Progress of the sections
 
-Jeder Abschnitt nennt seinen Stand ausdrücklich als Text, die Farbe hebt ihn nur zusätzlich hervor.
+Every section states its progress explicitly as text; the colour only highlights it additionally.
 
-| Stand | Tag-Text | Farbe |
+| Progress | Tag text | Colour |
 | :--- | :--- | :--- |
-| `umgesetzt` | „Umgesetzt und geprüft“ | `--success` |
-| `offen` | „Noch nicht umgesetzt“ | `--mfg` |
-| `geplant` | „Geplant“ | `--ph` |
+| `umgesetzt` (done) | "Umgesetzt und geprüft" | `--success` |
+| `offen` (open) | "Noch nicht umgesetzt" | `--mfg` |
+| `geplant` (planned) | "Geplant" | `--ph` |
 
-Die erste Arbeitsprobe ist die Website „Its me!“ selbst. Ihre Zusammenfassung nennt in der Ich-Form der Seite, was umgesetzt ist, wie die Single-Page-Anwendung aufgebaut ist, welche Aufgaben das Backend übernehmen soll, wofür Qdrant gedacht ist und wie geprüft wird. Einen Namen oder andere persönliche Angaben enthält sie nicht, solange sie nicht freigegeben sind.
+The first work sample is the website "Its me!" itself. Its summary, written in the site's first person, names what is implemented, how the single-page application is built, which tasks the backend is meant to take on, what Qdrant is intended for and how it is checked. It contains no name or other personal details as long as they are not approved.
 
-| Abschnitt | Stand | Inhalt |
+| Section | Progress | Content |
 | :--- | :--- | :--- |
-| Chat-Oberfläche | „Umgesetzt und geprüft“ | Klickbarer Chat mit Demo-Antworten, Quellen, Zuständen, Hintergrund und Lebenslauf |
-| Aufbau der Single-Page-Anwendung | „Umgesetzt und geprüft“ | Eine Seite unter `/` ohne Verlaufseinträge, Bun-Build mit vorgerendertem HTML, Übernahme durch React, keine Anfragen an Dritte |
-| Backend und Qdrant | „Noch nicht umgesetzt“ | Drei Absätze in fester Reihenfolge: zuerst „Stand:“ (vorbereitet sind die Infrastruktur und das Einlesen der Lebenslaufdaten: Qdrant als interner Dienst ohne öffentlichen Port, Verbindungsprüfung des Backends beim Start, Integrationstest mit leerer Instanz und Ausfall, Import einer eigenen JSONL-Datei außerhalb des Repositorys oder einer fiktiven Vorlage mit Prüfung jeder Zeile, fehlerhafte Dateien werden nicht übernommen; leere Wissensbasis, das Backend nimmt noch keine Fragen entgegen, Demo-Daten im Browser), dann „Aufgaben des Backends:“ (Fragen entgegennehmen, passende Abschnitte in Qdrant suchen, Antwort mit Quellen zurückgeben, Adresse und Zugangsdaten nur serverseitig, kein direkter Zugriff des Browsers), dann „Zweck von Qdrant:“ (Vektordatenbank für die freigegebenen Quellen, findet inhaltlich passende Abschnitte, nur intern erreichbar, Wissensbasis zu Beginn leer, Seite ohne laufenden Dienst baubar und nutzbar) |
-| RAG-Funktionen | „Geplant“ | Antworten eines Sprachmodells nur aus den gefundenen Abschnitten mit Quellen. Der Text sagt ausdrücklich, dass Suche und Modellantworten noch nicht verfügbar sind und es noch keine Wissensbasis gibt |
-| Prüfung | „Umgesetzt und geprüft“ | ESLint, TypeScript, Unit- und Komponententests mit 100 % Abdeckung, Browsertests mit Playwright auf den vier Zielgrößen, CI-Workflow für GitHub Actions, Build und Seite ohne Backend |
+| Chat-Oberfläche (chat interface) | "Umgesetzt und geprüft" | Clickable chat with demo answers, sources, states, background and CV |
+| Aufbau der Single-Page-Anwendung (structure of the single-page application) | "Umgesetzt und geprüft" | One page at `/` without history entries, Bun build with pre-rendered HTML, takeover by React, no requests to third parties |
+| Backend und Qdrant | "Noch nicht umgesetzt" | Three paragraphs in a fixed order: first "Stand:" (prepared are the infrastructure and the reading of the CV data: Qdrant as an internal service without a public port, connection check of the backend at start, integration test with an empty instance and an outage, import of your own JSONL file outside the repository or of a fictional template with validation of every line, faulty files are not taken over; empty knowledge base, the backend does not accept questions yet, demo data in the browser), then "Aufgaben des Backends:" (accept questions, search for matching sections in Qdrant, return the answer with sources, address and credentials only on the server, no direct access from the browser), then "Zweck von Qdrant:" (vector database for the approved sources, finds sections that match in content, reachable only internally, knowledge base empty at first, site can be built and used without a running service) |
+| RAG-Funktionen (RAG features) | "Geplant" | Answers of a language model only from the sections found, with sources. The text explicitly says that search and model answers are not available yet and that there is no knowledge base yet |
+| Prüfung (checks) | "Umgesetzt und geprüft" | ESLint, TypeScript, unit and component tests with 100 % coverage, browser tests with Playwright on the four target sizes, CI workflow for GitHub Actions, build and site without backend |
 
-- Was als umgesetzt gilt, erwähnt weder Qdrant noch Vektoren, RAG oder Modellantworten. Für Backend, Qdrant und RAG werden Suche und Modellantworten nicht als verfügbar dargestellt, auch nicht für eine leere Qdrant-Instanz.
-- Der Abschnitt „Prüfung“ nennt nur Prüfungen, die Skripte, Schwellen und CI-Workflow tatsächlich einrichten. `tests/chat.test.ts` gleicht den Text mit `package.json`, `scripts/coverage-config.mjs`, `playwright.config.ts` und `.github/workflows/ci.yml` ab.
-- Ändert sich der Stand, etwa wenn das Backend unter `server/` Fragen entgegennimmt oder in Qdrant sucht, wird der Abschnitt im selben Commit angepasst und erst nach bestandener Prüfung auf „Umgesetzt und geprüft“ gesetzt. Die vorbereitete Infrastruktur und der Import der Lebenslaufdaten allein lassen den Abschnitt bei „Noch nicht umgesetzt“, weil die Aufgaben des Backends noch fehlen.
+- What counts as implemented mentions neither Qdrant nor vectors, RAG or model answers. For backend, Qdrant and RAG, search and model answers are not presented as available, not even for an empty Qdrant instance.
+- The section "Prüfung" names only checks that scripts, thresholds and the CI workflow actually set up. `tests/chat.test.ts` compares the text with `package.json`, `scripts/coverage-config.mjs`, `playwright.config.ts` and `.github/workflows/ci.yml`.
+- If the progress changes, for example when the backend under `server/` accepts questions or searches in Qdrant, the section is updated in the same commit and set to "Umgesetzt und geprüft" only after the checks pass. The prepared infrastructure and the import of the CV data alone leave the section at "Noch nicht umgesetzt" because the tasks of the backend are still missing.
 
-### 8.3 Bedienung
+### 8.3 Interaction
 
-- Eine Fähigkeit wählen zeigt nur die Abschnitte, die sie belegen. Arbeitsproben ohne passenden Abschnitt entfallen. Ein zweiter Klick auf dieselbe Fähigkeit oder „Alle“ hebt die Auswahl auf.
-- Die Live-Region nennt die Zahl der passenden Abschnitte, zum Beispiel „„Tests und CI“ zeigt sich in 1 Abschnitt der Arbeitsproben.“
-- „Im Chat fragen: Woran arbeitest du gerade?“ wechselt wie in den übrigen Bereichen in den Chat.
+- Selecting a skill shows only the sections that demonstrate it. Work samples without a matching section disappear. A second click on the same skill or on "Alle" clears the selection.
+- The live region names the number of matching sections, for example "„Tests und CI“ zeigt sich in 1 Abschnitt der Arbeitsproben."
+- "Im Chat fragen: Woran arbeitest du gerade?" switches to the chat as in the other areas.
 
-## 9. Darstellung ohne JavaScript
+## 9. Rendering without JavaScript
 
-Der Build liefert die Startseite vorgerendert aus (siehe [docs/Konfiguration.md](./docs/Konfiguration.md), Abschnitt 2). Ohne JavaScript bleibt die Adresse `/`, und alle freigegebenen Inhalte sind lesbar.
+The build delivers the start page pre-rendered (see [docs/Configuration.md](./docs/Configuration.md), section 2). Without JavaScript the address stays `/`, and all approved content is readable.
 
-- **Erkennung:** `@media (scripting: none)` in `src/styles.css`. Wie `prefers-reduced-motion` ist das eine Nutzereinstellung und keine Breitenregel.
-- **Alle Ansichten untereinander:** Die sonst ausgeblendeten Ansichten (`.view.off`) werden sichtbar, getrennt durch eine Linie `--border`. `.app` und `.frame` verlieren ihre feste Höhe, die Seite scrollt als Ganzes (`.scroll` mit `overflow: visible`). Die Fußzeile mit Datenschutzhinweis steht am Ende.
-- **Entfallende Bedienelemente:** Navigation (`.top`), Beispielfragen (`.sug`), Eingabefeld des Chats (`.cm`), „Im Chat fragen“ (`.ask`) sowie Fähigkeitsauswahl und Live-Region (`.skills`, `.skill-hint`). Sie brauchen JavaScript und würden sonst als funktionslose Schaltflächen in der Tab-Reihenfolge stehen. Die Hinweis-Pillen über dem Titel und die Datenschutzzeile sind reiner Text und bleiben sichtbar.
-- **Ersatzinhalte (`.nojs`):** Unter der Startüberschrift steht eine Karte (`.note`) mit „Der Chat braucht JavaScript. Profil, Projekte, Erfahrungen und Kontakt stehen weiter unten auf dieser Seite.“ Unter „Fähigkeiten“ steht eine Textzeile mit allen Fähigkeiten. Mit JavaScript sind beide ausgeblendet.
-- **Keine Adressänderung:** Ohne JavaScript gibt es keine Bedienelemente, die Pfad oder Fragment ändern. Fokussierbar bleiben nur die Links zu Impressum und Datenschutz in der Fußzeile.
-- **Vor der Übernahme durch React:** Das vorgerenderte Eingabefeld ist gesperrt, bis React die Seite übernommen hat. So wird das Formular nicht ohne Skript abgeschickt.
+- **Detection:** `@media (scripting: none)` in `src/styles.css`. Like `prefers-reduced-motion`, this is a user preference and not a width rule.
+- **All views stacked:** The otherwise hidden views (`.view.off`) become visible, separated by a line `--border`. `.app` and `.frame` lose their fixed height, and the page scrolls as a whole (`.scroll` with `overflow: visible`). The footer with the privacy note is at the end.
+- **Omitted controls:** Navigation (`.top`), sample questions (`.sug`), the chat input field (`.cm`), "Im Chat fragen" (`.ask`) as well as the skill selection and live region (`.skills`, `.skill-hint`). They need JavaScript and would otherwise sit in the tab order as non-functional buttons. The note pills above the title and the privacy line are plain text and stay visible.
+- **Replacement content (`.nojs`):** Below the start heading there is a card (`.note`) with "Der Chat braucht JavaScript. Profil, Projekte, Erfahrungen und Kontakt stehen weiter unten auf dieser Seite." Below "Fähigkeiten" there is a text line with all skills. With JavaScript both are hidden.
+- **No address change:** Without JavaScript there are no controls that change the path or fragment. Only the links to "Impressum" and "Datenschutz" in the footer stay focusable.
+- **Before the takeover by React:** The pre-rendered input field is disabled until React has taken over the page. This way the form is not submitted without a script.
 
-## 10. Offene Design-Punkte
+## 10. Open design points
 
-Noch auszuarbeiten bzw. final abzustimmen:
-- Entwurf für eine eigenständige **Datenschutzseite**
-- Endgültige Formulierung des Seitentitels: Die Überschrift „Frag mich, was du wissen möchtest.“, der Dokumenttitel „Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)“ und die Beschreibung in `index.html` sind vorläufig und bleiben es bis zur Entscheidung des Seitenverantwortlichen. Das Backend liefert dafür schon den Namen für den Titel der Startseite (einen freigegebenen Anzeigenamen oder den Beispielnamen). Wo und wie die Seite ihn zeigt, wird mit ihrer Anbindung an das Backend festgelegt. Bis dahin bleiben Überschrift und Dokumenttitel unverändert.
-- Impressum und Datenschutz: Die Links in der Fußzeile zeigen noch auf Anker ohne Ziel (`#impressum`, `#datenschutz`). Mit der Ausarbeitung der Datenschutzseite ist festzulegen, wie beide Inhalte innerhalb der einzigen Seite `/` erreichbar werden.
-- Optionale dezente Hervorhebung des Navigationspunkts **Kontakt**
+Still to be worked out or finally agreed:
+- Design of a separate **privacy page**
+- Final wording of the page title: the heading "Frag mich, was du wissen möchtest.", the document title "Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)" and the description in `index.html` are provisional and stay so until the person responsible for the site decides. The backend already provides the name for the start page title (an approved display name or the sample name). Where and how the site shows it will be decided with its connection to the backend. Until then the heading and document title stay unchanged.
+- "Impressum" and "Datenschutz": the links in the footer still point to anchors without a target (`#impressum`, `#datenschutz`). With the elaboration of the privacy page, it has to be decided how both contents become reachable within the single page `/`.
+- Optional subtle highlighting of the navigation item **Kontakt**

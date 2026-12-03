@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { EXAMPLE_NAME, SECTIONS, USES_DEMO_DATA } from "../src/demoData";
 
-// Vorlage und Schutz der Lebenslaufdaten aus Sicht der Seite. Die Prüfung der Datensätze selbst liegt beim Backend
-// (server/cv.test.ts). Hier geht es darum, dass die Seite den Beispielnamen der Vorlage gekennzeichnet zeigt und dass
-// weder eine eigene Datei noch die Vorlage in Git oder den statischen Build gelangen.
+// Template and protection of the CV data from the site's point of view. Validation of the records themselves belongs to
+// the backend (server/cv.test.ts). Here the point is that the site shows the template's example name as such and that
+// neither a file of your own nor the template ends up in Git or the static build.
 const ROOT = resolve(import.meta.dir, "..");
 const TEMPLATE = "server/examples/cv.example.jsonl";
-const DOCS = "docs/Lebenslaufdaten.md";
+const DOCS = "docs/CVData.md";
 const TEMP = mkdtempSync(join(tmpdir(), "its-me-cvdata-"));
 
 type Line = Record<string, unknown>;
@@ -71,8 +71,8 @@ describe("Vorlage der Lebenslaufdaten", () => {
 });
 
 describe("Lebenslaufdaten bleiben außerhalb von Git und Build", () => {
-  // Ein Abbild der Dateien, die Git aufnehmen würde, mit einer fiktiven eigenen Datei im Arbeitsbaum (data/cv.jsonl)
-  // und einer außerhalb, auf die CV_FILE beim Build zeigt. Der Build läuft genau wie in der CI über `bun run build`.
+  // A copy of the files Git would pick up, with a fictional file of your own in the working tree (data/cv.jsonl) and
+  // another one outside it that CV_FILE points to during the build. The build runs via `bun run build`, exactly as in CI.
   const copy = join(TEMP, "abbild");
   const outside = join(TEMP, "ausserhalb", "cv.jsonl");
   const MARKERS = ["FIKTIV-LOKAL-7f3a", "FIKTIV-AUSSERHALB-91c2"];
@@ -95,7 +95,7 @@ describe("Lebenslaufdaten bleiben außerhalb von Git und Build", () => {
       mkdirSync(dirname(outside));
       writeFileSync(outside, profile(MARKERS[1]));
 
-      // Git nimmt die Vorlage auf, die eigene Datei unter data/ nicht.
+      // Git picks up the template, but not your own file under data/.
       run(["git", "init", "--quiet"], copy);
       run(["git", "add", "--all"], copy);
       const staged = run(["git", "ls-files"], copy).split("\n");
@@ -106,7 +106,7 @@ describe("Lebenslaufdaten bleiben außerhalb von Git und Build", () => {
       const built = filesBelow(join(copy, "dist"));
       expect(built.some((path) => path.endsWith("index.html"))).toBe(true);
       expect(built.filter((path) => /\.(jsonl|env|snapshot)$/.test(path))).toEqual([]);
-      // Längere Texte, die nur in der Vorlage stehen. Kurze Namen wie „TypeScript“ kommen auch auf der Seite vor.
+      // Longer texts that only appear in the template. Short names such as "TypeScript" also appear on the site.
       const templateOnly = templateLines().flatMap((line) => [line.summary, line.description, line.answer].filter((text) => typeof text === "string"));
       expect(templateOnly.length).toBeGreaterThan(4);
       for (const path of built) {

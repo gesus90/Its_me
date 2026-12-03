@@ -6,8 +6,8 @@ import libReport from "istanbul-lib-report";
 import reports from "istanbul-reports";
 import { AREAS, EXCEPTIONS, INSTRUMENTER_OPTIONS, METRICS, PRELOAD_TARGET, STATUS, THRESHOLDS, isMeasurable, loaderFor } from "./coverage-config.mjs";
 
-// Misst Frontend und Backend getrennt im selben Lauf auf demselben Commit, jeweils über alle messbaren Dateien des
-// Bereichs, auch über solche, die kein Test lädt. Ergebnis: coverage/<bereich>/ und coverage/summary.json.
+// Measures frontend and backend separately in the same run on the same commit, each across all measurable files of the
+// area, including those no test loads. Output: coverage/<area>/ and coverage/summary.json.
 const OUTPUT = "coverage";
 const LABELS = { statements: "Anweisungen", branches: "Verzweigungen", functions: "Funktionen", lines: "Zeilen" };
 
@@ -17,7 +17,7 @@ function git(...args) {
   return result.stdout.toString().trim();
 }
 
-/** Alle Code-Dateien im Arbeitsbaum, die Git verfolgt oder nicht ignoriert. */
+/** All code files in the working tree that Git tracks or does not ignore. */
 function codeFiles() {
   return git("ls-files", "--cached", "--others", "--exclude-standard")
     .split("\n")
@@ -44,7 +44,7 @@ function measureArea(area, files, combined) {
   const tests = codeFiles().filter((file) => file.startsWith(testDirectory) && !isMeasurable(file));
   const coverageMap = libCoverage.createCoverageMap({});
   if (tests.length > 0) {
-    // Der Testlauf erfährt Bereich und Ziel über eine Datei statt über Umgebungsvariablen, die Skripte nicht lesen.
+    // The test run learns its area and target from a file instead of environment variables, which scripts do not read.
     writeFileSync(PRELOAD_TARGET, JSON.stringify({ source: area.source, output: raw }));
     const run = Bun.spawnSync({ cmd: [process.execPath, "test", area.tests, "--preload", "./scripts/coverage-preload.mjs"], stdout: "inherit", stderr: "inherit" });
     rmSync(PRELOAD_TARGET);
@@ -54,7 +54,7 @@ function measureArea(area, files, combined) {
     result.testsRun = true;
   }
 
-  // Dateien, die kein Test geladen hat, kommen mit leeren Zählern in den Bericht statt stillschweigend zu fehlen.
+  // Files no test has loaded enter the report with empty counters instead of silently missing.
   const loaded = new Set(coverageMap.files());
   result.tested = files.filter((file) => loaded.has(resolve(file))).length;
   const instrumenter = createInstrumenter(INSTRUMENTER_OPTIONS);

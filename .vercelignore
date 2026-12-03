@@ -1,5 +1,5 @@
-# Lokale Serverkonfiguration und lokale Daten gelangen in kein Deployment, auch nicht beim Hochladen der Arbeitskopie
-# mit der Vercel CLI. Die Muster entsprechen den lokalen Daten in .gitignore.
+# Local server configuration and local data never reach a deployment, not even when uploading the working copy with
+# the Vercel CLI. The patterns match the local data entries in .gitignore.
 .env
 .env.*
 !.env.example
@@ -12,3 +12,6 @@ embeddings/
 qdrant_storage/
 /storage/
 /snapshots/
+
+# Temporary files in tmp/ at the repository root are never uploaded either.
+/tmp/

@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT, startBackend } from "./start";
 
-// Start des Backends mit nachgespieltem Qdrant auf 127.0.0.1 und fiktiven Lebenslaufdateien in einem temporären
-// Verzeichnis. Die Meldungen landen in einem Protokoll statt auf der Konsole.
+// Backend start with a simulated Qdrant on 127.0.0.1 and fictional CV files in a temporary directory. The messages go
+// to a log instead of the console.
 const KEY = "fiktiver-test-schluessel";
 const DIR = mkdtempSync(join(tmpdir(), "its-me-start-"));
 const TEMPLATE_LINE = "Backend: Lebenslaufdaten aus der fiktiven Vorlage geladen, weil CV_FILE nicht gesetzt ist: 1 Profil, 2 Stationen, 3 Fähigkeiten, 2 Projekte, 2 FAQ. Titel der Startseite: Beispielname „Alex Beispiel“.";
@@ -102,7 +102,7 @@ describe("Start des Backends", () => {
     process.env.QDRANT_URL = url;
     process.env.QDRANT_API_KEY = KEY;
     delete process.env.QDRANT_TIMEOUT_MS;
-    // Eine Datei aus der Umgebung des Rechners oder Containers soll weder den Test bestimmen noch in seiner Ausgabe landen.
+    // A file from the environment of the host or container must neither affect the test nor end up in its output.
     delete process.env.CV_FILE;
     const output = spyOn(console, "log").mockImplementation(() => {});
     try {

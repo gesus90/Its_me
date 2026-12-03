@@ -16,7 +16,7 @@ afterEach(async () => {
 });
 
 async function renderApp(demoMode: DemoMode = "normal", replyDelayMs = 0) {
-  // react-dom erst nach dem Registrieren von Happy DOM laden, damit es eine Browserumgebung erkennt.
+  // Load react-dom only after registering Happy DOM so that it detects a browser environment.
   const { createRoot } = await import("react-dom/client");
   const { App } = await import("../src/App");
   const container = document.createElement("div");
@@ -58,7 +58,7 @@ describe("Startansicht", () => {
     expect(visibleView(container).getAttribute("data-view")).toBe("chat");
 
     expect(element(container, "h1").textContent).toBe("Frag mich, was du wissen möchtest.");
-    // Der Verlauf liegt nur auf dem Wort „mich“, nicht auf dem ganzen Satz.
+    // The gradient covers only the word "mich", not the whole sentence.
     expect(Array.from(container.querySelectorAll("h1 .spec")).map((word) => word.textContent)).toEqual(["mich"]);
     expect(Array.from(container.querySelectorAll(".chip .q")).map((chip) => chip.textContent)).toEqual([
       "Wer steckt hinter dieser Seite?",
@@ -66,7 +66,7 @@ describe("Startansicht", () => {
       "Wie kann ich Kontakt aufnehmen?",
     ]);
 
-    // Beide Hinweise stehen als gleich gestaltete Pillen über dem Titel, nicht mehr über dem Eingabefeld.
+    // Both notices are identically styled pills above the title, no longer above the input field.
     const hero = element(container, ".hero");
     expect(hero.firstElementChild?.className).toBe("pills");
     expect(Array.from(hero.querySelectorAll(".pills > .pill")).map((pill) => [pill.textContent, pill.querySelectorAll(".dot[aria-hidden='true']").length])).toEqual([
@@ -75,7 +75,7 @@ describe("Startansicht", () => {
     ]);
     expect(element(container, ".composer").textContent).not.toContain("freigegebenen Quellen");
     expect(element(container, ".cm").previousElementSibling).toBeNull();
-    // Die Zwischenüberschrift entfällt sichtbar, die Karten tragen eigene Etiketten. Screenreader hören sie weiterhin.
+    // The subheading is visually hidden because the cards carry their own labels. Screen readers still announce it.
     expect(hero.querySelector(".eyebrow")).toBeNull();
     const heading = element(hero, ".sug h2");
     expect([heading.textContent, heading.className]).toEqual(["Beispielfragen", "sr-only"]);
@@ -92,10 +92,10 @@ describe("Startansicht", () => {
       ["Impressum", "#impressum"],
       ["Datenschutz", "#datenschutz"],
     ]);
-    // Per Tastatur erreichbar: echte Links ohne negativen tabindex.
+    // Reachable by keyboard: real links without a negative tabindex.
     expect(links.every((link) => !link.hasAttribute("tabindex"))).toBe(true);
     expect(foot.querySelector(".mode")).toBeNull();
-    // Bei leerem Feld gibt es nichts zu senden; der Knopf bleibt gesperrt, sieht aber nicht blass aus (Stylesheet-Test).
+    // With an empty field there is nothing to send; the button stays disabled but does not look faded (stylesheet test).
     expect(element<HTMLButtonElement>(container, ".send").disabled).toBe(true);
     expect(element(container, ".cm").className).toBe("cm");
     expect(container.querySelector(".pn")).toBeNull();
@@ -109,7 +109,7 @@ describe("Startansicht", () => {
 
     expect(withDemo).toContain("Demo · Beispieldaten");
     expect(withoutDemo).not.toContain("Demo");
-    // Ohne Demo-Pille fehlt nur deren Element; Hülle und erste Pille bleiben unverändert.
+    // Without the demo pill only its element is missing; the wrapper and the first pill stay unchanged.
     expect(withDemo.startsWith(withoutDemo.slice(0, withoutDemo.lastIndexOf("</div>")))).toBe(true);
     expect(withoutDemo.match(/class="pill"/g)).toHaveLength(1);
   });
@@ -299,7 +299,7 @@ describe("Quellen", () => {
     await wait();
     const card = element<HTMLButtonElement>(lastReply(container), ".sc");
 
-    // Ohne Fokus im Dokument melden Browser `null` statt eines Elements; dann gibt es keinen Auslöser für die Rückgabe.
+    // Without focus in the document, browsers report `null` instead of an element; then there is no trigger to return focus to.
     Object.defineProperty(document, "activeElement", { configurable: true, get: () => null });
     await click(card);
     Reflect.deleteProperty(document, "activeElement");

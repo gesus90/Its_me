@@ -4,23 +4,23 @@ import { loadCv, type CvLoad } from "./cvFile";
 import { checkQdrant, type QdrantStatus } from "./qdrant";
 import { startPageName } from "./startPage";
 
-/** Ausgabe des Backends, im Betrieb `console`. */
+/** Output of the backend, `console` in operation. */
 export interface Log {
   log(message: string): void;
   error(message: string): void;
 }
 
 /**
- * Exit-Codes des Starts: Qdrant erreichbar, Qdrant ausgefallen oder abgewiesen, Konfiguration unvollständig,
- * Lebenslaufdaten ungültig oder nicht lesbar.
+ * Exit codes of the start: Qdrant reachable, Qdrant down or rejecting, configuration incomplete, CV data invalid or
+ * unreadable.
  */
 export const EXIT = { ok: 0, qdrant: 1, config: 2, cv: 3 } as const;
 
 const CV_FILE_LABELS = { local: "Die Datei aus CV_FILE", template: "Die mitgelieferte Vorlage" } as const;
 
 /**
- * Start des Backends: liest die Serverkonfiguration, lädt und prüft die Lebenslaufdaten, prüft die Verbindung zu Qdrant
- * und meldet das Ergebnis. Die Wissensbasis bleibt unberührt. Einen HTTP-Server für den Chat gibt es noch nicht.
+ * Backend start: reads the server configuration, loads and validates the CV data, checks the connection to Qdrant and
+ * reports the result. The knowledge base stays untouched. There is no HTTP server for the chat yet.
  */
 export async function startBackend(env: Environment, log: Log): Promise<number> {
   const config = readQdrantConfig(env);
@@ -29,7 +29,7 @@ export async function startBackend(env: Environment, log: Log): Promise<number> 
     return EXIT.config;
   }
 
-  // Ungültige Daten beenden den Start, bevor Qdrant angefragt wird; übernommen wird nichts aus der Datei.
+  // Invalid data ends the start before Qdrant is queried; nothing from the file is taken over.
   const cv = await loadCv(env);
   if (!cv.ok) {
     log.error(`Backend: Lebenslaufdaten ungültig. ${CV_FILE_LABELS[cv.file]} wurde nicht übernommen, ${cv.total} Fehler:`);
@@ -49,8 +49,8 @@ export async function startBackend(env: Environment, log: Log): Promise<number> 
 }
 
 /**
- * Herkunft, Zahl der Datensätze je Typ und der Name für den Titel der Startseite. Aus einer eigenen Datei nennt die
- * Meldung nur den freigegebenen Anzeigenamen und sonst keinen Wert.
+ * Origin, number of records per type and the name for the title of the start page. For a file of your own the message
+ * names only the approved display name and no other value.
  */
 function describeCv(load: Extract<CvLoad, { ok: true }>): string {
   const source =

@@ -1,0 +1,111 @@
+# Acceptance steps
+
+Reusable manual acceptance steps for **Its me**. They complement the automated checks ([Tests.md](./Tests.md)) with what only a person in a real browser or a real Docker environment can judge. One-off acceptance reports with dates, measured values and results are not kept in the repository.
+
+Interface texts are German and are quoted verbatim.
+
+## 1. Target sizes
+
+Check every interface change on the four target sizes from [DESIGN.md](../DESIGN.md), section 4. The split-screen sizes cover the ranges between the container thresholds (below `560px`, `560px` to `655px` with a narrow answer column, `656px` to `1023px`) and are recommended for changes to layout, chat states or the source panel.
+
+| View | Viewport | Width tier | Source panel |
+| :--- | :--- | :--- | :--- |
+| Smartphone | `390 × 844` | narrow (below `560px`) | bottom sheet, `62 %` |
+| Tablet portrait | `820 × 1180` | medium | bottom sheet, `38 %` |
+| Tablet landscape | `1180 × 820` | wide | docked, `360px` |
+| Desktop | `1440 × 900` | wide | docked, `400px` |
+| Tablet split screen landscape, 1/3 | `320 × 820` | narrow | bottom sheet, `62 %` |
+| Tablet split screen landscape, 1/2 | `585 × 820` | medium, answer column `489px` (compact states with avatar) | bottom sheet, `38 %` |
+| Tablet split screen landscape, 2/3 | `775 × 820` | medium | bottom sheet, `38 %` |
+| Tablet split screen portrait, 2/3 | `500 × 1180` | narrow | bottom sheet, `62 %` |
+
+## 2. Preparation
+
+1. Run `bun ci` and `bun run build`. For checks of the build output, delete `dist/` first, because `bun run build` does not empty it and files from earlier builds would remain.
+2. Serve the build with `bun run preview` at `http://127.0.0.1:4174`. It returns only `/`, assets under their file name and `404` for all other paths. Use the build rather than the development server so that only delivered files are considered.
+3. Open the Chrome developer tools, switch on the device toolbar and set the sizes from section 1. Start every view with an empty browser profile or a fresh guest window.
+4. Put screenshots, traces and other artefacts outside the repository. If a temporary folder in the working tree is unavoidable, use only `tmp/` at the repository root (ignored via `/tmp/`, check with `git check-ignore tmp/<file>`).
+
+## 3. Chat prototype
+
+For each size from section 1:
+
+1. **Start view:** Header with the centred navigation only (no logo, no login), five navigation items with "Chat" active, sample questions in one or three columns, input field `60px` or `72px` high, privacy note and footer visible without scrolling, dark background, no horizontal scrolling.
+2. **Chat and source panel:** Ask a sample question. "Lädt" appears with a disabled send button, then the demo answer with three citations and three source cards. Open a citation and a source card, page forward and back, close with Escape, the close button and (bottom sheet) the scrim. From `1024px` app width the panel is docked at full height and the chat column stays `760px`; below that it opens as a bottom sheet with handle, `28px` radius and scrim.
+3. **Areas:** Open "Profil", "Projekte", "Erfahrungen" and "Kontakt", then choose "Im Chat fragen". The address stays `/`.
+4. **Long input:** Send an unbreakable word with more than 70 characters. It ends as "Keine passende Quelle" and causes no horizontal scrolling.
+5. **States:** Open `/?zustand=laden`, `/?zustand=keine-quelle` and `/?zustand=fehler`, ask a sample question each time and compare dimensions and colours with [DESIGN.md](../DESIGN.md), sections 6.2 to 6.5. After "Erneut versuchen" the focus is in the input field.
+6. **Keyboard:** Use only Tab, Shift+Tab, Enter, Space and Escape. Tab order on the start view: navigation → sample questions → input field → "Impressum" → "Datenschutz", each with a visible focus ring. Enter on a sample question and on a citation; focus in the panel on the close button, paging with Tab and Enter, Escape returns focus to the trigger. Space on navigation items, submit with Enter. In low bottom sheets Chrome adds the scrollable panel content to the tab order; this is expected browser behaviour.
+7. **Preferences:** A light system colour scheme changes nothing about the dark mode. With emulated `prefers-reduced-motion: reduce` the loading dots stand still.
+8. **Network and storage:** In the network tab all requests go to `127.0.0.1` only (document, stylesheet, script, the two font files and the automatic `/favicon.ico` request, which returns `404`). Chat interactions trigger no requests. Under "Application", Local Storage, Session Storage, cookies, IndexedDB, Cache Storage and service workers stay empty. After a reload the chat history is empty.
+9. **Console:** No errors, warnings or uncaught exceptions.
+
+## 4. Background animation
+
+Checks for the background glows ([DESIGN.md](../DESIGN.md), section 7):
+
+1. In the Chrome developer tools under "Rendering", switch on "Paint flashing". The background layer must not flash. In "Layers" the three glows appear as separate layers.
+2. In "Animations", pause the three animations and set them to `0s` and `38s`. At both points, check the contrast of title, introduction and footer against the background (at least `4.5 : 1`). For a precise check, hide the content (`.frame { visibility: hidden; }`) and measure the brightest background pixel in the text column.
+3. Under "Rendering", emulate `prefers-reduced-motion: reduce` and reload. The glows stand still.
+4. For each size from section 1, open a citation and call `/?zustand=laden`, `/?zustand=keine-quelle` and `/?zustand=fehler`. The background stays the same and the panel is opaque.
+
+## 5. Single-page application and rendering without JavaScript
+
+Checks for the single page at `/`, the pre-rendered HTML and the experience section ([DESIGN.md](../DESIGN.md), sections 1, 8 and 9):
+
+1. After `bun run build`, check that profile, projects, experience and contact are text inside the mount point of `dist/index.html`.
+2. Check that `/profil` or `/erfahrungen` return `404` from `bun run preview`.
+3. For each size from section 1 (additionally `320 × 820`): tab through the navigation, select every item with Enter or Space and check the address and the history length after every switch. Under "Erfahrungen", select a skill and then "Alle" again.
+4. In the chat, ask a sample question, open a citation and close it with Escape, send a free question without a source, and check `/?zustand=fehler` with "Erneut versuchen".
+5. In the Chrome developer tools under "Settings" → "Debugger", disable JavaScript and reload. All areas are stacked, the address stays `/`, the note about the chat is visible, and the network tab shows only the document, the stylesheet and the two font files.
+
+## 6. Fonts and title gradient
+
+Checks for Outfit, Geist Mono and the title gradient ([DESIGN.md](../DESIGN.md), section 3):
+
+1. After `bun run build`, `dist/` contains `Outfit-<hash>.woff2` and `GeistMono-<hash>.woff2`, and the stylesheet contains no `data:font` URL.
+2. Filter the network tab by "Font" and reload: exactly the two files from the project's own server. Under "Elements" → "Computed" → "Rendered Fonts", check "Outfit" for title and introduction and "Geist Mono" for a label.
+3. For each size from section 1 and at `200 %` zoom, look at the title. In the console run `document.querySelector(".hero h1").innerHTML = 'Frag <span class="spec">Jägy Öüß</span>, was du wissen möchtest: Größe, Typ, Übung, Äpfel.'` and check that umlaut dots and descenders are not clipped.
+4. Under "Network", choose the throttling "Slow 3G", disable the cache and reload. The title must not wrap, and introduction and sample questions must not jump when the fonts arrive. In "Performance", "Layout Shifts" shows only the navigation capsule.
+5. The fallback font is adjusted for Arial and metric-compatible fonts. On devices without such a font, for example many Android devices, the rest of the stack applies without adjustment.
+6. `bun run test:e2e` checks font requests, rendered fonts, the gradient word and the position when the font switches on all four target sizes automatically ([Tests.md](./Tests.md), section 4).
+
+## 7. Start view according to the design
+
+Checks for the start view ([DESIGN.md](../DESIGN.md), section 4, start view, and section 5):
+
+1. For each size from section 1, put the start view next to the design image: pills, title, subtitle and sample questions are centred, and nothing sits above the input field.
+2. In the console run `document.querySelectorAll(".hero .pill")[1].remove()`. On desktop and tablet the title stays in place, and the remaining pill is centred.
+3. Click into the field, type, move with the arrow keys and enter a long text. The gradient cursor always sits at the insertion point, also at the right edge. Select with Shift and an arrow key: the cursor disappears. With emulated `forced-colors: active` the native cursor applies.
+4. Tab to "Impressum" and "Datenschutz": underlined with a focus ring. Hover with the mouse: underlined. Otherwise not underlined.
+5. Open `?zustand=laden` and choose a sample question: the send button is faded. Without the parameter, after an answer and with an empty field: a light circle.
+
+`bun run test:e2e` checks the measurable points of this section on all four target sizes (group "Startansicht" and the test for `?zustand=laden`, see [Tests.md](./Tests.md), section 4). The visual comparison with the design images remains a manual task.
+
+## 8. Qdrant infrastructure
+
+Checks for Qdrant as an internal service, the backend connection and local data storage ([Configuration.md](./Configuration.md), section 10). Requires Docker Engine 28 or later with the Compose plugin and a local `.env` with a randomly generated key.
+
+1. Run the steps from [Configuration.md](./Configuration.md), section 10.5.
+2. `docker port its-me-qdrant-1` prints nothing, and `curl -m 3 http://127.0.0.1:6333/` fails. From a container outside the network `qdrant-intern`, the name `qdrant` cannot be resolved.
+3. With the wrong key, the backend reports `nicht-autorisiert`; without `QDRANT_URL`, it ends with exit code `2`.
+4. Create test files with a unique, fictional content under `data/` and a `*.jsonl` file elsewhere. `git status` does not show them, and `git check-ignore -v <path>` names the rule.
+5. Delete `dist/`, run `bun run build` and search `dist/` for the content of the test files and the key: no match. Then delete the test files.
+6. Check in `.github/workflows/ci.yml` that no step uploads artefacts. `bun test ./tests/infrastructure.test.ts` enforces this.
+
+## 9. CV data import
+
+Checks for the JSONL template, the server-side import and the name for the start page title ([CVData.md](./CVData.md)). Use fictional data only.
+
+1. Run `bun test ./server` and `bun test ./tests/cvData.test.ts`.
+2. Run `docker compose run --rm backend` without `CV_DIR`: the first line names the template and "Alex Beispiel".
+3. Copy the template as `cv.jsonl` into a directory outside the working tree, enter a display name with `"publish": {"displayName": true}` and start `CV_DIR=<directory> docker compose run --rm backend`: the first line names the display name. Without the approval, "Alex Beispiel" appears again.
+4. Make one line of the copy incomplete: exit code `3`, a message with line and field and without content, no message about the title and no connection check.
+5. Mark every value except the display name with a unique fictional marker and search the output and the Qdrant log (`docker compose logs qdrant`) for the marker, the path and the key: no match.
+6. Delete `dist/`, run `bun run build` and search `dist/` for the content of the copy: no match. Then delete the copy.
+
+## 10. Limits of the manual acceptance
+
+- Smartphone and tablet sizes are emulated in Chrome. A spot check on real devices (Safari on iOS and iPadOS, Chrome on Android), with real iPadOS split-screen sizes and with screen readers complements the emulation.
+- The browser E2E tests run in Chromium only; Firefox and Safari need a manual check.
+- The CI jobs can be reproduced locally with the same images ([Configuration.md](./Configuration.md), section 7); the run on GitHub Actions follows with the next push.

@@ -1,65 +1,69 @@
 # AGENTS.md
 
-Arbeitsanweisungen für Agents im Repository **Its me**.
+Working instructions for agents in the **Its me** repository.
 
-## 1. Projektkontext
+## 1. Project context
 
-**Its me** ist eine klonbare, neutrale Vorlage für eine persönliche Website mit interaktivem Lebenslauf, etwa für Bewerbungen und Präsentationen, mit einer eigenständig gestalteten Chat-Oberfläche als Startseite. Der sichtbare Name der Website lautet „Its me!“. In der ersten Ausbaustufe wird die Oberfläche als statischer, klickbarer Prototyp mit ausschließlich fiktiven Beispieldaten (Demo-Fragen, Demo-Antworten und Demo-Quellenkarten) umgesetzt. Sie ist eine Single-Page-Anwendung mit der einzigen Seiten-URL `/`, deren Startseite der Build vorrendert. Ein echtes RAG-Backend (mit echten Nutzerdaten ausschließlich lokal außerhalb von Git), DSGVO-Prüfungen für echte Nutzerdaten und die konkrete CIS-Auswahl für das spätere Produktivhosting folgen in einer späteren Ausbaustufe. Vorbereitet sind bisher nur die Infrastruktur und das Einlesen der Lebenslaufdaten: Qdrant als interner Dienst ohne veröffentlichten Port mit leerer Wissensbasis, eine Verbindungsprüfung des Backends unter `server/` und ein serverseitiger Import der Lebenslaufdaten aus einer eigenen JSONL-Datei außerhalb des Git-Arbeitsbaums oder der fiktiven Vorlage. Öffentlich geht aus den Lebenslaufdaten nur ein ausdrücklich freigegebener Anzeigename für den Titel der Startseite hervor.
+**Its me** is a neutral, cloneable template for a personal website with an interactive CV, for example for job applications and presentations, with an independently designed chat interface as the start page. The visible name of the website is "Its me!". In the first stage, the interface is built as a static, clickable prototype with fictional sample data only (demo questions, demo answers and demo source cards). It is a single-page application with the single page URL `/`, whose start page is pre-rendered by the build. A real RAG backend (with real user data kept locally outside Git only), GDPR checks for real user data and the concrete CIS selection for later production hosting follow in a later stage. So far only the infrastructure and the reading of the CV data are prepared: Qdrant as an internal service without a published port and with an empty knowledge base, a connection check in the backend under `server/`, and a server-side import of the CV data from your own JSONL file outside the Git working tree or from the fictional template. The only public value derived from the CV data is an explicitly approved display name for the start page title.
 
-Verbindliche Ausgangsdokumente im Repository:
-- [README.md](./README.md) – Einstieg, lokale Befehle und Vorschau-Ablauf
-- [DESIGN.md](./DESIGN.md) – Verbindliche Gestaltungs-, Farb-, Typografie- und Layoutvorgaben einschließlich der Chat-Zustände, der Erfahrungen und der Darstellung ohne JavaScript
-- [GUIDELINES.md](./GUIDELINES.md) – Verbindliche Entwicklungs-, Stil- und Inhaltsregeln
-- [docs/Konfiguration.md](./docs/Konfiguration.md) – Details zu Bun, Vorrendern, Indexierung, TypeScript, Vercel und GitHub Actions
-- [docs/Tests.md](./docs/Tests.md) – Teststufen, Abdeckung je Bereich mit Schwellen und Istwerten, Browser-E2E, Messgrenzen, Ausnahmen und fehlende Tests
-- [docs/Lebenslaufdaten.md](./docs/Lebenslaufdaten.md) – Format der JSONL-Vorlage mit Pflichtfeldern und Typen, Ablage der eigenen Datei, Freigabe des Anzeigenamens, Prüfung und Schutz der Daten
+Binding source documents in the repository:
+- [README.md](./README.md) – Overview, quick start, checks and build, setting up your own clone
+- [DESIGN.md](./DESIGN.md) – Binding design, colour, typography and layout rules, including the chat states, the experience section and rendering without JavaScript
+- [GUIDELINES.md](./GUIDELINES.md) – Binding development, style and content rules
+- [docs/Configuration.md](./docs/Configuration.md) – Details on Bun, pre-rendering, indexing, TypeScript, Vercel, GitHub Actions, backend and Qdrant
+- [docs/Tests.md](./docs/Tests.md) – Test levels, coverage per area with thresholds and actual values, browser E2E, measurement limits, exceptions and missing tests
+- [docs/CVData.md](./docs/CVData.md) – Format of the JSONL template with required fields and types, storage of your own file, display name approval, validation and protection of the data
+- [docs/Acceptance.md](./docs/Acceptance.md) – Reusable manual acceptance steps
 
-## 2. Tech-Stack und Konfiguration
+## 2. Tech stack and configuration
 
-Belegter Stand laut `package.json`, `tsconfig.json`, `vercel.json` und `.github/workflows/ci.yml`:
-- **Laufzeit / Paketmanager / Bundler:** Bun `1.4.5` (`packageManager: "bun@1.4.5"`)
-- **UI-Bibliothek:** React `19.3.1` und ReactDOM `19.3.1`
-- **Sprache:** TypeScript `6.0.3` mit `"strict": true` und `"noEmit": true`
-- **Tests:** `bun test` mit Happy DOM für Unit- und Komponententests, Istanbul für die getrennte Abdeckung von Frontend und Backend, Playwright `1.65.2` mit Chromium für die Browser-E2E
-- **Statischer Build:** `bun build` bündelt nach `dist/`, danach rendert `scripts/prerender.mjs` die Startseite mit `react-dom/server` in `dist/index.html` vor und lässt das Stylesheet auf die vorgeladenen Schriftdateien verweisen. Im Browser übernimmt `hydrateRoot` das HTML.
-- **Vorschau-Deployment:** Statischer Build nach `dist/` für geschützte Vercel Previews; Produktionsbuilds auf Vercel werden über `ignoreCommand` übersprungen.
-- **Backend-Infrastruktur:** `compose.yaml` mit Qdrant `v1.20.3` als internem Dienst ohne veröffentlichten Port und dem Backend im Image `oven/bun:1.4.5-slim`, Docker Engine ab 28 mit Compose-Plugin. Das Backend nutzt nur Bun-eigene Schnittstellen, es gibt kein Qdrant-Paket. Details in [docs/Konfiguration.md](./docs/Konfiguration.md), Abschnitt 10.
+Verified state according to `package.json`, `tsconfig.json`, `vercel.json`, `compose.yaml` and `.github/workflows/ci.yml`:
+- **Runtime / package manager / bundler:** Bun `1.4.5` (`packageManager: "bun@1.4.5"`)
+- **UI library:** React `19.3.1` and ReactDOM `19.3.1`
+- **Language:** TypeScript `6.0.3` with `"strict": true` and `"noEmit": true`
+- **Tests:** `bun test` with Happy DOM for unit and component tests, Istanbul for separate frontend and backend coverage, Playwright `1.65.2` with Chromium for the browser E2E tests
+- **Static build:** `bun build` bundles into `dist/`, then `scripts/prerender.mjs` pre-renders the start page with `react-dom/server` into `dist/index.html` and points the stylesheet at the preloaded font files. In the browser, `hydrateRoot` takes over the HTML.
+- **Preview deployment:** Static build into `dist/` for protected Vercel previews; production builds on Vercel are skipped via `ignoreCommand`.
+- **Backend infrastructure:** `compose.yaml` with Qdrant `v1.20.3` as an internal service without a published port and the backend in the image `oven/bun:1.4.5-slim`, Docker Engine 28 or later with the Compose plugin. The backend uses Bun's built-in APIs only; there is no Qdrant package. Details in [docs/Configuration.md](./docs/Configuration.md), section 10.
 
-## 3. Verzeichnisstruktur und Grenzen
+## 3. Directory structure and boundaries
 
-Aktuelle Struktur im Repository:
-- `index.html` – HTML-Einstiegspunkt (`lang="de"`, `noindex, nofollow`, bindet `src/styles.css` und `src/main.tsx` ein)
-- `src/` – TypeScript-/React-Quellcode: Einstieg `src/main.tsx`, Vorrendern `src/staticPage.tsx`, Oberfläche `src/App.tsx` und `src/components/`, Chat-Logik `src/chat.ts`, Beispieldaten `src/demoData.ts`, Inhalte der Erfahrungen `src/experience.ts`, Stylesheet `src/styles.css`
-- `fonts/` – Lokal ausgelieferte Schriftdateien (`Outfit.woff2`, `GeistMono.woff2`) mit ihren OFL-Lizenztexten
-- `tests/` – Unit- und Komponententests und gemeinsame Test-Hilfen (`tests/dom.ts`)
-- `e2e/` – Browser-E2E mit Playwright (`e2e/nutzerwege.spec.ts`, Isolation und Hilfen in `e2e/fixtures.ts`), Konfiguration in `playwright.config.ts`
-- `server/` – Backend-Code und seine Tests (`*.test.*`): Konfiguration `server/config.ts`, Verbindungsprüfung zu Qdrant `server/qdrant.ts`, Format und Prüfung der Lebenslaufdaten `server/cv.ts`, Laden `server/cvFile.ts`, Name für den Titel der Startseite `server/startPage.ts`, fiktive Vorlage `server/examples/cv.example.jsonl` (einzige versionierte JSONL-Datei), Start `server/start.ts` und `server/main.ts`, Integrationstests `server/qdrant.integration.test.ts` und `server/cv.integration.test.ts`. Gemessen in der getrennten Backend-Abdeckung
-- `compose.yaml`, `.env.example` – Qdrant und Backend im internen Netz, Vorlage der lokalen Serverkonfiguration mit fiktiven Werten
-- `.vercelignore` – Schließt lokale Serverkonfiguration und lokale Daten vom Hochladen aus
-- `scripts/` – Build- und Prüfskripte (`scripts/prerender.mjs` für das Vorrendern und die Verweise auf die Schriftdateien, `scripts/check-coverage.mjs` für die Bun-eigene Abdeckung, `scripts/measure-coverage.mjs` mit `scripts/coverage-config.mjs` und `scripts/coverage-preload.mjs` für die getrennte Abdeckung je Bereich, `scripts/serve-dist.mjs` für die lokale Auslieferung des Builds)
-- `docs/` – Technische Dokumentation und Konfigurationsbeschreibungen
-- `.github/workflows/ci.yml` – GitHub-Actions-CI-Workflow
-- `dist/`, `coverage/`, `test-results/`, `node_modules/`, `.vercel/` – Generierte bzw. lokale Verzeichnisse (in `.gitignore` ausgeschlossen)
-- `.env`, `data/` – Lokale Serverkonfiguration und lokale Daten wie reale Quelldateien, Exporte und Snapshots (in `.gitignore` und `.vercelignore` ausgeschlossen). Die eigene Lebenslaufdatei liegt außerhalb des Arbeitsbaums (`CV_FILE` bzw. `CV_DIR`), für die Entwicklung optional unter `data/cv.jsonl`. Der Qdrant-Datenspeicher liegt in Docker-Volumes außerhalb des Arbeitsbaums
+Current structure of the repository:
+- `index.html` – HTML entry point (`lang="de"`, `noindex, nofollow`, includes `src/styles.css` and `src/main.tsx`)
+- `src/` – TypeScript/React source code: entry `src/main.tsx`, pre-rendering `src/staticPage.tsx`, interface `src/App.tsx` and `src/components/`, chat logic `src/chat.ts`, sample data `src/demoData.ts`, experience content `src/experience.ts`, stylesheet `src/styles.css`
+- `fonts/` – Locally served font files (`Outfit.woff2`, `GeistMono.woff2`) with their OFL licence texts
+- `tests/` – Unit and component tests and shared test helpers (`tests/dom.ts`)
+- `e2e/` – Browser E2E tests with Playwright (`e2e/nutzerwege.spec.ts`, isolation and helpers in `e2e/fixtures.ts`), configuration in `playwright.config.ts`
+- `server/` – Backend code and its tests (`*.test.*`): configuration `server/config.ts`, Qdrant connection check `server/qdrant.ts`, format and validation of the CV data `server/cv.ts`, loading `server/cvFile.ts`, name for the start page title `server/startPage.ts`, fictional template `server/examples/cv.example.jsonl` (the only versioned JSONL file), start `server/start.ts` and `server/main.ts`, integration tests `server/qdrant.integration.test.ts` and `server/cv.integration.test.ts`. Measured in the separate backend coverage
+- `compose.yaml`, `.env.example` – Qdrant and backend in the internal network, template of the local server configuration with fictional values
+- `.vercelignore` – Excludes local server configuration and local data from uploads
+- `scripts/` – Build and check scripts (`scripts/prerender.mjs` for pre-rendering and the font file references, `scripts/check-coverage.mjs` for Bun's own coverage, `scripts/measure-coverage.mjs` with `scripts/coverage-config.mjs` and `scripts/coverage-preload.mjs` for the separate coverage per area, `scripts/serve-dist.mjs` for serving the build locally)
+- `docs/` – Technical documentation and configuration descriptions, local README badges under `docs/badges/`
+- `.github/workflows/ci.yml` – GitHub Actions CI workflow
+- `dist/`, `coverage/`, `test-results/`, `node_modules/`, `.vercel/` – Generated or local directories (excluded in `.gitignore`)
+- `.env`, `data/` – Local server configuration and local data such as real source files, exports and snapshots (excluded in `.gitignore` and `.vercelignore`). Your own CV file lives outside the working tree (`CV_FILE` or `CV_DIR`), optionally under `data/cv.jsonl` for development. The Qdrant data store lives in Docker volumes outside the working tree
+- `tmp/` – Only allowed location for temporary files inside the working tree (`/tmp/` in `.gitignore` and `.vercelignore`); never committed
 
-Regeln für Änderungen:
-- Anwendungslogik und Komponenten gehören unter `src/`.
-- Statische Schriftarten zur lokalen Auslieferung gehören unter `fonts/` (bzw. `public/fonts/`, je nach Bundler-Konfiguration) und dürfen nicht von externen Font-CDNs geladen werden.
-- Keine Zugangsdaten, API-Schlüssel oder privaten Konfigurationswerte im Repository ablegen. Lokale Werte gehören in `.env`, reale Daten nach `data/` oder außerhalb des Arbeitsbaums.
-- Die Vorlage bleibt neutral: keine persönlichen Namen, echten Lebenslaufinhalte, privaten Kontaktdaten oder maschinenspezifischen Pfade in Dokumentation, Standardkonfiguration, sichtbaren Texten, Beispieldaten und Tests. Beispiele sind fiktiv, Repository-Adressen stehen als Platzhalter (zum Beispiel `<owner>/Its_me`).
+Rules for changes:
+- Application logic and components belong under `src/`.
+- Static fonts for local delivery belong under `fonts/` (or `public/fonts/`, depending on the bundler configuration) and must not be loaded from external font CDNs.
+- Never store credentials, API keys or private configuration values in the repository. Local values belong in `.env`, real data in `data/` or outside the working tree.
+- Put generated artefacts and temporary files outside the repository. If a temporary folder inside the working tree is unavoidable, use only `tmp/` at the repository root and confirm with `git check-ignore tmp/<file>` that it is ignored.
+- The template stays neutral: no personal names, account names, real CV content, private contact details or machine-specific paths in documentation, default configuration, visible texts, sample data and tests. Examples are fictional; repository addresses are placeholders (for example `<owner>/its-me`).
+- Language: repository documentation, code comments, test comments, CSS comments and TypeDoc are written in English. Visible website texts stay German until a language selection exists.
 
-## 4. Verbindliche Arbeitsregeln
+## 4. Binding working rules
 
-1. **Vor Änderungen lesen:** Vor jeder Code- oder Konfigurationsänderung `AGENTS.md`, `GUIDELINES.md`, `DESIGN.md` und die betroffenen Dateien vollständig prüfen.
-2. **Kein unangeforderter Scope:** Nur das umsetzen, was zur jeweiligen Aufgabe gehört. Keine produktive Backend-Anbindung oder echte Datenspeicherung einbauen, solange nur der statische Prototyp beauftragt ist.
-3. **Mobile, Tablet und Desktop prüfen:** Änderungen an der Oberfläche müssen für Smartphone (`390 × 844`), Tablet Hochformat (`820 × 1180`), Tablet Querformat (`1180 × 820`) und Desktop (`1440 × 900`) funktionieren.
-4. **Reines Dark-Mode-Design:** In der ersten Ausbaustufe gibt es ausschließlich Dark Mode und keine Anmeldung oder Kopfzeilen-Elemente links. Details stehen in [DESIGN.md](./DESIGN.md).
-5. **Konfigurationsänderungen dokumentieren:** Änderungen an Skripten, Compiler-Optionen, CI-Workflows oder Vercel-Einstellungen zeitgleich in [docs/Konfiguration.md](./docs/Konfiguration.md) nachziehen.
-6. **Tests mitpflegen (dauerhaft):** Bei jeder Funktionsänderung und jeder Fehlerkorrektur die Tests im selben Commit mitpflegen. Eine Fehlerkorrektur bekommt einen Test, der ohne sie scheitert. Die Fehlerursache beheben, statt Tests, Schwellen oder Ausnahmen aufzuweichen. Auf dem finalen Stand die vollständigen relevanten Prüfungen aus Abschnitt 5 erneut ausführen. Details in [docs/Tests.md](./docs/Tests.md), Abschnitt 7.
+1. **Read before changing:** Before every code or configuration change, read `AGENTS.md`, `GUIDELINES.md`, `DESIGN.md` and the affected files completely.
+2. **No unrequested scope:** Implement only what belongs to the task at hand. Do not build a productive backend connection or real data storage while only the static prototype is requested.
+3. **Check mobile, tablet and desktop:** Interface changes must work on smartphone (`390 × 844`), tablet portrait (`820 × 1180`), tablet landscape (`1180 × 820`) and desktop (`1440 × 900`).
+4. **Dark mode only:** In the first stage there is only dark mode and no login or header elements on the left. Details are in [DESIGN.md](./DESIGN.md).
+5. **Document configuration changes:** Update [docs/Configuration.md](./docs/Configuration.md) at the same time as any change to scripts, compiler options, CI workflows or Vercel settings.
+6. **Maintain tests (permanently):** With every functional change and every bug fix, update the tests in the same commit. A bug fix gets a test that fails without it. Fix the root cause instead of weakening tests, thresholds or exceptions. Run the complete relevant checks from section 5 again on the final state. Details in [docs/Tests.md](./docs/Tests.md), section 7.
 
-## 5. Verifikation vor Abschluss
+## 5. Verification before completion
 
-Vor dem Abschluss einer Aufgabe diese Befehle im Repository ausführen.
+Run these commands in the repository before completing a task.
 
 ```sh
 bun ci
@@ -70,31 +74,32 @@ bun run coverage
 bun run build
 ```
 
-Bei Änderungen an der Oberfläche zusätzlich `bun run test:e2e` ausführen (Browser-E2E auf allen vier Zielgrößen) und den lokalen Entwicklungsserver (`bun run dev` unter `http://127.0.0.1:4173`) oder den statischen Build (`bun run preview` unter `http://127.0.0.1:4174`) im Browser auf Smartphone-, Tablet- und Desktop-Breite prüfen.
+For interface changes, also run `bun run test:e2e` (browser E2E on all four target sizes) and check the local development server (`bun run dev` at `http://127.0.0.1:4173`) or the static build (`bun run preview` at `http://127.0.0.1:4174`) in the browser at smartphone, tablet and desktop widths.
 
-Bei Änderungen an Backend oder Infrastruktur zusätzlich die Integration mit einer leeren Qdrant-Instanz im internen Netz ausführen ([docs/Konfiguration.md](./docs/Konfiguration.md), Abschnitt 10.5):
+For backend or infrastructure changes, also run the integration tests against an empty Qdrant instance in the internal network ([docs/Configuration.md](./docs/Configuration.md), section 10.5):
 
 ```sh
 docker compose up -d --wait qdrant
 docker compose run --rm backend bun test ./server
 ```
 
-## 6. Verbot von Planungsreferenzen in Projektinhalten
+## 6. No planning references in project content
 
-In **allen** Inhalten dieses Repositories sind Verweise auf Tickets, Epics, Initiativen, Meilensteine oder sonstige interne Planungsnummern untersagt. Das gilt für:
-- Markdown-Dokumente (`README.md`, `AGENTS.md`, `GUIDELINES.md`, `DESIGN.md`, `docs/`)
-- Quellcode, Kommentare und Typdokumentation
-- Tests, Testbeschreibungen und Fehlermeldungen
-- UI-Texte und Beispieldaten
-- Commit-Nachrichten, Branch-Namen und Pull-Request-Texte
+References to tickets, epics, initiatives, milestones or other internal planning numbers are forbidden in **all** content of this repository. This applies to:
+- Markdown documents (`README.md`, `AGENTS.md`, `GUIDELINES.md`, `DESIGN.md`, `docs/`)
+- Source code, comments and type documentation
+- Tests, test descriptions and error messages
+- UI texts and sample data
+- Commit messages, branch names and pull request texts
 
-Beschreibe Verhalten, Regeln und Begründungen immer direkt und aus sich heraus verständlich, ohne auf interne Planungssysteme zu verweisen.
+Always describe behaviour, rules and reasons directly and self-explanatorily, without referring to internal planning systems.
 
-## 7. Offene Punkte (Stand: Prototyp-Phase)
+## 7. Open points (prototype phase)
 
-Folgende Themen sind noch nicht abschließend festgelegt und dürfen nicht eigenmächtig als gelöst angenommen werden:
-- Endgültige Formulierung des Seitentitels (die aktuelle Überschrift, der Dokumenttitel und die Beschreibung sind vorläufig)
-- Freigabe zur Indexierung: Bis zur Freigabe durch den Seitenverantwortlichen bleibt `noindex, nofollow` gesetzt
-- Freigegebene persönliche Angaben für Profil, Stationen, Arbeitsproben und Kontakt
-- Ausarbeitung der Datenschutzseite
-- Konkrete Auswahl der freigegebenen RAG-Datenquellen, DSGVO-Prüfung (inkl. Datenflüsse und Speicherdauer) und CIS-Vorgaben für das spätere Produktivhosting
+The following topics are not finally decided yet and must not be assumed as resolved on your own:
+- Final wording of the page title (the current heading, document title and description are provisional)
+- Approval for indexing: `noindex, nofollow` stays set until the person responsible for the site approves indexing
+- Approved personal details for profile, career stations, work samples and contact
+- Elaboration of the privacy page
+- Concrete selection of the approved RAG data sources, GDPR review (including data flows and retention) and CIS requirements for later production hosting
+- Language selection for the website (German and English)

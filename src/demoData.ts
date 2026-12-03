@@ -1,4 +1,4 @@
-/** Eine freigegebene Demo-Quelle, auf die sich eine Demo-Antwort stützt. */
+/** An approved demo source that a demo answer is based on. */
 export interface DemoSource {
   id: string;
   category: string;
@@ -8,8 +8,8 @@ export interface DemoSource {
 }
 
 /**
- * Eine vorbereitete Demo-Antwort. Zitatmarker wie `[1]` in den Absätzen
- * verweisen auf die Quelle an derselben Position in `sources`.
+ * A prepared demo answer. Citation markers such as `[1]` in the paragraphs
+ * refer to the source at the same position in `sources`.
  */
 export interface DemoAnswer {
   id: string;
@@ -21,7 +21,7 @@ export interface DemoAnswer {
 }
 
 export type SectionId = "profil" | "projekte" | "kontakt";
-/** Ansichten der Startseite. Alle liegen auf derselben Seite unter `/`; die Navigation wechselt nur die sichtbare Ansicht. */
+/** Views of the start page. All of them live on the same page at `/`; the navigation only switches the visible view. */
 export type ViewId = "chat" | SectionId | "erfahrungen";
 
 export interface NavItem {
@@ -29,7 +29,7 @@ export interface NavItem {
   label: string;
 }
 
-/** Inhalt eines Navigationsbereichs neben dem Chat. */
+/** Content of a navigation section next to the chat. */
 export interface SectionContent {
   id: SectionId;
   eyebrow: string;
@@ -40,14 +40,14 @@ export interface SectionContent {
 }
 
 /**
- * Fragen, Antworten und Quellen stammen aus den Beispieldaten in dieser Datei. Die Startansicht zeigt das als Pille
- * „Demo · Beispieldaten“ an; mit echten Daten auf `false` setzen, dann entfällt die Pille.
+ * Questions, answers and sources come from the sample data in this file. The landing view shows this as the
+ * "Demo · Beispieldaten" pill; set this to `false` with real data and the pill disappears.
  */
 export const USES_DEMO_DATA = true;
 
 /**
- * Fiktiver Beispielname aus der Vorlage der Lebenslaufdaten (`server/examples/cv.example.jsonl`). Die Seite nennt ihn
- * immer zusammen mit dem Hinweis, dass es ein Beispiel ist. Einen eigenen Namen zeigt sie erst, wenn er freigegeben ist.
+ * Fictional example name from the CV data template (`server/examples/cv.example.jsonl`). The page always mentions it
+ * together with the note that it is an example. It shows a real name only once that name is approved.
  */
 export const EXAMPLE_NAME = "Alex Beispiel";
 
@@ -144,7 +144,7 @@ const CONTACT: DemoSource = {
   ],
 };
 
-/** Alle Demo-Antworten; die ersten drei erscheinen als Beispielfragen auf der Startseite. */
+/** All demo answers; the first three appear as sample questions on the start page. */
 export const DEMO_ANSWERS: DemoAnswer[] = [
   {
     id: "profil",

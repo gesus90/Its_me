@@ -1,9 +1,9 @@
 import type { QdrantConfig } from "./config";
 
-/** Art eines Fehlers bei der Verbindungsprüfung, damit Protokolle und Tests den Ausfall eindeutig zuordnen. */
+/** Kind of failure in the connection check, so that logs and tests can attribute the outage unambiguously. */
 export type QdrantFailure = "nicht-erreichbar" | "zeitueberschreitung" | "nicht-autorisiert" | "fehlerhafte-antwort";
 
-/** Ergebnis der Verbindungsprüfung. Meldungen nennen Adresse und Ursache, nie den API-Schlüssel. */
+/** Result of the connection check. Messages name the URL and the cause, never the API key. */
 export type QdrantStatus =
   | { ok: true; url: string; version: string; collections: number }
   | { ok: false; url: string; reason: QdrantFailure; message: string };
@@ -12,8 +12,8 @@ type Failure = { ok: false; reason: QdrantFailure; message: string };
 type Outcome = { ok: true; body: unknown } | Failure;
 
 /**
- * Prüft, ob der konfigurierte Qdrant-Dienst erreichbar ist und den Schlüssel annimmt. Die Prüfung liest nur: `GET /`
- * liefert die Version, `GET /collections` die Zahl der Collections. Sie legt nichts an und ändert nichts.
+ * Checks whether the configured Qdrant service is reachable and accepts the key. The check only reads: `GET /`
+ * returns the version, `GET /collections` the number of collections. It creates nothing and changes nothing.
  */
 export async function checkQdrant(config: QdrantConfig): Promise<QdrantStatus> {
   const info = await getJson(config, "/");
@@ -50,7 +50,7 @@ async function getJson(config: QdrantConfig, path: string): Promise<Outcome> {
   try {
     return { ok: true, body: await response.json() };
   } catch (error) {
-    // Die Höchstdauer gilt auch für den Inhalt der Antwort, nicht nur für den Verbindungsaufbau.
+    // The maximum duration also covers the response body, not just establishing the connection.
     if (isTimeout(error)) return timeout(config, path);
     return { ok: false, reason: "fehlerhafte-antwort", message: `Qdrant unter ${config.url} liefert auf ${path} kein JSON.` };
   }
@@ -72,12 +72,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/** Version aus `GET /`, wenn die Antwort von Qdrant stammt. */
+/** Version from `GET /` if the response comes from Qdrant. */
 function readVersion(body: unknown): string | null {
   return isRecord(body) && typeof body.title === "string" && /qdrant/i.test(body.title) && typeof body.version === "string" ? body.version : null;
 }
 
-/** Zahl der Collections aus `GET /collections`. */
+/** Number of collections from `GET /collections`. */
 function readCollectionCount(body: unknown): number | null {
   return isRecord(body) && isRecord(body.result) && Array.isArray(body.result.collections) ? body.result.collections.length : null;
 }

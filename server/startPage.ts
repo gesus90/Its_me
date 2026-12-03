@@ -1,18 +1,18 @@
 import type { CvLoad } from "./cvFile";
 
-/** Fiktiver Name aus der Vorlage. Er erscheint, solange kein Anzeigename ausdrücklich zur Veröffentlichung freigegeben ist. */
+/** Fictional name from the template. It appears as long as no display name is explicitly approved for publication. */
 export const EXAMPLE_DISPLAY_NAME = "Alex Beispiel";
 
-/** Name für den Titel der Startseite und ob es der Beispielname ist. Weitere Felder des Lebenslaufs enthält er nicht. */
+/** Name for the title of the start page and whether it is the example name. It contains no other CV fields. */
 export interface StartPageName {
   displayName: string;
   example: boolean;
 }
 
 /**
- * Einzige öffentliche Angabe aus den Lebenslaufdaten: der Anzeigename für den Titel der Startseite. Aus der eigenen
- * Datei kommt er nur mit `publish.displayName: true` und einem Anzeigenamen; sonst und mit der Vorlage gilt der
- * Beispielname. Name, Stationen, Fähigkeiten, Projekte und FAQ bleiben intern.
+ * The only public value from the CV data: the display name for the title of the start page. From your own file it
+ * comes only with `publish.displayName: true` and a display name; otherwise, and with the template, the example name
+ * applies. Name, stations, skills, projects and FAQ stay internal.
  */
 export function startPageName(load: Extract<CvLoad, { ok: true }>): StartPageName {
   const { displayName, publish } = load.cv.profile;

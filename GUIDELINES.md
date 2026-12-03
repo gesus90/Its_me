@@ -1,73 +1,75 @@
 # GUIDELINES.md
 
-Einheitliche Entwicklungs-, Stil- und Dokumentationsrichtlinien für **Its me**.
+Uniform development, style and documentation guidelines for **Its me**.
 
-## 1. Allgemeine Grundsätze
+## 1. General principles
 
-- **Klarheit vor Kürze:** Code und Dokumentation müssen für Menschen leicht lesbar und für Werkzeuge eindeutig prüfbar sein.
-- **Kleine, fokussierte Einheiten:** Funktionen, Komponenten und Dateien bleiben überschaubar und erfüllen genau eine Aufgabe.
-- **Keine versteckten Seiteneffekte:** Im Prototyp werden ausschließlich lokale Beispieldaten verwendet; es finden keine unerwarteten Netzwerkaufrufe, kein Tracking und keine persistente Speicherung von Chat-Eingaben statt.
-- **Neutrale Vorlage, fiktive Beispiele:** Das Repository ist eine klonbare Vorlage. Texte, Beispieldaten, Tests und Dokumentation bleiben allgemein und fiktiv, damit jede Person die Vorlage klonen und mit eigenen Inhalten füllen kann. Persönliche Namen, echte Lebenslaufinhalte, private Kontaktdaten und maschinenspezifische Pfade gehören nicht ins Repository, Repository-Adressen stehen als Platzhalter (zum Beispiel `<owner>/Its_me`).
-- **Eine Seiten-URL:** Neue Bereiche entstehen als Ansichten derselben Seite unter `/`, nicht als eigene Routen, Hash-Adressen oder weitere HTML-Dokumente. Inhalte, die ohne JavaScript lesbar sein sollen, gehören in das vorgerenderte HTML.
-- **Deutsch in UI und Doku:** Sichtbare Oberflächentexte sowie die Projekt- und Konfigurationsdokumentation werden auf Deutsch verfasst. Technische Bezeichner (Symbole, Dateinamen im Code, CSS-Variablen) folgen den üblichen englischen TypeScript-/Web-Konventionen.
+- **Clarity over brevity:** Code and documentation must be easy to read for people and unambiguous to check for tools.
+- **Small, focused units:** Functions, components and files stay manageable and do exactly one job.
+- **No hidden side effects:** The prototype uses local sample data only; there are no unexpected network calls, no tracking and no persistent storage of chat input.
+- **Neutral template, fictional examples:** The repository is a cloneable template. Texts, sample data, tests and documentation stay generic and fictional so that anyone can clone the template and fill it with their own content. Personal names, account names, real CV content, private contact details and machine-specific paths do not belong in the repository; repository addresses are placeholders (for example `<owner>/its-me`).
+- **One page URL:** New areas are added as views of the same page at `/`, not as separate routes, hash addresses or additional HTML documents. Content that should be readable without JavaScript belongs in the pre-rendered HTML.
+- **German UI, English repository:** Visible interface texts are written in German. Repository documentation (`README.md`, `AGENTS.md`, `GUIDELINES.md`, `DESIGN.md`, `docs/`), code comments, test comments, CSS comments and TypeDoc are written in English. Technical identifiers (symbols, file names in code, CSS variables) follow the usual English TypeScript/web conventions. Quoted interface texts keep their German wording.
 
 ## 2. TypeScript
 
-Die TypeScript-Konfiguration (`tsconfig.json`) erzwingt `"strict": true` und `"noEmit": true` auf Basis von `ES2022` und `react-jsx`.
+The TypeScript configuration (`tsconfig.json`) enforces `"strict": true` and `"noEmit": true` based on `ES2022` and `react-jsx`.
 
-- **Keine impliziten `any`-Typen:** Alle Funktionsparameter, Rückgabewerte komplexerer Funktionen und Datenstrukturen explizit typisieren. `any` vermeiden; wenn Typen unbekannt sind, `unknown` verwenden und sauber eingrenzen.
-- **Null-Sicherheit:** Explizit auf `null` und `undefined` prüfen (wie in `src/main.tsx` beim Prüfen des Root-Elements). Keine ungeprüften `!`-Non-Null-Assertions einsetzen.
-- **Benennung:**
-  - `PascalCase` für React-Komponenten, Interfaces und Type-Aliases
-  - `camelCase` für Variablen, Funktionen und Props
-  - `UPPER_SNAKE_CASE` für feste modulweite Konstanten
-- **Imports:** Externe Pakete zuerst, danach interne Module und Stylesheets. Keine ungenutzten Imports belassen.
+- **No implicit `any` types:** Type all function parameters, the return values of more complex functions and data structures explicitly. Avoid `any`; if types are unknown, use `unknown` and narrow it properly.
+- **Null safety:** Check for `null` and `undefined` explicitly (as `src/main.tsx` does when checking the root element). Do not use unchecked `!` non-null assertions.
+- **Naming:**
+  - `PascalCase` for React components, interfaces and type aliases
+  - `camelCase` for variables, functions and props
+  - `UPPER_SNAKE_CASE` for fixed module-level constants
+- **Imports:** External packages first, then internal modules and stylesheets. Do not leave unused imports.
 
-## 3. React-Komponenten
+## 3. React components
 
-- **Funktionale Komponenten:** Ausschließlich Funktionskomponenten mit klaren, typisierten Props (`interface` oder `type`).
-- **Zustand lokal und nachvollziehbar halten:** Zustand so nah wie möglich an der nutzenden Komponente halten; abgeleitete Werte direkt berechnen statt redundant im State zu speichern.
-- **Semantisches HTML und Barrierefreiheit:**
-  - Korrekte Elemente nutzen (`<header>`, `<nav>`, `<main>`, `<aside>`, `<button>` statt klickbarer `<div>`s).
-  - Sichtbare Fokus-Zustände für Tastaturnavigation erhalten.
-  - Aussagekräftige `aria-label`-Attribute für reine Icon-Schaltflächen (z. B. Senden-Knopf, Schließen-Knopf im Quellenpanel) setzen.
+- **Function components:** Use function components only, with clear, typed props (`interface` or `type`).
+- **Keep state local and traceable:** Keep state as close as possible to the component that uses it; compute derived values directly instead of storing them redundantly in state.
+- **Semantic HTML and accessibility:**
+  - Use the correct elements (`<header>`, `<nav>`, `<main>`, `<aside>`, `<button>` instead of clickable `<div>`s).
+  - Keep visible focus states for keyboard navigation.
+  - Set meaningful `aria-label` attributes on icon-only buttons (for example the send button and the close button in the source panel).
 
-## 4. CSS und Responsivität
+## 4. CSS and responsiveness
 
-- **Container Queries und CSS Custom Properties:** Layout-Anpassungen am Chat- und Kartenraster folgen dem Entwurf mittels Container Queries (`container-type: inline-size`) und zentralen CSS-Variablen (siehe [DESIGN.md](./DESIGN.md)).
-- **Kein externes Nachladen zur Laufzeit:** Schriftarten (`Outfit`, `Geist Mono`) werden aus dem eigenen Build ausgeliefert, nicht über externe CDN-Links. Schriften werden nur über `--font-sans` und `--font-mono` gesetzt (siehe [DESIGN.md](./DESIGN.md), Abschnitt 3).
-- **Nur Dark Mode (erste Ausbaustufe):** Alle Farben über die definierten Dark-Mode-Tokens referenzieren statt feste Hex-Werte über Komponenten zu verstreuen.
+- **Container queries and CSS custom properties:** Layout adjustments of the chat and card grid follow the design using container queries (`container-type: inline-size`) and central CSS variables (see [DESIGN.md](./DESIGN.md)).
+- **No external loading at runtime:** Fonts (`Outfit`, `Geist Mono`) are served from the project's own build, not via external CDN links. Fonts are set only via `--font-sans` and `--font-mono` (see [DESIGN.md](./DESIGN.md), section 3).
+- **Dark mode only (first stage):** Reference all colours via the defined dark mode tokens instead of scattering fixed hex values across components.
 
-## 5. Kommentare und Dokumentation
+## 5. Comments and documentation
 
-- **Warum statt Was:** Inline-Kommentare erklären nicht, *was* der Code tut, sondern *warum* eine bestimmte Entscheidung getroffen wurde (z. B. ein Workaround oder eine bewusste Einschränkung).
-- **TypeDoc für exportierte Schnittstellen:** Exportierte Hilfsfunktionen, Datenmodelle und Komponenten-Props erhalten einen knappen TypeDoc-Kommentar (`/** … */`), wenn ihr Zweck nicht bereits aus dem Namen eindeutig hervorgeht.
-- **Dokumentation aktuell halten:** Jede Änderung an Build-Skripten, Abhängigkeiten, CI-Prüfungen oder Deployment-Regeln muss in [docs/Konfiguration.md](./docs/Konfiguration.md) dokumentiert werden.
+- **Why, not what:** Inline comments do not explain *what* the code does but *why* a particular decision was made (for example a workaround or a deliberate limitation).
+- **TypeDoc for exported interfaces:** Exported helper functions, data models and component props get a short TypeDoc comment (`/** … */`) if their purpose is not already clear from the name.
+- **Keep documentation current:** Every change to build scripts, dependencies, CI checks or deployment rules must be documented in [docs/Configuration.md](./docs/Configuration.md).
+- **Durable documentation only:** The repository contains reusable documentation such as rules, configuration and repeatable test steps ([docs/Acceptance.md](./docs/Acceptance.md)). One-off acceptance reports, measurement logs and other run-specific results are kept outside the repository.
+- **Temporary files:** Generated artefacts and temporary files are created outside the repository. If a temporary folder inside the working tree is unavoidable, use only `tmp/` at the repository root (ignored via `/tmp/`), check it with `git check-ignore`, and never commit its content.
 
-## 6. Qualitätssicherung
+## 6. Quality assurance
 
-Vor jedem Commit die Installation und die Projektprüfungen ausführen.
-1. `bun ci` installiert sauber anhand von `bun.lock`.
-2. `bun run lint` prüft Anwendungs- und Testcode.
-3. `bun run check` führt die TypeScript-Typprüfung aus.
-4. `bun run test:frontend` führt die Unit- und Komponententests aus. `bun run coverage` misst Frontend und Backend getrennt und verlangt je Bereich 100 % für Anweisungen, Verzweigungen, Funktionen und Zeilen.
-5. `bun run build` erzeugt das statische Bundle in `dist/` und rendert die Startseite in `dist/index.html` vor.
-6. Bei Änderungen an der Oberfläche prüft `bun run test:e2e` die wichtigsten Nutzerwege im Browser auf allen vier Zielgrößen. Bei Änderungen an Backend oder Infrastruktur prüft `docker compose run --rm backend bun test ./server` die Integration mit einer leeren Qdrant-Instanz.
-7. Keine generierten Artefakte (`dist/`, `coverage/`, `test-results/`, `node_modules/`, `.vercel/`) und keine lokalen Daten (`.env`, `data/`, JSONL-Dateien, Snapshots, Qdrant-Datenspeicher) werden eingecheckt.
+Run the installation and the project checks before every commit.
+1. `bun ci` installs cleanly from `bun.lock`.
+2. `bun run lint` checks application and test code.
+3. `bun run check` runs the TypeScript type check.
+4. `bun run test:frontend` runs the unit and component tests. `bun run coverage` measures frontend and backend separately and requires 100 % for statements, branches, functions and lines in each area.
+5. `bun run build` creates the static bundle in `dist/` and pre-renders the start page into `dist/index.html`.
+6. For interface changes, `bun run test:e2e` checks the most important user journeys in the browser on all four target sizes. For backend or infrastructure changes, `docker compose run --rm backend bun test ./server` checks the integration with an empty Qdrant instance.
+7. No generated artefacts (`dist/`, `coverage/`, `test-results/`, `node_modules/`, `.vercel/`), no temporary files (`tmp/`) and no local data (`.env`, `data/`, JSONL files, snapshots, Qdrant data store) are committed.
 
-### Tests mitpflegen
+### Maintaining tests
 
-Bei jeder Funktionsänderung und jeder Fehlerkorrektur gilt dauerhaft:
-- Tests im selben Commit mitpflegen. Neue oder geänderte Wege bekommen Tests, eine Fehlerkorrektur bekommt einen Test, der ohne sie scheitert.
-- Die Fehlerursache beheben. Tests, Schwellen und Ausnahmen werden nicht aufgeweicht, um eine Prüfung zu bestehen. Neue Ausnahmen von der Abdeckung brauchen eine Begründung in [docs/Tests.md](./docs/Tests.md).
-- Auf dem finalen Stand die vollständigen relevanten Prüfungen erneut ausführen, auch wenn vorher nur ein Teil geändert wurde.
+With every functional change and every bug fix, the following applies permanently:
+- Update the tests in the same commit. New or changed paths get tests; a bug fix gets a test that fails without it.
+- Fix the root cause. Tests, thresholds and exceptions are not weakened to pass a check. New coverage exceptions need a justification in [docs/Tests.md](./docs/Tests.md).
+- Run the complete relevant checks again on the final state, even if only part of the code was changed before.
 
-## 7. Verbot von Ticket- und Planungsreferenzen
+## 7. No ticket or planning references
 
-Ticketnamen, Ticketnummern, Epic-Bezeichnungen, Meilenstein-IDs und sonstige interne Planungsnummern dürfen **niemals** in der Dokumentation, im Quellcode, in Kommentaren, in Tests, in UI-Texten oder in Commit-Nachrichten auftauchen.
+Ticket names, ticket numbers, epic names, milestone IDs and other internal planning numbers must **never** appear in documentation, source code, comments, tests, UI texts or commit messages.
 
-Beispiele für unzulässige Bezüge:
-- Projekt-Schlüssel mit laufender Nummer (in jeder Schreibweise, mit Bindestrich, Unterstrich oder Leerzeichen)
-- Formulierungen wie „siehe Ticket …“, „gemäß Epic …“ oder „umgesetzt in Arbeitspaket …“
+Examples of forbidden references:
+- Project keys with a running number (in any spelling, with hyphen, underscore or space)
+- Phrases such as "see ticket …", "according to epic …" or "implemented in work package …"
 
-Alle Regeln, Konfigurationen und Architekturentscheidungen werden direkt und eigenständig so beschrieben, dass sie ohne Zugang zu einem Planungssystem vollständig verständlich sind.
+All rules, configurations and architecture decisions are described directly and self-contained so that they are fully understandable without access to a planning system.

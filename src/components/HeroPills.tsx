@@ -1,11 +1,11 @@
 interface HeroPillsProps {
-  /** `true`, solange Fragen, Antworten und Quellen aus Beispieldaten stammen. Mit echten Daten entfällt die Demo-Pille. */
+  /** `true` while questions, answers and sources come from sample data. With real data the demo pill disappears. */
   demo: boolean;
 }
 
 /**
- * Hinweise über dem Titel der Startansicht. Beide Pillen sind gleich gestaltet und stehen mittig; die Demo-Pille lässt
- * sich weglassen, ohne dass sich an der übrigen Startansicht etwas verschiebt.
+ * Notices above the title of the landing view. Both pills share the same styling and are centered; the demo pill can be
+ * omitted without shifting anything else in the landing view.
  */
 export function HeroPills({ demo }: HeroPillsProps) {
   return (

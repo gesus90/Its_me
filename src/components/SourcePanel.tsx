@@ -15,7 +15,7 @@ export function SourcePanel({ sources, index, onSelect, onClose }: SourcePanelPr
   const count = sources.length;
 
   useEffect(() => {
-    // Fokus ins Panel holen und beim Schließen an den Auslöser zurückgeben, damit Tastaturnutzer nicht den Ort verlieren.
+    // Move focus into the panel and return it to the trigger on close so keyboard users do not lose their place.
     const trigger = document.activeElement;
     closeButton.current?.focus();
     return () => {

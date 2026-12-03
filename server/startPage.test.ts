@@ -3,7 +3,7 @@ import type { Cv, Profile } from "./cv";
 import type { CvLoad, CvSource } from "./cvFile";
 import { EXAMPLE_DISPLAY_NAME, startPageName } from "./startPage";
 
-// Fiktiver Bestand. Werte mit „GEHEIM“ dürfen nie in der öffentlichen Angabe stehen.
+// Fictional records. Values marked "GEHEIM" must never appear in the public value.
 const PROFILE: Profile = {
   id: "profil",
   name: "Kim Muster GEHEIM-NAME",

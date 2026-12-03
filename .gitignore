@@ -4,23 +4,27 @@ coverage/
 .vercel/
 test-results/
 
-# Lokale Serverkonfiguration mit Zugangsdaten. Nur die Vorlage mit fiktiven Werten wird eingecheckt.
+# Temporary files belong outside the repository. If a temporary folder in the working tree is unavoidable, only tmp/
+# at the repository root is allowed, and its content is never committed.
+/tmp/
+
+# Local server configuration with credentials. Only the template with fictional values is checked in.
 .env
 .env.*
 !.env.example
 
-# Lokale Daten: reale Quelldateien wie die eigene Lebenslaufdatei, Exporte und Snapshots gehören außerhalb des
-# Arbeitsbaums oder nach data/. Künftige Index- und Embedding-Dateien bleiben ebenfalls lokal.
+# Local data: real source files such as your own CV file, exports and snapshots belong outside the working tree or in
+# data/. Future index and embedding files stay local as well.
 /data/
 *.jsonl
 *.snapshot
 embeddings/
 *.npy
 *.faiss
-# Einzige versionierte JSONL-Datei: die fiktive Vorlage für die Lebenslaufdaten.
+# The only versioned JSONL file: the fictional template for the CV data.
 !/server/examples/cv.example.jsonl
 
-# Standardpfade von Qdrant beim direkten Start im Repository statt über compose.yaml
+# Default Qdrant paths when it is started directly in the repository instead of via compose.yaml
 qdrant_storage/
 /storage/
 /snapshots/

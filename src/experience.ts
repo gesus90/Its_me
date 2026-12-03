@@ -1,26 +1,26 @@
-/** Fähigkeit, die sich an einer oder mehreren Arbeitsproben zeigt. */
+/** Skill demonstrated by one or more work samples. */
 export interface Skill {
   id: string;
   label: string;
 }
 
 /**
- * Stand eines Abschnitts einer Arbeitsprobe. Die Unterscheidung hält fest, was tatsächlich umgesetzt und geprüft ist
- * und was erst vorgesehen ist, damit geplante Funktionen nicht als verfügbar erscheinen.
+ * Status of a work sample section. The distinction records what is actually implemented and verified and what is only
+ * intended, so that planned features do not appear to be available.
  */
 export type WorkStatus = "umgesetzt" | "offen" | "geplant";
 
-/** Abschnitt einer Arbeitsprobe mit den Fähigkeiten, die er belegt. */
+/** Work sample section with the skills it demonstrates. */
 export interface WorkBlock {
   id: string;
   title: string;
   status: WorkStatus;
   paragraphs: string[];
-  /** IDs aus `SKILLS`. */
+  /** IDs from `SKILLS`. */
   skills: string[];
 }
 
-/** Arbeitsprobe im Lebenslauf. */
+/** Work sample in the CV. */
 export interface WorkSample {
   id: string;
   eyebrow: string;
@@ -29,7 +29,7 @@ export interface WorkSample {
   blocks: WorkBlock[];
 }
 
-/** Station im Lebenslauf; Platzhalter bleiben gekennzeichnet, bis echte Angaben freigegeben sind. */
+/** Station in the CV; placeholders stay marked until real details are approved. */
 export interface Station {
   id: string;
   period: string;
@@ -127,12 +127,12 @@ export const STATIONS: Station[] = [
   },
 ];
 
-/** Liefert die Abschnitte einer Arbeitsprobe, die eine Fähigkeit belegen; ohne Auswahl alle. */
+/** Returns the sections of a work sample that demonstrate a skill; all of them without a selection. */
 export function blocksForSkill(sample: WorkSample, skill: string | null): WorkBlock[] {
   return skill === null ? sample.blocks : sample.blocks.filter((block) => block.skills.includes(skill));
 }
 
-/** Sucht die Fähigkeit zu einer ID. */
+/** Finds the skill for an ID. */
 export function skillLabel(id: string): string {
   const skill = SKILLS.find((entry) => entry.id === id);
   if (skill === undefined) throw new Error(`Unbekannte Fähigkeit: ${id}`);

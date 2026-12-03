@@ -10,9 +10,9 @@ import { SourcePanel } from "./components/SourcePanel";
 import { NAV_ITEMS, SECTIONS, type DemoSource, type ViewId } from "./demoData";
 
 export interface AppProps {
-  /** Erzwungener Demo-Zustand, um Laden, keine passende Quelle und Fehler gezielt zu prüfen. */
+  /** Forced demo state for testing loading, no matching source and error on purpose. */
   demoMode: DemoMode;
-  /** Simulierte Antwortzeit der Demo in Millisekunden. */
+  /** Simulated demo response time in milliseconds. */
   replyDelayMs?: number;
 }
 
@@ -25,8 +25,9 @@ function subscribeNever() {
 }
 
 /**
- * `false` beim Vorrendern im Build und solange React das ausgelieferte HTML übernimmt, danach `true`. So stimmt das
- * erste Rendern im Browser mit dem vorgerenderten HTML überein, und alles, was vom Browser abhängt, folgt erst danach.
+ * `false` while prerendering in the build and while React hydrates the delivered HTML, `true` afterwards. This keeps
+ * the first render in the browser identical to the prerendered HTML, and everything that depends on the browser
+ * follows only afterwards.
  */
 function useHydrated(): boolean {
   return useSyncExternalStore(
@@ -37,7 +38,7 @@ function useHydrated(): boolean {
 }
 
 function scrollToLatestQuestion(element: HTMLElement) {
-  // Die letzte Frage oben einblenden statt ans Ende zu springen, damit auch auf dem Handy der Anfang der Antwort sichtbar ist.
+  // Scroll the latest question to the top instead of jumping to the end so the start of the answer stays visible on phones too.
   const questions = element.querySelectorAll<HTMLElement>(".u");
   const latest = questions.item(questions.length - 1);
   element.scrollTop = latest === null ? 0 : latest.offsetTop - 12;
@@ -45,7 +46,7 @@ function scrollToLatestQuestion(element: HTMLElement) {
 
 export function App({ demoMode, replyDelayMs = 900 }: AppProps) {
   const [view, setView] = useState<ViewId>("chat");
-  // Der Verlauf lebt nur im React-Zustand und verschwindet beim Neuladen; es gibt bewusst keine Speicherung.
+  // The history lives only in React state and disappears on reload; there is deliberately no persistence.
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [openSource, setOpenSource] = useState<OpenSource | null>(null);
   const nextId = useRef(0);
@@ -55,7 +56,7 @@ export function App({ demoMode, replyDelayMs = 900 }: AppProps) {
   const hydrated = useHydrated();
 
   useEffect(() => {
-    // Im Zustand „laden“ bleibt die Anfrage offen, damit sich die Ladeansicht in Ruhe prüfen lässt.
+    // In the "laden" state the request stays open so the loading view can be inspected at leisure.
     if (pending === undefined || demoMode === "laden") return;
     const timer = window.setTimeout(() => {
       setMessages((current) => current.map((message) => (message.id === pending.id ? resolveReply(pending, demoMode) : message)));
@@ -64,7 +65,7 @@ export function App({ demoMode, replyDelayMs = 900 }: AppProps) {
   }, [pending, demoMode, replyDelayMs]);
 
   useEffect(() => {
-    // Alle Ansichten teilen sich einen Scrollbereich; ein Bereich beginnt deshalb immer oben statt an der Stelle des Chats.
+    // All views share one scroll area, so a section always starts at the top instead of at the chat's scroll position.
     const element = scroller.current;
     if (element !== null && view !== "chat") element.scrollTop = 0;
   }, [view]);
@@ -94,7 +95,7 @@ export function App({ demoMode, replyDelayMs = 900 }: AppProps) {
         message.id === messageId && message.role === "assistant" ? { ...message, status: "loading", attempt: message.attempt + 1 } : message,
       ),
     );
-    // Die Schaltfläche verschwindet mit dem Fehler; ohne neues Ziel landete der Tastaturfokus am Seitenanfang.
+    // The button disappears with the error; without a new target, keyboard focus would land at the top of the page.
     input.current?.focus();
   }
 
@@ -120,8 +121,8 @@ export function App({ demoMode, replyDelayMs = 900 }: AppProps) {
           <main className="main">
             <div className="scroll" ref={scroller}>
               <div className="col">
-                {/* Alle Ansichten stehen im HTML, damit Profil, Projekte und Erfahrungen auch ohne JavaScript lesbar sind.
-                    Mit JavaScript blendet das Stylesheet die nicht gewählten Ansichten aus; die Adresse bleibt dabei unverändert. */}
+                {/* All views are in the HTML so Profil, Projekte and Erfahrungen stay readable without JavaScript too.
+                    With JavaScript the stylesheet hides the views that are not selected; the address stays unchanged. */}
                 {NAV_ITEMS.map((item) => (
                   <div key={item.id} className={item.id === view ? "view" : "view off"} data-view={item.id}>
                     {item.id === "chat" ? (

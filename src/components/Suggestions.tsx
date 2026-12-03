@@ -3,7 +3,7 @@ import type { DemoAnswer } from "../demoData";
 
 interface SuggestionsProps {
   title: string;
-  /** Blendet die Überschrift aus, ohne sie Screenreadern zu nehmen, etwa wenn die Karten schon eigene Etiketten tragen. */
+  /** Hides the heading visually while keeping it for screen readers, e.g. when the cards already carry their own labels. */
   titleHidden?: boolean;
   answers: DemoAnswer[];
   onAsk: (question: string) => void;

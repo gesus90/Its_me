@@ -5,12 +5,12 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
 }
 
-/** Adresse der lokalen Vorschau; die Startseite ist die einzige Seiten-URL. */
+/** URL of the local preview; the start page is the only page URL. */
 export const START_URL = "http://127.0.0.1:4173/";
 
-/** Stellt für einen Test ein frisches Happy-DOM-Dokument unter der Adresse der Startseite bereit. */
+/** Provides a fresh Happy DOM document at the start page URL for a test. */
 export function registerDom() {
-  // Stylesheet und Skript aus index.html lädt Happy DOM nicht; das gilt als geladen statt als Fehler in der Ausgabe.
+  // Happy DOM does not load the stylesheet and script from index.html; treat them as loaded instead of logging errors.
   GlobalRegistrator.register({ url: START_URL, settings: { handleDisabledFileLoadingAsSuccess: true } });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 }
@@ -26,7 +26,7 @@ export function element<T extends Element = HTMLElement>(scope: ParentNode, sele
   return found;
 }
 
-/** Die aktuell gewählte Ansicht; alle übrigen stehen ausgeblendet im selben Dokument. */
+/** The currently selected view; all others are hidden in the same document. */
 export function visibleView(scope: ParentNode): HTMLElement {
   const views = Array.from(scope.querySelectorAll<HTMLElement>(".view")).filter((view) => !view.classList.contains("off"));
   if (views.length !== 1) throw new Error(`Erwartet genau eine sichtbare Ansicht, gefunden: ${views.length}`);
@@ -43,7 +43,7 @@ export async function click(target: HTMLElement) {
   await act(async () => target.click());
 }
 
-/** Lässt simulierte Antwortzeiten verstreichen und wendet die React-Updates an. */
+/** Lets simulated reply delays elapse and applies the React updates. */
 export async function wait(ms = 20) {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, ms));
@@ -52,7 +52,7 @@ export async function wait(ms = 20) {
 
 export async function typeInto(input: HTMLInputElement, value: string) {
   await act(async () => {
-    // React erkennt Änderungen nur über den nativen Setter, nicht über eine direkte Zuweisung.
+    // React only detects changes through the native setter, not through a direct assignment.
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });

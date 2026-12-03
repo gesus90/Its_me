@@ -7,7 +7,7 @@ async function template() {
   return Bun.file(new URL("../index.html", import.meta.url)).text();
 }
 
-/** Text eines HTML-Fragments ohne Tags, so wie ihn ein Browser ohne JavaScript und ohne Stylesheet zeigt. */
+/** Text of an HTML fragment without tags, as a browser shows it without JavaScript and without a stylesheet. */
 function plainText(html: string) {
   return html
     .replace(/<[^>]+>/g, " ")
@@ -67,7 +67,7 @@ test("das HTML-Dokument lädt beide Schriften aus dem eigenen Build vor", async 
     ["./fonts/Outfit.woff2", "font", "font/woff2", true],
     ["./fonts/GeistMono.woff2", "font", "font/woff2", true],
   ]);
-  // Die Vorladeangaben stehen vor dem Stylesheet, damit der Browser die Schriften so früh wie möglich anfordert.
+  // The preload hints come before the stylesheet so that the browser requests the fonts as early as possible.
   const head = page.head.innerHTML;
   expect(head.indexOf("GeistMono.woff2")).toBeLessThan(head.indexOf('rel="stylesheet"'));
 });
@@ -101,7 +101,7 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
     'class="view off" data-view="erfahrungen"',
     'class="view off" data-view="kontakt"',
   ]);
-  // Das Verlaufswort steht in einem eigenen Element; ohne Stylesheet liest sich der Titel trotzdem als ein Satz.
+  // The gradient word sits in its own element; without a stylesheet the title still reads as one sentence.
   expect(/<h1 id="hero-title">([\s\S]*?)<\/h1>/.exec(root)?.[1].replace(/<[^>]+>/g, "")).toBe("Frag mich, was du wissen möchtest.");
   for (const content of [
     "Der Chat braucht JavaScript.",
@@ -125,7 +125,7 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
   ]) {
     expect(text).toContain(content);
   }
-  // Ohne Skript darf das Formular nicht absendbar sein, sonst änderte sich die Adresse.
+  // Without a script the form must not be submittable, otherwise the URL would change.
   expect(root).toMatch(/<input[^>]* disabled=""/);
   expect(root).not.toContain("Demo-Zustand");
   expect(root).not.toMatch(/href="(?!#impressum"|#datenschutz")/);

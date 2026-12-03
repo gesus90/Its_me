@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { EXIT } from "./start";
 
-// Integration des Imports: Der echte Startpunkt `bun server/main.ts` läuft als eigener Prozess mit einer Umgebung, die
-// nur dieser Test festlegt, und liest fiktive Dateien aus einem temporären Verzeichnis außerhalb des Arbeitsbaums. Qdrant
-// spielt ein lokaler Server auf 127.0.0.1 nach, damit der Test ohne Dienst und in der CI gleich abläuft. Werte mit
-// „GEHEIM“ sind fiktive Inhalte, die in keiner Ausgabe des Prozesses stehen dürfen.
+// Import integration: the real entry point `bun server/main.ts` runs as a separate process with an environment set only
+// by this test and reads fictional files from a temporary directory outside the working tree. A local server on
+// 127.0.0.1 stands in for Qdrant, so the test runs the same without a service and in CI. Values marked "GEHEIM" are
+// fictional content that must not appear in any output of the process.
 const ROOT = resolve(import.meta.dir, "..");
 const KEY = "fiktiver-integrations-schluessel";
 const DIR = mkdtempSync(join(tmpdir(), "its-me-import-"));
@@ -39,7 +39,7 @@ function cvFile(name: string, lines: (object | string)[]): string {
   return path;
 }
 
-/** Startet das Backend wie im Betrieb und liefert Exit-Code und Ausgabe. Nur PATH, Qdrant und CV_FILE werden gesetzt. */
+/** Starts the backend as in operation and returns exit code and output. Only PATH, Qdrant and CV_FILE are set. */
 async function runBackend(cvPath?: string) {
   const env: Record<string, string> = { PATH: process.env.PATH ?? "", QDRANT_URL: qdrantUrl, QDRANT_API_KEY: KEY };
   if (cvPath !== undefined) env.CV_FILE = cvPath;
@@ -133,7 +133,7 @@ describe("Import der Lebenslaufdaten beim Start des Backends", () => {
       "- Zeile 4, Feld „year“: muss eine ganze Jahreszahl von 1900 bis 2100 sein.",
       "- Zeile 5, Feld „answer“: fehlt.",
     ]);
-    // Weder der Name aus den gültigen Zeilen noch der Beispielname: Es wird nichts übernommen.
+    // Neither the name from the valid lines nor the example name: nothing is taken over.
     expect(run.output).not.toContain("Titel der Startseite");
     expect(run.output).not.toContain("Kim Muster");
     expect(run.output).not.toContain("GEHEIM");

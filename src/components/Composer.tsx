@@ -5,25 +5,25 @@ import { LockIcon, SendIcon } from "./Icons";
 interface ComposerProps {
   busy: boolean;
   /**
-   * `false`, solange React das vorgerenderte HTML noch nicht übernommen hat. Das Eingabefeld bleibt bis dahin gesperrt,
-   * weil das Formular sonst ohne Skript abgeschickt würde und die Adresse der Seite änderte.
+   * `false` until React has hydrated the prerendered HTML. The input stays disabled until then because the form would
+   * otherwise be submitted without a script and change the page address.
    */
   ready: boolean;
   demoMode: DemoMode;
   onSubmit: (question: string) => void;
-  /** Verweis auf das Eingabefeld, damit die App den Fokus dorthin legen kann. */
+  /** Reference to the input so the app can move focus there. */
   inputRef: RefObject<HTMLInputElement | null>;
 }
 
-/** Lage des eigenen Textcursors: Zeichenposition im Feld und waagerechter Bildlauf des Felds in Pixeln. */
+/** Position of the custom text caret: character index in the field and horizontal scroll of the field in pixels. */
 interface CaretPosition {
   index: number;
   scroll: number;
 }
 
 /**
- * Ermittelt, wo der eigene Textcursor stehen soll. Ohne Fokus gibt es keinen Cursor, und bei markiertem Text zeigt der
- * Browser die Markierung, der Cursor entfällt dann ebenfalls.
+ * Determines where the custom text caret should be. Without focus there is no caret, and with selected text the browser
+ * shows the selection, so the caret is omitted as well.
  */
 function caretOf(field: HTMLInputElement): CaretPosition | null {
   const { selectionStart, selectionEnd } = field;
@@ -40,7 +40,7 @@ export function Composer({ busy, ready, demoMode, onSubmit, inputRef }: Composer
     event.preventDefault();
     onSubmit(value);
     setValue("");
-    // Das geleerte Feld setzt die Einfügemarke an den Anfang, ohne dass der Browser dafür ein Auswahlereignis meldet.
+    // Clearing the field moves the insertion point to the start without the browser firing a selection event.
     setCaret((current) => (current === null ? null : { index: 0, scroll: 0 }));
   }
 
@@ -68,13 +68,13 @@ export function Composer({ busy, ready, demoMode, onSubmit, inputRef }: Composer
             onScroll={(event) => setCaret(caretOf(event.currentTarget))}
             onBlur={() => setCaret(null)}
           />
-          {/* Ein Verlauf lässt sich dem nativen Textcursor nicht geben. Der Browser zeichnet ihn deshalb unsichtbar, und
-              dieser Cursor steht an seiner Stelle: hinter einer unsichtbaren Kopie des Texts bis zur Einfügemarke. */}
+          {/* The native text caret cannot carry a gradient. The browser therefore draws it invisibly, and this caret
+              takes its place: behind an invisible copy of the text up to the insertion point. */}
           {caret !== null && (
             <span className="caret-line" aria-hidden="true">
               <span className="caret-track" style={{ transform: `translateX(${-caret.scroll}px)` }}>
                 <span className="caret-text">{value.slice(0, caret.index)}</span>
-                {/* Ein neuer Schlüssel startet das Blinken neu, damit der Cursor beim Tippen und Bewegen sichtbar bleibt. */}
+                {/* A new key restarts the blinking so the caret stays visible while typing and moving. */}
                 <span key={caret.index} className="caret" />
               </span>
             </span>

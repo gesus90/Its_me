@@ -1,6 +1,6 @@
 import { DEMO_ANSWERS, type DemoAnswer } from "./demoData";
 
-/** Über den URL-Parameter `zustand` erzwingbarer Demo-Zustand. */
+/** Demo state that can be forced via the `zustand` URL parameter. */
 export type DemoMode = "normal" | "laden" | "keine-quelle" | "fehler";
 
 export type ReplyStatus = "loading" | "answer" | "no-source" | "error";
@@ -32,13 +32,13 @@ export const DEMO_MODE_LABELS: Record<Exclude<DemoMode, "normal">, string> = {
 
 const FORCED_MODES = Object.keys(DEMO_MODE_LABELS) as Exclude<DemoMode, "normal">[];
 
-/** Liest den Demo-Zustand aus einem Query-String wie `?zustand=fehler`. */
+/** Reads the demo state from a query string such as `?zustand=fehler`. */
 export function readDemoMode(search: string): DemoMode {
   const value = new URLSearchParams(search).get("zustand");
   return FORCED_MODES.find((mode) => mode === value) ?? "normal";
 }
 
-/** Sucht die Demo-Antwort zu einer Frage über den exakten Fragetext oder ein Stichwort. */
+/** Finds the demo answer for a question by its exact text or a keyword. */
 export function findDemoAnswer(question: string): DemoAnswer | null {
   const normalized = question.trim().toLowerCase();
   const match = DEMO_ANSWERS.find(
@@ -52,8 +52,8 @@ export function isPendingReply(message: ChatMessage): message is AssistantMessag
 }
 
 /**
- * Schließt eine laufende Demo-Anfrage ab. Im Zustand „fehler“ scheitert nur der
- * erste Versuch, damit sich auch der Weg über „Erneut versuchen“ prüfen lässt.
+ * Completes a pending demo request. In the "fehler" state only the first attempt
+ * fails, so that the path via "Erneut versuchen" can be tested as well.
  */
 export function resolveReply(message: AssistantMessage, mode: DemoMode): AssistantMessage {
   if (mode === "fehler" && message.attempt === 1) {
@@ -63,7 +63,7 @@ export function resolveReply(message: AssistantMessage, mode: DemoMode): Assista
   return { ...message, status: answer === null ? "no-source" : "answer", answer };
 }
 
-/** Zerlegt einen Antwortabsatz in Textstücke und nullbasierte Quellenpositionen. */
+/** Splits an answer paragraph into text segments and zero-based source indices. */
 export function splitCitations(paragraph: string): AnswerPart[] {
   return paragraph
     .split(/(\[\d+\])/)
@@ -74,7 +74,7 @@ export function splitCitations(paragraph: string): AnswerPart[] {
     });
 }
 
-/** Liefert die Demo-Fragen, die im Verlauf noch nicht beantwortet wurden. */
+/** Returns the demo questions that have not yet been answered in the chat history. */
 export function remainingSuggestions(messages: ChatMessage[]): DemoAnswer[] {
   const answered = new Set(messages.flatMap((message) => (message.role === "assistant" && message.answer !== null ? [message.answer.id] : [])));
   return DEMO_ANSWERS.filter((answer) => !answered.has(answer.id));

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { MAX_PROBLEMS, RECORD_TYPES, formatProblem, parseCv, type CvResult, type Problem } from "./cv";
 import { CV_TEMPLATE_PATH } from "./cvFile";
 
-// Alle Werte sind fiktiv. Werte mit „GEHEIM“ markieren Inhalte, die in keiner Meldung auftauchen dürfen.
+// All values are fictional. Values marked "GEHEIM" stand for content that must not appear in any message.
 type Line = Record<string, unknown>;
 
 const PROFILE: Line = {
@@ -168,7 +168,7 @@ describe("Ungültige Lebenslaufdaten", () => {
   });
 
   test("prüft Querbezüge erst, wenn alle Zeilen gültig sind", () => {
-    // Die Fähigkeit in Zeile 3 ist ungültig; ein zusätzlicher Fehler zum Verweis aus Zeile 2 wäre nur ein Folgefehler.
+    // The skill in line 3 is invalid; an additional error for the reference from line 2 would only be a follow-up error.
     expect(messages(parseCv(jsonl(PROFILE, PROJECT, { ...SKILL, name: "" })))).toEqual(["Zeile 3, Feld „name“: muss ein nicht leerer Text sein."]);
   });
 

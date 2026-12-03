@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { DOCK_WIDTH, expect, expectNoHorizontalOverflow, openStartPage, tabTo, test, visibleView } from "./fixtures";
 
-// Die wichtigsten Nutzerwege im gebauten und vorgerenderten Stand, je Zielgröße als eigenes Playwright-Projekt.
+// The key user journeys on the built and prerendered site, with one Playwright project per target size.
 
 const SECTIONS = [
   { label: "Profil", view: "profil" },
@@ -33,7 +33,7 @@ test.describe("Navigation", () => {
     await openStartPage(page);
     const nav = navigation(page);
     for (const label of ["Chat", ...SECTIONS.map((section) => section.label)]) {
-      // Alle fünf Punkte stehen ohne Wischen vollständig in der Ansicht, auch auf dem Smartphone.
+      // All five items are fully in view without swiping, on the smartphone as well.
       await expect(nav.getByRole("button", { name: label, exact: true })).toBeInViewport({ ratio: 1 });
     }
     await expect(nav.getByRole("button", { name: "Chat" })).toHaveAttribute("aria-current", "page");
@@ -59,7 +59,7 @@ test.describe("Navigation", () => {
     await expect(page).toHaveTitle("Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)");
     const nav = navigation(page);
 
-    // Die Seite nutzt die fiktiven Beispieldaten; der Beispielname aus der Vorlage steht nur mit Kennzeichnung da.
+    // The site uses the fictional example data; the example name from the template only appears with a label.
     await nav.getByRole("button", { name: "Profil" }).click();
     await expect(visibleView(page).locator(".eyebrow")).toHaveText("Profil · Beispieldaten");
     await expect(visibleView(page).locator(".lead")).toContainText("Alex Beispiel ist ein fiktiver Beispielname.");
@@ -83,7 +83,7 @@ test.describe("Navigation", () => {
   });
 });
 
-/** Ein Rechteck aus `getBoundingClientRect` als einfaches Objekt, das sich aus der Seite übertragen lässt. */
+/** A rectangle from `getBoundingClientRect` as a plain object that can be transferred out of the page. */
 interface Box {
   left: number;
   right: number;
@@ -95,7 +95,7 @@ function center(box: Box) {
   return (box.left + box.right) / 2;
 }
 
-/** Fasst Rechtecke mit derselben Oberkante zu Zeilen zusammen, etwa zwei Pillen nebeneinander. */
+/** Groups rectangles with the same top edge into rows, such as two pills side by side. */
 function rowsOf(boxes: Box[]) {
   const rows: Box[] = [];
   for (const box of boxes) {
@@ -112,8 +112,8 @@ function rowsOf(boxes: Box[]) {
 }
 
 /**
- * Vermisst die Startansicht im Browser. Für Titel und Untertitel zählt jede Textzeile einzeln, denn bei linksbündigem
- * Text hinge jede kürzere Zeile links, auch wenn das Element selbst die ganze Spalte füllt.
+ * Measures the landing view in the browser. For title and subtitle each text line counts separately, because with
+ * left-aligned text every shorter line would hang to the left, even if the element itself fills the whole column.
  */
 function measureStartView() {
   const element = (selector: string) => {
@@ -172,7 +172,7 @@ test.describe("Startansicht", () => {
     const middle = center(start.column);
     const phone = start.appWidth < 560;
 
-    // Die Spalte ist höchstens 760px breit und steht mittig, auf dem Smartphone mit 16px Seitenabstand.
+    // The column is at most 760px wide and centered, with a 16px side margin on the smartphone.
     expect(start.column.right - start.column.left).toBeLessThanOrEqual(760);
     expect(Math.abs(middle - start.scrollCenter)).toBeLessThanOrEqual(0.5);
     if (phone) expect(start.column.left).toBeCloseTo(16, 0);
@@ -188,7 +188,7 @@ test.describe("Startansicht", () => {
     await expect(page.locator(".hero .lead")).toHaveCSS("line-height", phone ? "24px" : "26px");
     await expect(page.locator(".hero .lead")).toHaveCSS("color", "rgb(154, 160, 166)");
 
-    // Abstand oben clamp(40px, 13vh, 130px), Pille zu Titel 20px, Titel zu Untertitel 16px, Untertitel zu Beispielfragen 32px.
+    // Top spacing clamp(40px, 13vh, 130px), pill to title 20px, title to subtitle 16px, subtitle to sample prompts 32px.
     const lastPillRow = rowsOf(start.pills).at(-1);
     if (lastPillRow === undefined) throw new Error("Die Pillen fehlen.");
     expect(start.pills[0].top - start.hero.top).toBeCloseTo(Math.min(130, Math.max(40, 0.13 * start.viewHeight)), 0);
@@ -196,16 +196,16 @@ test.describe("Startansicht", () => {
     expect(start.lead.top - start.title.bottom).toBeCloseTo(16, 0);
     expect(start.chips.top - start.lead.bottom).toBeCloseTo(32, 0);
 
-    // Die Beispielfragen füllen die Spalte, ab 560px App-Breite dreispaltig, darunter einspaltig.
+    // The sample prompts fill the column, in three columns from 560px app width, in a single column below.
     expect(start.chips.left).toBeCloseTo(start.column.left, 0);
     expect(start.chips.right).toBeCloseTo(start.column.right, 0);
     expect(new Set(start.chipTops).size).toBe(phone ? 3 : 1);
 
-    // Der Hinweis zu den Quellen steht als Pille über dem Titel, über dem Eingabefeld steht keine Zeile mehr.
+    // The sources notice is a pill above the title; there is no longer a line above the input field.
     await expect(page.locator(".hero .pill").first()).toHaveText("Antworten nur aus freigegebenen Quellen");
     await expect(page.locator(".dock")).not.toContainText("freigegebenen Quellen");
     expect(start.field.top - start.dock.top).toBeCloseTo(start.dockPadding, 0);
-    // Keine sichtbare Zwischenüberschrift über den Beispielfragen, sie bleibt nur für Screenreader.
+    // No visible subheading above the sample prompts; it remains for screen readers only.
     const heading = page.getByRole("heading", { name: "Beispielfragen" });
     await expect(heading).toHaveClass("sr-only");
     expect((await heading.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
@@ -254,7 +254,7 @@ test.describe("Startansicht", () => {
       dotGap: 8,
     });
 
-    // Passen beide Pillen nebeneinander, stehen sie mit 8px Abstand in einer Zeile, sonst mit 8px Abstand untereinander.
+    // If both pills fit side by side, they sit on one row with an 8px gap, otherwise stacked with an 8px gap.
     const before = await page.evaluate(measureStartView);
     const [first, second] = before.pills;
     const sameRow = Math.abs(first.top - second.top) < 1;
@@ -262,8 +262,8 @@ test.describe("Startansicht", () => {
     expect(sameRow).toBe(fits);
     expect(sameRow ? second.left - first.right : second.top - first.bottom).toBeCloseTo(8, 0);
 
-    // Mit echten Daten entfällt die Demo-Pille. Die übrige Pille bleibt mittig mit 20px Abstand zum Titel. In einer Zeile
-    // bleibt der Titelblock stehen, untereinander rückt er um die entfallene Pillenzeile samt Abstand nach oben.
+    // With real data the demo pill disappears. The remaining pill stays centered, 20px above the title. On a single row
+    // the title block stays in place; when stacked it moves up by the removed pill row and its gap.
     await pills.nth(1).evaluate((pill) => pill.remove());
     const after = await page.evaluate(measureStartView);
     expect(after.pills).toHaveLength(1);
@@ -289,7 +289,7 @@ test.describe("Startansicht", () => {
         return { width, height, radius: style.borderTopLeftRadius, background: style.backgroundColor, arrow: arrow === null ? null : getComputedStyle(arrow).color, opacity: style.opacity };
       });
     const circle = { width: 44, height: 44, radius: "999px", background: "rgb(232, 234, 237)", arrow: "rgb(14, 15, 19)", opacity: "1" };
-    // Auch gesperrt, solange das Feld leer ist, bleibt der Knopf ein heller Kreis.
+    // Even while disabled because the field is empty, the button stays a light circle.
     await expect(send).toBeDisabled();
     expect(await sendLook()).toEqual(circle);
 
@@ -302,7 +302,7 @@ test.describe("Startansicht", () => {
     await expect(caret).toHaveCSS("background-image", "linear-gradient(rgb(66, 133, 244), rgb(52, 168, 83) 35%, rgb(251, 188, 4) 65%, rgb(234, 67, 53))");
     await expect(caret).toHaveCSS("border-radius", "1px");
     await expect(field).toHaveCSS("caret-color", "rgba(0, 0, 0, 0)");
-    // Lage des Cursors gegenüber der Einfügemarke: Textbreite bis zur Marke abzüglich des waagerechten Bildlaufs.
+    // Caret position relative to the insertion point: text width up to the insertion point minus the horizontal scroll.
     const caretPlace = () =>
       page.evaluate(() => {
         const input = document.querySelector<HTMLInputElement>(".cm input");
@@ -377,14 +377,14 @@ test.describe("Startansicht", () => {
       await expect(link).toHaveCSS("text-decoration-line", "none");
     }
 
-    // Hover unterstreicht nur den Link unter dem Mauszeiger.
+    // Hover underlines only the link under the mouse pointer.
     await impressum.hover();
     await expect(impressum).toHaveCSS("text-decoration-line", "underline");
     await expect(privacyLink).toHaveCSS("text-decoration-line", "none");
     await page.mouse.move(0, 0);
     await expect(impressum).toHaveCSS("text-decoration-line", "none");
 
-    // Per Tastatur erreichbar, mit Fokusrahmen und zusätzlich unterstrichen.
+    // Reachable by keyboard, with a focus ring and additionally underlined.
     await tabTo(page, () => document.activeElement?.textContent === "Impressum");
     await expect(impressum).toBeFocused();
     await expect(impressum).toHaveCSS("text-decoration-line", "underline");
@@ -455,16 +455,16 @@ test.describe("Quellenansicht", () => {
     const box = await panel.boundingBox();
     if (box === null) throw new Error("Das Quellenpanel ist nicht sichtbar.");
     if (viewport.width >= DOCK_WIDTH) {
-      // Angedockt rechts über die volle Höhe, der Chat bleibt daneben bedienbar.
+      // Docked on the right at full height; the chat next to it stays usable.
       await expect(page.locator(".scrim")).toBeHidden();
       expect(Math.round(box.x + box.width)).toBe(viewport.width);
       expect(Math.round(box.y)).toBe(0);
       expect(Math.round(box.height)).toBe(viewport.height);
       expect(Math.round(box.width)).toBe(viewport.width >= 1280 ? 400 : 360);
-      // Die Chat-Spalte behält auch mit angedocktem Panel ihre volle Breite (DESIGN.md, Abschnitt 6.5).
+      // The chat column keeps its full width even with the docked panel (DESIGN.md, section 6.5).
       expect(await page.locator(".scroll > .col").evaluate((column) => column.getBoundingClientRect().width)).toBe(760);
     } else {
-      // Bottom Sheet über abgedunkeltem Hintergrund: unten bündig, volle Breite.
+      // Bottom sheet over a dimmed background: flush with the bottom, full width.
       await expect(page.locator(".scrim")).toBeVisible();
       expect(Math.round(box.y + box.height)).toBe(viewport.height);
       expect(Math.round(box.width)).toBe(viewport.width);
@@ -489,7 +489,7 @@ test.describe("Quellenansicht", () => {
     if (viewport.width >= DOCK_WIDTH) {
       await page.keyboard.press("Escape");
     } else {
-      // Ein Tipp auf den abgedunkelten Bereich oberhalb des Sheets schließt es.
+      // A tap on the dimmed area above the sheet closes it.
       await page.locator(".scrim").click({ position: { x: 12, y: 12 } });
     }
     await expect(panel).toHaveCount(0);
@@ -542,7 +542,7 @@ test.describe("Tastaturbedienung", () => {
     await expect(lastReply(page)).toHaveClass(/\banswer\b/);
     await expect(page.getByRole("textbox", { name: "Frage stellen" })).toBeFocused();
 
-    // Rückwärts vom Eingabefeld über die weiteren Fragen und Quellenkarten bis zur letzten Zitatnummer.
+    // Backwards from the input field through the further prompts and source cards to the last citation number.
     await tabTo(page, () => document.activeElement?.classList.contains("cite") ?? false, "Shift+Tab");
     const label = await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
     expect(label).toMatch(/^Quelle \d: /);
@@ -567,7 +567,7 @@ test.describe("Erfahrungen", () => {
     await expect(menuItem).toBeInViewport({ ratio: 1 });
     const historyLength = await page.evaluate(() => history.length);
 
-    // Vom Seitenanfang mit Tab über Chat, Profil und Projekte zum Menüpunkt, dann mit Enter wählen.
+    // From the top of the page, Tab through Chat, Profil and Projekte to the menu item, then select it with Enter.
     await tabTo(page, () => document.activeElement?.closest("nav") !== null && document.activeElement?.textContent === "Erfahrungen");
     await expect(menuItem).toBeFocused();
     expect(await menuItem.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe("none");
@@ -581,7 +581,7 @@ test.describe("Erfahrungen", () => {
     await expect(view.getByRole("heading", { level: 2 })).toHaveText(["Werdegang", "Fähigkeiten", "Arbeitsproben"]);
     await expect(view.locator(".stations .sc b")).toHaveText(["Stationen folgen"]);
 
-    // Die Website ist die erste Arbeitsprobe; Backend und Qdrant stehen als nicht umgesetzt, Suche und Modellantworten als geplant.
+    // The website is the first work sample; backend and Qdrant are shown as not implemented, search and model answers as planned.
     const sample = view.getByRole("article", { name: "Its me!" });
     await expect(sample.locator(".cat").first()).toHaveText("Arbeitsprobe 1 · Diese Website");
     await expect(sample.getByRole("heading", { level: 4 })).toHaveText(BLOCKS);
@@ -593,7 +593,7 @@ test.describe("Erfahrungen", () => {
     await expect(sample.locator(".blk.geplant")).toContainText("Suche und Modellantworten sind noch nicht verfügbar");
     await expectNoHorizontalOverflow(page);
 
-    // Eine Fähigkeit per Tastatur wählen und mit einem zweiten Druck wieder abwählen.
+    // Select a skill by keyboard and deselect it with a second press.
     const skill = view.getByRole("button", { name: "Tests und CI", exact: true });
     await tabTo(page, () => document.activeElement?.classList.contains("skill") === true && document.activeElement.textContent === "Tests und CI");
     await expect(skill).toBeInViewport();
@@ -657,7 +657,7 @@ test.describe("Fehlerzustände", () => {
 
     await page.getByRole("textbox", { name: "Frage stellen" }).fill("Woran arbeitest du gerade?");
     await expect(page.getByRole("button", { name: "Frage senden" })).toBeDisabled();
-    // Nur während eine Antwort lädt, ist der Senden-Knopf blass.
+    // The send button is faded only while a reply is loading.
     await expect(page.getByRole("button", { name: "Frage senden" })).toHaveCSS("opacity", "0.5");
     await expect(page.getByRole("heading", { name: "Weitere Fragen" })).toHaveCount(0);
     await navigation(page).getByRole("button", { name: "Profil" }).click();
@@ -666,10 +666,10 @@ test.describe("Fehlerzustände", () => {
   });
 });
 
-/** Testtitel mit hohen Umlauten, ß und Unterlängen, auch im Verlaufswort. */
+/** Test title with tall umlauts, ß and descenders, also in the gradient word. */
 const GLYPH_TITLE = 'Frag <span class="spec">Jägy Öüß</span>, was du wissen möchtest: Größe, Typ, Übung, Äpfel.';
 
-/** Erste und letzte Pixelzeile eines Bildausschnitts, die sich vom Hintergrundbild unterscheidet (−1, wenn keine). */
+/** First and last pixel row of an image region that differs from the background image (−1 if none). */
 async function inkExtent(page: Page, background: Buffer, shot: Buffer) {
   return page.evaluate(
     async ([backgroundData, shotData]) => {
@@ -701,7 +701,7 @@ async function inkExtent(page: Page, background: Buffer, shot: Buffer) {
 }
 
 test.describe("Schriften", () => {
-  // Stillstehende Farbflächen, damit sich der Hintergrund zwischen den Aufnahmen nicht ändert.
+  // Static color glows, so that the background does not change between screenshots.
   test.use({ reducedMotion: "reduce" });
 
   test("nur Outfit und Geist Mono kommen aus dem eigenen Build und zeichnen Titel, Text und Etiketten", async ({ page, baseURL }) => {
@@ -714,7 +714,7 @@ test.describe("Schriften", () => {
 
     expect(fonts.every((url) => url.startsWith(`${baseURL}/`))).toBe(true);
     expect(fonts.map((url) => new URL(url).pathname.replace(/-[a-z0-9]+\.woff2$/, ".woff2")).sort()).toEqual(["/GeistMono.woff2", "/Outfit.woff2"]);
-    // Die auf Outfit angepasste Ersatzschrift kommt nur über local() vom Gerät und wird nicht geladen.
+    // The fallback font adjusted to Outfit comes only from the device via local() and is not downloaded.
     const webfonts = await page.evaluate(() =>
       Array.from(document.fonts)
         .filter((face) => face.status === "loaded" && face.family !== "Outfit Fallback")
@@ -722,7 +722,7 @@ test.describe("Schriften", () => {
     );
     expect(webfonts.sort()).toEqual(["Geist Mono 400 600", "Outfit 400 700"]);
 
-    // Tatsächlich gezeichnete Schriften je Element, nicht nur der berechnete Schriftstapel.
+    // Fonts actually rendered per element, not just the computed font stack.
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("DOM.enable");
     await cdp.send("CSS.enable");
@@ -752,9 +752,9 @@ test.describe("Schriften", () => {
     await title.scrollIntoViewIfNeeded();
     const box = await title.boundingBox();
     if (box === null) throw new Error("Der Titel ist nicht sichtbar.");
-    // Etwas Rand um den Titel, damit auch Tinte außerhalb seiner Box in der Aufnahme liegt.
+    // Some margin around the title so that ink outside its box is also captured.
     const clip = { x: box.x, y: box.y - 16, width: box.width, height: box.height + 32 };
-    const mode = await page.addStyleTag({ content: "/* Darstellung für die Aufnahmen */" });
+    const mode = await page.addStyleTag({ content: "/* Styles for the screenshots */" });
     const shot = async (css: string) => {
       await mode.evaluate((style, text) => {
         style.textContent = text;
@@ -762,8 +762,8 @@ test.describe("Schriften", () => {
       return page.screenshot({ clip, animations: "disabled", caret: "hide" });
     };
 
-    // Nur das Verlaufswort ist sichtbar: einmal mit Verlauf, einmal einfarbig. Fehlt dem Verlauf oben oder unten Tinte, die
-    // das einfarbige Wort hat, schneidet die Verlaufsfläche Umlautpunkte oder Unterlängen ab.
+    // Only the gradient word is visible: once with the gradient, once in a solid color. If the gradient lacks ink at the
+    // top or bottom that the solid word has, the gradient area clips umlaut dots or descenders.
     const hidden = ".hero h1 { color: transparent; }";
     const background = await shot(`${hidden} .hero h1 .spec { background: none; }`);
     const gradient = await shot(hidden);
@@ -774,7 +774,7 @@ test.describe("Schriften", () => {
     expect(Math.abs(drawn.first - reference.first)).toBeLessThanOrEqual(1);
     expect(Math.abs(drawn.last - reference.last)).toBeLessThanOrEqual(1);
 
-    // Der ganze Titel liegt mit Rand innerhalb der Aufnahme, oben und unten wird nichts abgeschnitten.
+    // The whole title lies within the screenshot with a margin; nothing is clipped at the top or bottom.
     const whole = await inkExtent(page, background, await shot(".hero h1, .hero h1 .spec { background: none; color: #fff; -webkit-text-fill-color: #fff; }"));
     const scale = await page.evaluate(() => window.devicePixelRatio);
     expect(whole.first).toBeGreaterThan(0);
@@ -782,7 +782,7 @@ test.describe("Schriften", () => {
   });
 
   test("beim Eintreffen der Schriften springt die Startansicht nicht", async ({ page }) => {
-    // Die Schriftdateien werden zurückgehalten, bis die Startansicht mit der Ersatzschrift vermessen ist.
+    // The font files are held back until the landing view has been measured with the fallback font.
     let release = () => {};
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -791,7 +791,7 @@ test.describe("Schriften", () => {
       await held;
       await route.continue();
     });
-    // Das load-Ereignis wartet auf die vorgeladenen Schriften, deshalb nur bis DOMContentLoaded.
+    // The load event waits for the preloaded fonts, so only wait until DOMContentLoaded.
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("textbox", { name: "Frage stellen" })).toBeEnabled();
     const weights = ["400", "500", "600"];
@@ -807,10 +807,10 @@ test.describe("Schriften", () => {
       };
     }, weights);
     expect(fallback.outfitPending).toBe(true);
-    // Ohne Arial oder eine maßgleiche Schrift auf dem Gerät gilt der übrige Stapel ohne Angleichung (DESIGN.md, Abschnitt 3.1).
+    // Without Arial or a metric-compatible font on the device, the rest of the stack applies without adjustment (DESIGN.md, section 3.1).
     test.skip(!fallback.local, "Keine lokale Ersatzschrift für Outfit installiert");
 
-    // Senkrechte Lage und Höhe der Startansicht; die Kapsel darf sich in der Breite ändern, sie bleibt mittig.
+    // Vertical position and height of the landing view; the capsule may change in width, it stays centered.
     const layout = () =>
       page.evaluate(() =>
         Array.from(document.querySelectorAll<HTMLElement>(".top, .pills, .hero h1, .hero .lead, .sug, .chip, .cm, .privacy, .legal"), (element) => {

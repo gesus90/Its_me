@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CV_TEMPLATE_PATH, MAX_CV_BYTES, loadCv } from "./cvFile";
 
-// Fiktive Dateien in einem eigenen temporären Verzeichnis außerhalb des Arbeitsbaums.
+// Fictional files in a dedicated temporary directory outside the working tree.
 const DIR = mkdtempSync(join(tmpdir(), "its-me-cv-"));
 const PROFILE = { type: "profile", id: "profil", name: "Kim Muster", displayName: "Kim Muster", publish: { displayName: true }, title: "Testprofil", summary: "Fiktiv" };
 

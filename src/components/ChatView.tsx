@@ -4,7 +4,7 @@ import { AssistantReply } from "./AssistantReply";
 import { HeroPills } from "./HeroPills";
 import { Suggestions } from "./Suggestions";
 
-/** Die im Quellenpanel geöffnete Quelle: Antwort und Position der Quelle. */
+/** The source open in the source panel: answer and index of the source. */
 export interface ActiveSource {
   messageId: string;
   index: number;
@@ -29,7 +29,7 @@ export function ChatView({ messages, busy, activeSource, onAsk, onRetry, onOpenS
         </h1>
         <p className="lead">Diese Startseite antwortet als Chat. Im Prototyp stammen Fragen, Antworten und Quellen aus Beispieldaten.</p>
         <p className="nojs note">Der Chat braucht JavaScript. Profil, Projekte, Erfahrungen und Kontakt stehen weiter unten auf dieser Seite.</p>
-        {/* Die Karten tragen eigene Etiketten; die Überschrift bleibt nur für Screenreader. */}
+        {/* The cards carry their own labels; the heading remains for screen readers only. */}
         <Suggestions title="Beispielfragen" titleHidden answers={DEMO_ANSWERS.slice(0, 3)} onAsk={onAsk} />
       </section>
     );

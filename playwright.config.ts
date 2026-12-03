@@ -1,9 +1,9 @@
 import { defineConfig } from "@playwright/test";
 
-/** Adresse des statischen Builds aus `bun run preview`. */
+/** Address of the static build served by `bun run preview`. */
 const BASE_URL = "http://127.0.0.1:4174";
 
-/** Die vier Zielgrößen aus DESIGN.md, Abschnitt 4. Smartphone und Tablets werden mit Touch und mobilem Viewport emuliert. */
+/** The four target sizes from DESIGN.md, section 4. Smartphone and tablets are emulated with touch and a mobile viewport. */
 const TARGETS = [
   { name: "smartphone", width: 390, height: 844, mobile: true },
   { name: "tablet-hoch", width: 820, height: 1180, mobile: true },
@@ -31,7 +31,7 @@ export default defineConfig({
     name,
     use: { viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 },
   })),
-  // Baut vor jedem Lauf neu, damit die Tests immer den aktuellen, vorgerenderten Stand prüfen.
+  // Rebuilds before every run so the tests always check the current prerendered state.
   webServer: {
     command: "bun run build && bun run preview",
     url: `${BASE_URL}/`,

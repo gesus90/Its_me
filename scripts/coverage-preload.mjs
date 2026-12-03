@@ -5,8 +5,8 @@ import { dirname, resolve, sep } from "node:path";
 import { createInstrumenter } from "istanbul-lib-instrument";
 import { INSTRUMENTER_OPTIONS, PRELOAD_TARGET, isMeasurable, loaderFor } from "./coverage-config.mjs";
 
-// scripts/measure-coverage.mjs lädt diese Datei mit `bun test --preload`. Bun misst selbst nur Zeilen und Funktionen;
-// Istanbul zählt zusätzlich Anweisungen und Verzweigungen und instrumentiert dafür jede geladene Datei des Bereichs.
+// scripts/measure-coverage.mjs loads this file with `bun test --preload`. Bun itself only measures lines and functions;
+// Istanbul additionally counts statements and branches and instruments every loaded file of the area for that.
 if (!existsSync(PRELOAD_TARGET)) throw new Error(`${PRELOAD_TARGET} fehlt. Die Messung startet über scripts/measure-coverage.mjs.`);
 const { source, output } = JSON.parse(readFileSync(PRELOAD_TARGET, "utf8"));
 
@@ -24,7 +24,7 @@ plugin({
   },
 });
 
-// Hooks in einer Preload-Datei gelten für den gesamten Lauf; die Zähler stehen danach vollständig fest.
+// Hooks in a preload file apply to the whole run; afterwards the counters are final.
 afterAll(() => {
   mkdirSync(dirname(output), { recursive: true });
   writeFileSync(output, JSON.stringify(globalThis.__coverage__ ?? {}));

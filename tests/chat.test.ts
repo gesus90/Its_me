@@ -119,7 +119,7 @@ describe("Lebenslauf unter Erfahrungen", () => {
 
   test("die Website „Its me!“ ist die erste Arbeitsprobe und trennt den tatsächlichen Stand der Qdrant-Anbindung von geplanten RAG-Funktionen", () => {
     expect(WORK_SAMPLES[0].title).toBe("Its me!");
-    // Die Zusammenfassung nennt, was umgesetzt ist, wie die SPA aufgebaut ist, was Backend und Qdrant leisten sollen und wie geprüft wird.
+    // The summary states what is implemented, how the SPA is structured, what backend and Qdrant are meant to do and how it is tested.
     expect(WORK_SAMPLES[0].summary).toContain("was ich umgesetzt habe");
     expect(WORK_SAMPLES[0].summary).toContain("wie die Single-Page-Anwendung aufgebaut ist");
     expect(WORK_SAMPLES[0].summary).toContain("welche Aufgaben das Backend übernehmen soll, wofür Qdrant gedacht ist");
@@ -127,18 +127,18 @@ describe("Lebenslauf unter Erfahrungen", () => {
     expect(Object.keys(WORK_STATUS_LABELS)).toEqual(["umgesetzt", "offen", "geplant"]);
     const done = blocks.filter((block) => block.status === "umgesetzt");
     expect(done.map((block) => block.id)).toEqual(["oberflaeche", "spa", "pruefung"]);
-    // Was als umgesetzt gilt, darf weder Qdrant noch Suche oder Modellantworten als verfügbar darstellen.
+    // What counts as implemented must not present Qdrant, search or model answers as available.
     for (const block of done) expect(block.paragraphs.join(" ")).not.toMatch(/Qdrant|Vektor|RAG|Modellantwort|Sprachmodell/);
     const backend = blocks.find((block) => block.id === "backend");
     expect(backend?.title).toBe("Backend und Qdrant");
     expect(backend?.status).toBe("offen");
-    // Zuerst der Stand, danach die vorgesehenen Aufgaben des Backends und der Zweck von Qdrant.
+    // First the status, then the intended tasks of the backend and the purpose of Qdrant.
     expect(backend?.paragraphs).toHaveLength(3);
     expect(backend?.paragraphs[0]).toStartWith("Stand: Vorbereitet sind die Infrastruktur und das Einlesen der Lebenslaufdaten.");
-    // Der Import liest eine eigene Datei außerhalb des Repositorys oder die fiktive Vorlage und übernimmt fehlerhafte Dateien nicht.
+    // The import reads a file of your own outside the repository or the fictional template and rejects faulty files.
     expect(backend?.paragraphs[0]).toContain("aus einer eigenen JSONL-Datei außerhalb des Repositorys oder aus einer fiktiven Vorlage");
     expect(backend?.paragraphs[0]).toContain("eine fehlerhafte Datei übernimmt es gar nicht.");
-    // Der Stand nennt die vorbereitete Verbindung zu einer leeren Instanz, aber weder Inhalte noch Antworten des Backends.
+    // The status names the prepared connection to an empty instance, but neither content nor answers from the backend.
     expect(backend?.paragraphs[0]).toContain("Qdrant läuft als interner Dienst ohne öffentlichen Port");
     expect(backend?.paragraphs[0]).toContain("Ein Integrationstest mit einer leeren Qdrant-Instanz sichert das ab");
     expect(backend?.paragraphs[0]).toContain("Die Wissensbasis ist leer, das Backend nimmt noch keine Fragen entgegen.");
@@ -151,7 +151,7 @@ describe("Lebenslauf unter Erfahrungen", () => {
     const rag = blocks.find((block) => block.id === "rag");
     expect(rag?.status).toBe("geplant");
     expect(rag?.paragraphs.join(" ")).toContain("Suche und Modellantworten sind noch nicht verfügbar, eine Wissensbasis gibt es noch nicht.");
-    // Wo Suche, Antworten oder Qdrant vorkommen, stehen sie als Vorhaben, nie als vorhandene Funktion.
+    // Wherever search, answers or Qdrant appear, they are described as plans, never as an existing feature.
     for (const block of blocks.filter((entry) => entry.status !== "umgesetzt")) {
       expect(block.paragraphs.join(" ")).not.toMatch(/\b(ist|sind) (jetzt |bereits )?(verfügbar|angebunden|verbunden)\b/);
     }
@@ -175,8 +175,8 @@ describe("Lebenslauf unter Erfahrungen", () => {
       expect(checks).toContain(part);
     }
 
-    // Jede Aussage des Texts ist durch die Projektkonfiguration gedeckt; fällt eine Prüfung weg, scheitert dieser Test.
-    // Als Text gelesen, denn ein Import zöge das Prüfwerkzeug in die Bun-eigene Abdeckung des Anwendungscodes.
+    // Every statement in the text is backed by the project configuration; if a check is removed, this test fails.
+    // Read as text, because an import would pull the check tooling into Bun's own coverage of the application code.
     expect(await Bun.file(`${root}scripts/coverage-config.mjs`).text()).toContain(
       "export const THRESHOLDS = { statements: 100, branches: 100, functions: 100, lines: 100 };",
     );
@@ -223,7 +223,7 @@ describe("Auslieferung ohne Tracking und fremde Server", () => {
       ...Array.from(new Bun.Glob("scripts/*.mjs").scanSync({ cwd: root })),
     ];
     expect(codeFiles).toContain("scripts/prerender.mjs");
-    // Ohne Umgebungsvariablen braucht der Build keine Dienstadresse und keine Zugangsdaten.
+    // Without environment variables the build needs no service URL and no credentials.
     for (const file of codeFiles) {
       expect(await Bun.file(`${root}${file}`).text()).not.toMatch(/\b(process\.env|Bun\.env|import\.meta\.env)\b/);
     }
@@ -271,7 +271,7 @@ describe("Auslieferung ohne Tracking und fremde Server", () => {
     const noScript = css.slice(css.indexOf("@media (scripting: none) {"));
     expect(noScript.length).toBeGreaterThan(0);
     expect(noScript).toContain(".view.off,\n  .nojs {\n    display: block;\n  }");
-    // Die Hinweis-Pillen über dem Titel sind reiner Text und bleiben ohne JavaScript sichtbar.
+    // The notice pills above the title are plain text and stay visible without JavaScript.
     expect(noScript).toMatch(/\.top,\n {2}\.sug,\n {2}\.cm,\n {2}\.ask,\n {2}\.skills,\n {2}\.skill-hint \{\n {4}display: none;/);
     expect(noScript).not.toContain(".pill");
     expect(noScript).toContain(".scroll {\n    overflow: visible;\n  }");

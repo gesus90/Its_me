@@ -6,8 +6,8 @@ const ROOT = '<div id="root"></div>';
 const INLINE_FONT = /url\((["']?)data:font\/woff2;base64,([A-Za-z0-9+/=]+)\1\)/g;
 
 /**
- * Setzt die vorgerenderte Startseite in den leeren Startpunkt eines HTML-Dokuments ein. Der Baum entspricht dem in
- * `src/main.tsx`, damit React das HTML im Browser ohne Abweichung übernehmen kann.
+ * Inserts the prerendered start page into the empty root element of an HTML document. The tree matches the one in
+ * `src/main.tsx` so that React can hydrate the HTML in the browser without a mismatch.
  */
 export function renderStaticPage(template: string): string {
   const parts = template.split(ROOT);
@@ -23,10 +23,10 @@ export function renderStaticPage(template: string): string {
 }
 
 /**
- * Ersetzt Schriften, die Bun beim Bündeln als `data:`-URL in das Stylesheet einbettet, durch Verweise auf dieselben Dateien
- * im Build. Bun bettet Dateien unter 128 KB immer ein. Die Schriften sollen aber als eigene Dateien kommen, damit die
- * `preload`-Angaben in `index.html` greifen und der Browser sie nicht ein zweites Mal mit dem Stylesheet lädt.
- * `files` ordnet den Base64-Inhalt jeder Schriftdatei im Build ihrem Dateinamen zu.
+ * Replaces fonts that Bun inlines into the stylesheet as `data:` URLs during bundling with references to the same files
+ * in the build. Bun always inlines files below 128 KB. The fonts should arrive as separate files, though, so that the
+ * `preload` hints in `index.html` take effect and the browser does not load them a second time with the stylesheet.
+ * `files` maps the Base64 content of each font file in the build to its file name.
  */
 export function linkFontFiles(css: string, files: ReadonlyMap<string, string>): string {
   return css.replace(INLINE_FONT, (_match, _quote: string, data: string) => {

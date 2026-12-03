@@ -3,8 +3,8 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpat
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-// Prüft scripts/measure-coverage.mjs an kleinen Messprojekten in einem temporären Git-Repository. Die Skripte laufen dort
-// unverändert, damit Ausweisung, Bereichstrennung und Abbruchregeln genau so geprüft werden, wie die CI sie nutzt.
+// Tests scripts/measure-coverage.mjs on small measurement projects in a temporary Git repository. The scripts run there
+// unchanged, so that reporting, area separation and abort rules are tested exactly as CI uses them.
 const ROOT = resolve(import.meta.dir, "..");
 const SCRIPTS = ["coverage-config.mjs", "coverage-preload.mjs", "measure-coverage.mjs"];
 const NESTED_TIMEOUT = 60_000;
@@ -46,7 +46,7 @@ function git(cwd: string, ...args: string[]) {
   return result.stdout.toString().trim();
 }
 
-/** Legt ein Messprojekt mit den Messskripten, den installierten Paketen und den angegebenen Dateien an. */
+/** Creates a measurement project with the measurement scripts, the installed packages and the given files. */
 function createProject(files: Record<string, string>) {
   const project = realpathSync(mkdtempSync(join(tmpdir(), "its-me-abdeckung-")));
   projects.push(project);
@@ -64,7 +64,7 @@ function createProject(files: Record<string, string>) {
   return project;
 }
 
-/** Führt die Messung im Messprojekt aus und liest `coverage/summary.json`, falls sie geschrieben wurde. */
+/** Runs the measurement in the measurement project and reads `coverage/summary.json` if it was written. */
 function measure(project: string) {
   const run = Bun.spawnSync({ cmd: [process.execPath, "scripts/measure-coverage.mjs"], cwd: project, stdout: "pipe", stderr: "pipe" });
   const summaryFile = join(project, "coverage", "summary.json");

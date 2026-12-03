@@ -21,14 +21,14 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
-    # Offizielles Playwright-Image in derselben Version wie @playwright/test in bun.lock: Browser und Systembibliotheken
-    # sind damit festgelegt. Die Tests laufen gegen den lokal gebauten Stand unter 127.0.0.1 ohne Zugriff auf fremde Server.
+    # Official Playwright image in the same version as @playwright/test in bun.lock, which pins the browser and system
+    # libraries. The tests run against the locally built state at 127.0.0.1 without access to third-party servers.
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      # setup-bun entpackt Bun mit unzip, das im Playwright-Image fehlt.
+      # setup-bun unpacks Bun with unzip, which is missing from the Playwright image.
       - run: apt-get update && apt-get install --yes --no-install-recommends unzip
       - uses: oven-sh/setup-bun@v2
         with:
@@ -38,11 +38,11 @@ jobs:
 
   integration:
     runs-on: ubuntu-latest
-    # Backend-Tests einschließlich der Integration mit einer leeren Qdrant-Instanz und des Imports der Lebenslaufdaten. Der
-    # Job läuft im Bun-Image, Qdrant als Service-Container im selben Job-Netz ohne „ports“: Qdrant veröffentlicht keinen
-    # Port auf dem Runner, nur der Job-Container erreicht ihn unter dem Dienstnamen. Die Instanz ist leer und wird mit dem
-    # Job verworfen. Der Schlüssel ist ein fiktiver Wert nur für diese Instanz. Lebenslaufdaten gibt es nur als fiktive
-    # Vorlage aus dem Checkout und als fiktive Testdateien in temporären Verzeichnissen; CV_FILE ist nicht gesetzt.
+    # Backend tests including the integration with an empty Qdrant instance and the CV data import. The job runs in the
+    # Bun image, Qdrant as a service container in the same job network without "ports": Qdrant publishes no port on the
+    # runner, only the job container reaches it by its service name. The instance is empty and discarded with the job.
+    # The key is a fictional value for this instance only. CV data exists only as the fictional template from the
+    # checkout and as fictional test files in temporary directories; CV_FILE is not set.
     container:
       image: oven/bun:1.4.5-slim
     services:

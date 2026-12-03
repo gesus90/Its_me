@@ -1,162 +1,162 @@
-# Tests und Abdeckung
+# Tests and coverage
 
-Teststufen, Befehle, Abdeckung je Bereich, Messgrenzen, begründete Ausnahmen und noch fehlende Tests für **Its me**. Konfiguration der Skripte und der CI: [Konfiguration.md](./Konfiguration.md), Abschnitte 1 und 7.
+Test levels, commands, coverage per area, measurement limits, justified exceptions and missing tests for **Its me**. Configuration of the scripts and the CI: [Configuration.md](./Configuration.md), sections 1 and 7.
 
-## 1. Teststufen und Befehle
+## 1. Test levels and commands
 
-| Stufe | Befehl | Umfang | Umgebung |
+| Level | Command | Scope | Environment |
 | :--- | :--- | :--- | :--- |
-| Unit- und Komponententests | `bun run test:frontend` | Chat-Logik, Beispieldaten, Erfahrungen samt Abgleich des Abschnitts „Prüfung“ mit Skripten, Schwellen und CI-Workflow, Komponenten, Navigation, Demo-Zustände, Vorrendern, Übernahme durch React, Schriften, Stylesheet-Regeln, Unabhängigkeit vom Backend, Name und Neutralität der Vorlage, Abdeckungsmessung an Messprojekten (Abschnitt 2.3), Qdrant-Infrastruktur und Schutz lokaler Daten (`tests/infrastructure.test.ts`, Abschnitt 5.1), Vorlage der Lebenslaufdaten und Schutz eigener Dateien vor Git und Build (`tests/cvData.test.ts`, Abschnitt 5.2) | `bun test` mit Happy DOM, Dateien unter `tests/` |
-| Unit-Tests des Backends | `bun test ./server` | Konfiguration, Verbindungsprüfung und Start des Backends gegen einen nachgespielten Qdrant auf `127.0.0.1`: Erfolg, Ablehnung des Schlüssels, Serverfehler, fehlerhafte Antworten, Zeitüberschreitung, Ausfall. Prüfung und Laden der Lebenslaufdaten (`server/cv.test.ts`, `server/cvFile.test.ts`), Name für den Titel der Startseite (`server/startPage.test.ts`) und Start mit eigener, fehlender und ungültiger Datei | `bun test`, Dateien `*.test.ts` unter `server/`, auch in `bun run coverage` |
-| Abdeckung | `bun run coverage` | Bun-eigene Zeilen- und Funktionsabdeckung und getrennte Messung von Frontend und Backend mit Anweisungen, Verzweigungen, Funktionen und Zeilen (Abschnitt 2) | wie Unit- und Komponententests |
-| Build | `bun run build` | Statischer Build mit vorgerenderter Startseite, bricht bei weiteren HTML-Dokumenten oder fehlenden Schriftdateien ab | Bun |
-| Browser-E2E | `bun run test:e2e` | Wichtigste Nutzerwege, Startansicht nach Entwurf, Schriften und Titelverlauf im gebauten Stand auf vier Zielgrößen (Abschnitt 4) | Playwright mit Chromium gegen `bun run preview` unter `http://127.0.0.1:4174` |
-| Integration | `docker compose run --rm backend bun test ./server` | Verbindung des Backends über seine Konfiguration zu einer leeren Qdrant-Instanz, falscher Schlüssel, Ausfall des Dienstes (Abschnitt 5.1). Import der Lebenslaufdaten über den echten Startpunkt mit fiktiven Dateien (Abschnitt 5.2) | Backend-Container im internen Netz von `compose.yaml`, in der CI Job `integration` |
+| Unit and component tests | `bun run test:frontend` | Chat logic, sample data, experience section including the comparison of the "Prüfung" section with scripts, thresholds and CI workflow, components, navigation, demo states, pre-rendering, takeover by React, fonts, stylesheet rules, independence from the backend, name and neutrality of the template including the README badges, coverage measurement on sample projects (section 2.3), Qdrant infrastructure and protection of local data (`tests/infrastructure.test.ts`, section 5.1), CV data template and protection of your own files from Git and the build (`tests/cvData.test.ts`, section 5.2) | `bun test` with Happy DOM, files under `tests/` |
+| Backend unit tests | `bun test ./server` | Configuration, connection check and start of the backend against a simulated Qdrant on `127.0.0.1`: success, rejected key, server error, invalid responses, timeout, outage. Validation and loading of the CV data (`server/cv.test.ts`, `server/cvFile.test.ts`), name for the start page title (`server/startPage.test.ts`) and start with your own, a missing and an invalid file | `bun test`, files `*.test.ts` under `server/`, also in `bun run coverage` |
+| Coverage | `bun run coverage` | Bun's own line and function coverage and separate measurement of frontend and backend with statements, branches, functions and lines (section 2) | as unit and component tests |
+| Build | `bun run build` | Static build with pre-rendered start page; fails on additional HTML documents or missing font files | Bun |
+| Browser E2E | `bun run test:e2e` | Most important user journeys, start view according to the design, fonts and title gradient in the built state on four target sizes (section 4) | Playwright with Chromium against `bun run preview` at `http://127.0.0.1:4174` |
+| Integration | `docker compose run --rm backend bun test ./server` | Connection of the backend via its configuration to an empty Qdrant instance, wrong key, service outage (section 5.1). CV data import via the real entry point with fictional files (section 5.2) | Backend container in the internal network of `compose.yaml`, in CI the job `integration` |
 
-Unit-, Komponenten-, Abdeckungs- und Build-Prüfungen laufen lokal vor jedem Commit und in der CI bei jedem Push und Pull Request. Die Browser-E2E und die Integration mit Qdrant laufen in der CI ebenfalls bei jedem Push und Pull Request, lokal bei jeder Änderung an der Oberfläche bzw. an Backend und Infrastruktur.
+Unit, component, coverage and build checks run locally before every commit and in CI on every push and pull request. The browser E2E tests and the integration with Qdrant also run in CI on every push and pull request, and locally with every change to the interface or to backend and infrastructure respectively.
 
-Für die Browser-E2E braucht Playwright lokal einmalig den passenden Browser:
+For the browser E2E tests, Playwright needs the matching browser once locally:
 
 ```sh
 bunx playwright install --only-shell chromium
 bun run test:e2e
 ```
 
-`bun run test:e2e` baut vorher selbst neu. Fehlgeschlagene Tests hinterlegen einen Trace unter `test-results/e2e/` (von Git ausgeschlossen), anzusehen mit `bunx playwright show-trace <Pfad>/trace.zip`.
+`bun run test:e2e` rebuilds on its own beforehand. Failed tests leave a trace under `test-results/e2e/` (excluded from Git), viewable with `bunx playwright show-trace <path>/trace.zip`.
 
-## 2. Abdeckung je Bereich
+## 2. Coverage per area
 
-`bun run coverage` führt zwei Messungen aus:
+`bun run coverage` runs two measurements:
 
-1. **Bun-eigene Messung:** `bun test ./tests --coverage` mit `coverageThreshold = 1.0` aus `bunfig.toml`, danach prüft `scripts/check-coverage.mjs`, dass jede ausführbare Datei unter `src/` im Bericht steht und vollständige Zeilen- und Funktionsabdeckung hat. Das ist die bestehende Prüfgrenze und gilt unverändert weiter.
-2. **Getrennte Messung je Bereich:** `scripts/measure-coverage.mjs` misst Frontend und Backend nacheinander im selben Lauf und hält den geprüften Commit fest. Für jeden Bereich startet es `bun test` mit `scripts/coverage-preload.mjs`. Diese Datei instrumentiert jede geladene Quelldatei des Bereichs mit Istanbul (`istanbul-lib-instrument`), weil Bun selbst keine Anweisungen und Verzweigungen zählt. Dateien, die kein Test lädt, kommen mit leeren Zählern in den Bericht, sodass ungetestete Dateien die Abdeckung senken statt zu fehlen.
+1. **Bun's own measurement:** `bun test ./tests --coverage` with `coverageThreshold = 1.0` from `bunfig.toml`; afterwards `scripts/check-coverage.mjs` checks that every executable file under `src/` is in the report and has complete line and function coverage. This is the existing check boundary and continues to apply unchanged.
+2. **Separate measurement per area:** `scripts/measure-coverage.mjs` measures frontend and backend one after the other in the same run and records the checked commit. For each area it starts `bun test` with `scripts/coverage-preload.mjs`. This file instruments every loaded source file of the area with Istanbul (`istanbul-lib-instrument`), because Bun itself does not count statements and branches. Files that no test loads enter the report with empty counters, so untested files lower the coverage instead of being missing.
 
-| Bereich | Quellcode | Tests | Ergebnis |
+| Area | Source code | Tests | Result |
 | :--- | :--- | :--- | :--- |
-| Frontend | alle `.ts`/`.tsx`-Dateien unter `src/` | `tests/` | `coverage/frontend/` |
-| Backend | alle Code-Dateien unter `server/` außer `*.test.*` | `*.test.*` unter `server/` | `coverage/backend/` |
+| Frontend | all `.ts`/`.tsx` files under `src/` | `tests/` | `coverage/frontend/` |
+| Backend | all code files under `server/` except `*.test.*` | `*.test.*` under `server/` | `coverage/backend/` |
 
-Der gemeinsame Istanbul-Bericht `coverage/lcov.info` enthält alle messbaren Dateien beider Bereiche einschließlich ungetesteter Dateien und ihrer Verzweigungen. Er ersetzt nach der Prüfung den Bun-Bericht. Jeder Bereich mit messbaren Dateien erhält einen Textbericht in der Ausgabe, `lcov.info` und `coverage-summary.json`. `coverage/summary.json` fasst Commit, lokale Änderungen, Schwellen, Status, Istwerte, unvollständige Dateien und Ausnahmen beider Bereiche zusammen. Der Status ist „gemessen“ oder, wenn ein Bereich keine messbaren Dateien hat, „kein Anwendungscode“. Ein leerer Bereich erscheint so weder als fehlend noch mit scheinbaren 100 %. Die Messung bricht ab, wenn Code außerhalb der Messbereiche liegt und keine Ausnahme aus Abschnitt 3 greift. So fällt etwa ein Backend in einem anderen Verzeichnis nicht unbemerkt aus der Messung.
+The combined Istanbul report `coverage/lcov.info` contains all measurable files of both areas, including untested files and their branches. It replaces the Bun report after the check. Every area with measurable files gets a text report in the output, `lcov.info` and `coverage-summary.json`. `coverage/summary.json` summarises commit, local changes, thresholds, status, actual values, incomplete files and exceptions of both areas. The status is "gemessen" (measured) or, if an area has no measurable files, "kein Anwendungscode" (no application code). An empty area thus appears neither as missing nor with apparent 100 %. The measurement fails if code lies outside the measured areas and no exception from section 3 applies. This way, for example, a backend in another directory does not silently drop out of the measurement.
 
-### 2.1 Schwellen
+### 2.1 Thresholds
 
-Nach der ersten vollständigen Messung gelten für beide Bereiche je **100 %** für Anweisungen, Verzweigungen, Funktionen und Zeilen (`THRESHOLDS` in `scripts/coverage-config.mjs`). Die CI bricht ab, wenn ein Wert darunter fällt. Seit unter `server/` Code liegt, gilt die Schwelle auch für das Backend. Ohne messbaren Code würde die Messung das Backend als „kein Anwendungscode“ ausweisen. Das Frontend muss messbaren Code haben, sonst bricht die Messung ab.
+After the first complete measurement, **100 %** for statements, branches, functions and lines applies to both areas (`THRESHOLDS` in `scripts/coverage-config.mjs`). CI fails if a value drops below. Since there is code under `server/`, the threshold also applies to the backend. Without measurable code, the measurement would report the backend as "kein Anwendungscode". The frontend must have measurable code, otherwise the measurement fails.
 
-### 2.2 Istwerte
+### 2.2 Actual values
 
-| Bereich | Dateien | Anweisungen | Verzweigungen | Funktionen | Zeilen |
+| Area | Files | Statements | Branches | Functions | Lines |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Frontend | 17, alle von Tests geladen | 100 % (215 / 215) | 100 % (123 / 123) | 100 % (104 / 104) | 100 % (190 / 190) |
-| Backend | 7, alle von Tests geladen | 100 % (278 / 278) | 100 % (218 / 218) | 100 % (46 / 46) | 100 % (230 / 230) |
+| Frontend | 17, all loaded by tests | 100 % (215 / 215) | 100 % (123 / 123) | 100 % (104 / 104) | 100 % (190 / 190) |
+| Backend | 7, all loaded by tests | 100 % (278 / 278) | 100 % (218 / 218) | 100 % (46 / 46) | 100 % (230 / 230) |
 
-Die erste vollständige Messung ergab im Frontend 99,18 % Verzweigungen (122 / 123): In `src/components/SourcePanel.tsx` fehlte der Fall, dass beim Öffnen des Quellenpanels kein Element den Fokus hat. Ein Komponententest deckt ihn jetzt ab. Die Bun-eigene Messung meldet für alle 17 Dateien 100 % Zeilen und Funktionen. Das Backend (`server/config.ts`, `server/qdrant.ts`, `server/cv.ts`, `server/cvFile.ts`, `server/startPage.ts`, `server/start.ts`, `server/main.ts`) erreicht die Werte mit den Unit-Tests gegen den nachgespielten Qdrant und mit fiktiven Lebenslaufdateien. Die Fälle mit laufendem Dienst entfallen in dieser Messung (Abschnitt 6). Aktuelle Werte stehen nach jedem Lauf in `coverage/summary.json`.
+The first complete measurement showed 99.18 % branches in the frontend (122 / 123): in `src/components/SourcePanel.tsx` the case was missing where no element has focus when the source panel opens. A component test now covers it. Bun's own measurement reports 100 % lines and functions for all 17 files. The backend (`server/config.ts`, `server/qdrant.ts`, `server/cv.ts`, `server/cvFile.ts`, `server/startPage.ts`, `server/start.ts`, `server/main.ts`) reaches these values with the unit tests against the simulated Qdrant and with fictional CV files. The cases with a running service are skipped in this measurement (section 6). Current values are written to `coverage/summary.json` after every run.
 
-### 2.3 Prüfung der Messung
+### 2.3 Checking the measurement
 
-`tests/coverage.test.ts` führt `scripts/measure-coverage.mjs` unverändert in kleinen Messprojekten aus, je einem temporären Git-Repository mit eigenem `src/`, `tests/` und bei Bedarf `server/`. Geprüft wird:
-- Ein Bereich ohne messbare Dateien steht in Ausgabe und `coverage/summary.json` als „kein Anwendungscode“, die Messung besteht.
-- Eine Datei, die kein Test lädt, geht mit leeren Zählern ein, steht als unvollständig im Bericht und lässt die Messung unter der Schwelle scheitern.
-- Der gemeinsame LCOV-Bericht enthält auch ungetestete Dateien und Backend-Code.
-- Backend-Code unter `server/` wird mit seinen Tests getrennt vom Frontend gemessen. Eine fehlende Verzweigung im Backend lässt nur das Backend scheitern.
-- Code außerhalb der Messbereiche ohne begründete Ausnahme bricht die Messung ab, bevor ein Bericht entsteht.
+`tests/coverage.test.ts` runs `scripts/measure-coverage.mjs` unchanged in small sample projects, each a temporary Git repository with its own `src/`, `tests/` and, if needed, `server/`. It checks:
+- An area without measurable files appears as "kein Anwendungscode" in the output and in `coverage/summary.json`, and the measurement passes.
+- A file that no test loads enters with empty counters, is listed as incomplete in the report and makes the measurement fail below the threshold.
+- The combined LCOV report also contains untested files and backend code.
+- Backend code under `server/` is measured with its tests separately from the frontend. A missing branch in the backend makes only the backend fail.
+- Code outside the measured areas without a justified exception aborts the measurement before a report is written.
 
-## 3. Begründete Ausnahmen
+## 3. Justified exceptions
 
-Diese Code-Dateien liegen bewusst außerhalb der Messbereiche (`EXCEPTIONS` in `scripts/coverage-config.mjs`):
+These code files deliberately lie outside the measured areas (`EXCEPTIONS` in `scripts/coverage-config.mjs`):
 
-| Pfad | Begründung |
+| Path | Justification |
 | :--- | :--- |
-| `tests/` | Unit- und Komponententests samt Test-Hilfen (`tests/dom.ts`) |
-| `e2e/` | Browser-E2E-Tests |
-| `scripts/` | Build- und Prüfwerkzeuge. Die Logik des Vorrenderns liegt in `src/staticPage.tsx` und wird gemessen. `scripts/prerender.mjs` läuft bei jedem Build und bricht bei Fehlern ab. Die Abdeckungsmessung prüft `tests/coverage.test.ts` an Messprojekten (Abschnitt 2.3) |
-| `eslint.config.mjs`, `playwright.config.ts` | Werkzeugkonfiguration |
+| `tests/` | Unit and component tests including test helpers (`tests/dom.ts`) |
+| `e2e/` | Browser E2E tests |
+| `scripts/` | Build and check tools. The pre-rendering logic lives in `src/staticPage.tsx` and is measured. `scripts/prerender.mjs` runs on every build and fails on errors. `tests/coverage.test.ts` checks the coverage measurement on sample projects (section 2.3) |
+| `eslint.config.mjs`, `playwright.config.ts` | Tool configuration |
 
-Im Anwendungscode gibt es keine Ausnahmen und keine `istanbul ignore`-Kommentare.
+The application code has no exceptions and no `istanbul ignore` comments.
 
-## 4. Browser-E2E
+## 4. Browser E2E
 
-`e2e/nutzerwege.spec.ts` prüft den gebauten, vorgerenderten Stand. Jeder Test läuft in vier Playwright-Projekten mit den Zielgrößen aus [DESIGN.md](../DESIGN.md), Abschnitt 4: `smartphone` (`390 × 844`), `tablet-hoch` (`820 × 1180`), `tablet-quer` (`1180 × 820`) und `desktop` (`1440 × 900`). Smartphone und Tablets laufen mit Touch und mobilem Viewport.
+`e2e/nutzerwege.spec.ts` checks the built, pre-rendered state. Every test runs in four Playwright projects with the target sizes from [DESIGN.md](../DESIGN.md), section 4: `smartphone` (`390 × 844`), `tablet-hoch` (`820 × 1180`), `tablet-quer` (`1180 × 820`) and `desktop` (`1440 × 900`). Smartphone and tablets run with touch and a mobile viewport.
 
-| Nutzerweg | Prüfung |
+| User journey | Check |
 | :--- | :--- |
-| Name der Vorlage | Dokumenttitel „Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)“, erste Projektkarte und Titel der ersten Arbeitsprobe „Its me!“, Quelle 1 der Demo-Antworten heißt „Its me!“. Das Profil trägt „Profil · Beispieldaten“ und nennt „Alex Beispiel“ als fiktiven Beispielnamen |
-| Navigation | Alle fünf Punkte vollständig sichtbar, jeder Bereich erreichbar, `aria-current` am gewählten Punkt, Adresse bleibt `/`, keine Verlaufseinträge, „Im Chat fragen“ führt in den Chat |
-| Startansicht | Pillen, jede Zeile von Titel und Untertitel sowie die Beispielfragen stehen auf der Spaltenmitte, die Spalte ist höchstens `760px` breit (Smartphone `16px` Seitenabstand). Abstand oben `clamp(40px, 13vh, 130px)`, Pille zu Titel `20px`, Titel zu Untertitel `16px`, Untertitel zu Beispielfragen `32px`, Titel `46px` / `56px` (Smartphone `32px` / `40px`), Untertitel höchstens `34em`. Der Hinweis zu den freigegebenen Quellen steht als Pille über dem Titel, über dem Eingabefeld steht nichts, „Beispielfragen“ ist nur für Screenreader da. Beide Pillen gleich gestaltet (`28px` hoch, Rahmen, Fläche, Geist Mono `12px`, Punkt `6 × 6 px` mit `8px` Abstand), nebeneinander oder untereinander mit `8px` Abstand. Ohne Demo-Pille bleibt der Titelblock stehen bzw. rückt auf dem Smartphone um die entfallene Pillenzeile nach oben, die übrige Pille steht mittig. Senden-Knopf als heller Kreis `44 × 44 px` mit dunklem Pfeil, auch gesperrt bei leerem Feld. Textcursor `2 × 22 px` mit Verlauf, senkrecht mittig und an der Einfügemarke, auch nach Pfeiltasten. Datenschutzsatz `10px` unter dem Eingabefeld in Outfit `12px` / `18px` mit Schloss `13 × 13 px`, darunter die Links in Geist Mono `11.5px`, je `24px` hoch mit `16px` Abstand, unterstrichen nur bei Hover und Tastaturfokus |
-| Erfahrungen | Menüpunkt vollständig sichtbar und vom Seitenanfang per Tab erreichbar, sichtbarer Fokusrahmen, Enter öffnet den Bereich, `aria-current` und Fokus bleiben am Menüpunkt. Zwischenüberschriften Werdegang, Fähigkeiten und Arbeitsproben, Platzhalter im Werdegang, erste Arbeitsprobe „Its me!“ mit fünf Abschnitten und ihrem Stand („Backend und Qdrant“ als „Noch nicht umgesetzt“ mit Stand, Aufgaben des Backends und Zweck von Qdrant, „RAG-Funktionen“ als „Geplant“ ohne verfügbare Suche oder Modellantworten). „Tests und CI“ per Leertaste wählen und per Enter abwählen, Live-Region nennt die Zahl der Abschnitte. Adresse bleibt `/`, keine Verlaufseinträge |
-| Chat | Beispielfrage durchläuft „Lädt“ und endet als Demo-Antwort mit drei Quellenkarten, freie Eingabe per Schaltfläche und Enter, unbekannte Frage endet als „Keine passende Quelle“ |
-| Quellenansicht | Zitat und Karte öffnen das Panel, ab `1024px` rechts angedockt (`360px` bzw. `400px` breit, volle Höhe, Chat-Spalte bleibt `760px`), darunter als Bottom Sheet über dem Scrim (`38 %` bzw. `62 %` Höhe). Blättern, Schließen per Schaltfläche, Escape und Scrim, Fokus zurück zum Auslöser, Bereichswechsel schließt das Panel |
-| Tastaturbedienung | Tab-Reihenfolge ab der Navigation, sichtbarer Fokusrahmen, Enter und Leertaste auf Navigationspunkten, Eingabe und Absenden per Tastatur, Zitat per Umschalt+Tab und Enter, Fokus im Panel, Escape mit Fokusrückgabe |
-| Fehlerzustände | `?zustand=fehler` mit „Erneut versuchen“ und Fokus im Eingabefeld, `?zustand=keine-quelle` mit weiteren Fragen, `?zustand=laden` mit gesperrtem, blassem Senden-Knopf (Deckkraft `0.5`) und gesperrtem „Im Chat fragen“ |
-| Reduzierte Bewegung | Mit `prefers-reduced-motion: reduce` stehen Farbflächen, Ladepunkte und Textcursor still, ohne Einschränkung laufen ihre Animationen |
-| Ohne JavaScript | Alle fünf Ansichten untereinander sichtbar, Navigation und Eingabefeld entfallen, Hinweis zum Chat sichtbar, unter Erfahrungen sind Werdegang und der Abschnitt zu Backend und Qdrant lesbar |
-| Schriften | Nur die beiden Schriftdateien `Outfit-<Hash>.woff2` und `GeistMono-<Hash>.woff2` vom eigenen Build, `document.fonts` meldet nur Outfit und Geist Mono als geladen. Titel, Verlaufswort, Untertitel, Beispielfragen, Navigation und Datenschutzsatz werden in Outfit gezeichnet, Hinweis-Pillen, Kategorien und Fußzeilenlinks in Geist Mono (`CSS.getPlatformFontsForNode`). Ein Testtitel mit „Jägy Öüß“ als Verlaufswort hat mit Verlauf dieselbe oberste und unterste Tintenzeile wie einfarbig. Bei zurückgehaltenen Schriftdateien behalten Kapsel, Pillen, Titel, Untertitel, Beispielfragen, Eingabefeld und Fußzeile beim Wechsel von der Ersatzschrift zu Outfit Lage und Höhe. Ohne lokale Ersatzschrift auf dem Gerät entfällt dieser letzte Test |
+| Template name | Document title "Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)", first project card and title of the first work sample "Its me!", source 1 of the demo answers is called "Its me!". The profile carries "Profil · Beispieldaten" and names "Alex Beispiel" as a fictional sample name |
+| Navigation | All five items fully visible, every area reachable, `aria-current` on the selected item, address stays `/`, no history entries, "Im Chat fragen" leads to the chat |
+| Start view | Pills, every line of title and subtitle and the sample questions sit on the column centre, the column is at most `760px` wide (smartphone `16px` side spacing). Top spacing `clamp(40px, 13vh, 130px)`, pill to title `20px`, title to subtitle `16px`, subtitle to sample questions `32px`, title `46px` / `56px` (smartphone `32px` / `40px`), subtitle at most `34em`. The note about approved sources is a pill above the title, nothing sits above the input field, "Beispielfragen" exists for screen readers only. Both pills styled identically (`28px` high, border, surface, Geist Mono `12px`, `6 × 6 px` dot with `8px` spacing), side by side or stacked with `8px` gap. Without the demo pill the title block stays in place or, on the smartphone, moves up by the removed pill row, and the remaining pill is centred. Send button as a light `44 × 44 px` circle with a dark arrow, also when disabled with an empty field. Text cursor `2 × 22 px` with gradient, vertically centred and at the insertion point, also after arrow keys. Privacy sentence `10px` below the input field in Outfit `12px` / `18px` with a `13 × 13 px` lock, below it the links in Geist Mono `11.5px`, each `24px` high with `16px` gap, underlined only on hover and keyboard focus |
+| Experience | Menu item fully visible and reachable by Tab from the top of the page, visible focus ring, Enter opens the area, `aria-current` and focus stay on the menu item. Subheadings "Werdegang", "Fähigkeiten" and "Arbeitsproben", placeholder in the career path, first work sample "Its me!" with five sections and their progress ("Backend und Qdrant" as "Noch nicht umgesetzt" with status, tasks of the backend and purpose of Qdrant, "RAG-Funktionen" as "Geplant" without available search or model answers). Select "Tests und CI" with Space and deselect it with Enter; the live region names the number of sections. Address stays `/`, no history entries |
+| Chat | A sample question passes through "Lädt" and ends as a demo answer with three source cards, free input via button and Enter, an unknown question ends as "Keine passende Quelle" |
+| Source view | Citation and card open the panel, docked on the right from `1024px` (`360px` or `400px` wide, full height, chat column stays `760px`), below that as a bottom sheet above the scrim (`38 %` or `62 %` height). Paging, closing via button, Escape and scrim, focus back to the trigger, switching areas closes the panel |
+| Keyboard | Tab order from the navigation, visible focus ring, Enter and Space on navigation items, input and submit by keyboard, citation via Shift+Tab and Enter, focus in the panel, Escape with focus return |
+| Error states | `?zustand=fehler` with "Erneut versuchen" and focus in the input field, `?zustand=keine-quelle` with further questions, `?zustand=laden` with a disabled, faded send button (opacity `0.5`) and a disabled "Im Chat fragen" |
+| Reduced motion | With `prefers-reduced-motion: reduce`, glows, loading dots and text cursor stand still; without the preference their animations run |
+| Without JavaScript | All five views visible one below the other, navigation and input field omitted, note about the chat visible, career path and the section about backend and Qdrant readable under experience |
+| Fonts | Only the two font files `Outfit-<hash>.woff2` and `GeistMono-<hash>.woff2` from the project's own build; `document.fonts` reports only Outfit and Geist Mono as loaded. Title, gradient word, subtitle, sample questions, navigation and privacy sentence are drawn in Outfit; note pills, categories and footer links in Geist Mono (`CSS.getPlatformFontsForNode`). A test title with "Jägy Öüß" as the gradient word has the same topmost and bottommost ink row with gradient as in a single colour. With held-back font files, capsule, pills, title, subtitle, sample questions, input field and footer keep their position and height when switching from the fallback font to Outfit. Without a local fallback font on the device, this last test is skipped |
 
-In jedem Test gelten außerdem:
-- **Isolation:** Jede Anfrage an eine andere Adresse als den lokalen Build wird abgebrochen und lässt den Test scheitern.
-- **Keine Konsolenfehler:** Fehler in der Browser-Konsole, etwa eine Abweichung beim Übernehmen des vorgerenderten HTML, lassen den Test scheitern.
-- **Kein waagerechter Bildlauf:** Weder die Seite noch der Scrollbereich ragen über die Ansichtsbreite hinaus.
+In every test, the following also applies:
+- **Isolation:** Every request to an address other than the local build is aborted and makes the test fail.
+- **No console errors:** Errors in the browser console, for example a mismatch when taking over the pre-rendered HTML, make the test fail.
+- **No horizontal scrolling:** Neither the page nor the scroll area extends beyond the viewport width.
 
-`bun run preview` (`scripts/serve-dist.mjs`) liefert `dist/` unter `127.0.0.1:4174` aus: `/` liefert die Startseite, Assets kommen unter ihrem Dateinamen, alle anderen Pfade ergeben `404`.
+`bun run preview` (`scripts/serve-dist.mjs`) serves `dist/` at `127.0.0.1:4174`: `/` returns the start page, assets are served under their file name, all other paths return `404`.
 
-## 5. Integration und fehlende Tests
+## 5. Integration and missing tests
 
-### 5.1 Integration mit Qdrant
+### 5.1 Integration with Qdrant
 
-`server/qdrant.integration.test.ts` prüft das Backend mit einer leeren Qdrant-Instanz. Das Backend verbindet sich dabei über seine eigene Konfiguration (`QDRANT_URL`, `QDRANT_API_KEY`). Weil Qdrant keinen veröffentlichten Port hat, läuft der Test im Backend-Container im internen Netz ([Konfiguration.md](./Konfiguration.md), Abschnitt 10.5) und in der CI im Job `integration` mit einer frischen Instanz als Service-Container.
+`server/qdrant.integration.test.ts` checks the backend with an empty Qdrant instance. The backend connects via its own configuration (`QDRANT_URL`, `QDRANT_API_KEY`). Because Qdrant has no published port, the test runs in the backend container in the internal network ([Configuration.md](./Configuration.md), section 10.5) and in CI in the job `integration` with a fresh instance as a service container.
 
-| Fall | Erwartung | Braucht laufenden Dienst |
+| Case | Expectation | Needs a running service |
 | :--- | :--- | :--- |
-| Erreichbarkeit | `checkQdrant` meldet `ok`, die Version und `0` Collections | ja |
-| Nichts anlegen | Drei Prüfungen nacheinander, die Zahl der Collections bleibt `0` | ja |
-| Start des Backends | `startBackend` endet mit `0` und meldet „ist erreichbar, 0 Collections“ | ja |
-| Falscher Schlüssel | Qdrant antwortet mit `401`, das Backend meldet `nicht-autorisiert` mit dem Hinweis auf `QDRANT_API_KEY` | ja |
-| Ausfall | An einer Adresse ohne Dienst endet der Start mit `1` und der Meldung `nicht-erreichbar` mit Adresse und Ursache, ohne den Schlüssel | nein |
+| Reachability | `checkQdrant` reports `ok`, the version and `0` collections | yes |
+| Create nothing | Three checks in a row; the number of collections stays `0` | yes |
+| Backend start | `startBackend` ends with `0` and reports "ist erreichbar, 0 Collections" | yes |
+| Wrong key | Qdrant answers with `401`; the backend reports `nicht-autorisiert` with the hint to `QDRANT_API_KEY` | yes |
+| Outage | At an address without a service, the start ends with `1` and the message `nicht-erreichbar` with address and cause, without the key | no |
 
-Ohne `QDRANT_URL`, etwa in `bun run coverage` auf dem Rechner, überspringt `bun test` die vier Fälle mit laufendem Dienst sichtbar („4 skip“). Der Ausfall läuft immer. Den Ausfall eines laufenden Dienstes zeigt zusätzlich `docker compose stop qdrant` mit anschließendem `docker compose run --rm --no-deps backend` (Exit-Code `1`). `tests/infrastructure.test.ts` prüft ohne Docker, dass `compose.yaml` und der CI-Job keinen Port veröffentlichen, dass nur das Backend im Netz von Qdrant hängt, dass Git und `.vercelignore` lokale Daten ausschließen und dass kein CI-Job Artefakte hochlädt. Außerdem gleicht er die Jobs des Workflows mit [Konfiguration.md](./Konfiguration.md), Abschnitt 7 ab.
+Without `QDRANT_URL`, for example in `bun run coverage` on the host, `bun test` visibly skips the four cases with a running service ("4 skip"). The outage case always runs. The outage of a running service is additionally shown by `docker compose stop qdrant` followed by `docker compose run --rm --no-deps backend` (exit code `1`). Without Docker, `tests/infrastructure.test.ts` checks that `compose.yaml` and the CI job publish no port, that only the backend is attached to the Qdrant network, that Git and `.vercelignore` exclude local data and that no CI job uploads artefacts. It also compares the jobs of the workflow with [Configuration.md](./Configuration.md), section 7.
 
-### 5.2 Import der Lebenslaufdaten
+### 5.2 CV data import
 
-Der Import liest die Datei aus `CV_FILE` oder die Vorlage `server/examples/cv.example.jsonl` ([Lebenslaufdaten.md](./Lebenslaufdaten.md)). Alle Tests nutzen fiktive Dateien in temporären Verzeichnissen außerhalb des Arbeitsbaums und setzen die Umgebung selbst, eine eigene Datei des Rechners oder aus `CV_DIR` fließt nie ein. Werte mit der Markierung „GEHEIM“ stehen für Inhalte, die in keiner Meldung und keiner Ausgabe vorkommen dürfen.
+The import reads the file from `CV_FILE` or the template `server/examples/cv.example.jsonl` ([CVData.md](./CVData.md)). All tests use fictional files in temporary directories outside the working tree and set the environment themselves; a file of your own on the machine or from `CV_DIR` is never used. Values marked "GEHEIM" (secret) stand for content that must not appear in any message or output.
 
-`server/cv.integration.test.ts` startet den echten Startpunkt `bun server/main.ts` als eigenen Prozess gegen einen nachgespielten Qdrant auf `127.0.0.1` und läuft deshalb lokal und im CI-Job `integration` gleich, ohne laufenden Dienst:
+`server/cv.integration.test.ts` starts the real entry point `bun server/main.ts` as a separate process against a simulated Qdrant on `127.0.0.1` and therefore runs the same locally and in the CI job `integration`, without a running service:
 
-| Fall | Erwartung |
+| Case | Expectation |
 | :--- | :--- |
-| Keine eigene Datei | Exit-Code `0`, Vorlage „weil CV_FILE nicht gesetzt ist“, Beispielname „Alex Beispiel“ |
-| Datei fehlt | Exit-Code `0`, Rückfall auf die Vorlage „weil die Datei aus CV_FILE fehlt“, kein Pfad in der Ausgabe |
-| Gültige eigene Datei | Exit-Code `0`, Zahl der Datensätze je Typ, freigegebener Anzeigename. Kein anderer Wert und kein Pfad in der Ausgabe |
-| Lokal geänderter freigegebener Name | Nach dem nächsten Start erscheint der geänderte Name, der alte nicht mehr |
-| Fehlender Freigabevermerk oder fehlender Anzeigename | Beispielname mit Begründung, der lokale Name erscheint nicht |
-| Ungültiges JSONL | Exit-Code `3`, Fehler mit Zeile und Feld ohne Inhalt, keine Meldung zum Titel, also weder Teilbestand noch Rückfall, keine Anfrage an Qdrant |
+| No file of your own | Exit code `0`, template "weil CV_FILE nicht gesetzt ist", sample name "Alex Beispiel" |
+| File missing | Exit code `0`, fallback to the template "weil die Datei aus CV_FILE fehlt", no path in the output |
+| Valid file of your own | Exit code `0`, number of records per type, approved display name. No other value and no path in the output |
+| Approved name changed locally | After the next start the changed name appears, the old one no longer |
+| Missing approval or missing display name | Sample name with reason; the local name does not appear |
+| Invalid JSONL | Exit code `3`, errors with line and field without content, no message about the title, so neither partial data nor fallback, no request to Qdrant |
 
-Die Unit-Tests prüfen dazu jede Regel des Formats einzeln (`server/cv.test.ts`: Typen, Pflichtfelder, IDs, Monate, Jahre, einzeiliger Anzeigename mit höchstens 80 Zeichen, Freigaben, unbekannte Felder, UTF-8, doppelte IDs, Querbezüge, höchstens 20 Fehler), das Laden mit nicht lesbaren Pfaden, Größengrenze und fehlender Vorlage (`server/cvFile.test.ts`), die öffentliche Angabe (`server/startPage.test.ts`) und die Meldungen beim Start (`server/start.test.ts`).
+In addition, the unit tests check every rule of the format individually (`server/cv.test.ts`: types, required fields, IDs, months, years, single-line display name with at most 80 characters, approvals, unknown fields, UTF-8, duplicate IDs, cross-references, at most 20 errors), loading with unreadable paths, size limit and a missing template (`server/cvFile.test.ts`), the public value (`server/startPage.test.ts`) and the messages at start (`server/start.test.ts`).
 
-`tests/cvData.test.ts` prüft den Schutz vor Git und Build: In einem Abbild aller Dateien, die Git aufnehmen würde, liegen eine fiktive eigene Datei unter `data/cv.jsonl` und eine zweite außerhalb, auf die `CV_FILE` zeigt. `git add --all` nimmt als einzige JSONL-Datei die Vorlage auf. `bun run build` erzeugt ein `dist/` ohne JSONL-Dateien, ohne die Inhalte beider fiktiver Dateien und ohne die längeren Texte der Vorlage. Außerdem prüft der Test, dass die Vorlage fiktiv ist, den Beispielnamen nicht freigibt, die Seite ihn gekennzeichnet zeigt und [Lebenslaufdaten.md](./Lebenslaufdaten.md) jedes Feld nennt. Dass kein CI-Job Artefakte hochlädt und `CV_FILE` in der CI nicht gesetzt ist, hält `tests/infrastructure.test.ts` fest.
+`tests/cvData.test.ts` checks the protection from Git and the build: in a copy of all files Git would add, there is a fictional file of your own under `data/cv.jsonl` and a second one outside, which `CV_FILE` points to. `git add --all` adds the template as the only JSONL file. `bun run build` creates a `dist/` without JSONL files, without the content of both fictional files and without the longer texts of the template. The test also checks that the template is fictional, does not approve the sample name, that the site shows it marked as such and that [CVData.md](./CVData.md) names every field. `tests/infrastructure.test.ts` enforces that no CI job uploads artefacts and that `CV_FILE` is not set in CI.
 
-### 5.3 Fehlende Tests
+### 5.3 Missing tests
 
-Diese Tests verlangt die Abnahme, sie lassen sich aber erst mit der zugehörigen Funktion schreiben:
+Acceptance requires these tests, but they can only be written together with the corresponding feature:
 
-| Fehlender Test | Grund |
+| Missing test | Reason |
 | :--- | :--- |
-| Integrationstests für Suche und Antworten aus Qdrant | Es gibt keine Collections, keine Embeddings und keine Modellanbindung |
-| Browser-E2E für die Sprachwahl | Die Oberfläche hat keine Sprachwahl, sie ist nur auf Deutsch |
+| Integration tests for search and answers from Qdrant | There are no collections, no embeddings and no model connection |
+| Browser E2E for the language selection | The interface has no language selection; it is German only |
 
-Weitere Integrationstests gehören mit dem Backend unter `server/`, laufen in der getrennten Backend-Messung (Abschnitt 2) und im CI-Job `integration` mit ausschließlich fiktiven Daten.
+Further integration tests belong with the backend under `server/`, run in the separate backend measurement (section 2) and in the CI job `integration` with fictional data only.
 
-## 6. Messgrenzen
+## 6. Measurement limits
 
-- **Zwei Messverfahren:** Bun misst Zeilen und Funktionen über JavaScriptCore. Istanbul zählt Anweisungen, Verzweigungen, Funktionen und Zeilen an der Quelldatei. Die Werte für Zeilen und Funktionen können sich deshalb in der Zahl unterscheiden, beide Verfahren verlangen 100 %.
-- **Was als Verzweigung zählt:** Istanbul zählt `if`/`else`, ternäre Ausdrücke, `&&`, `||`, `??`, `switch` und Standardwerte von Parametern. Optionale Verkettung (`?.`) zählt nicht als Verzweigung. Reine Typangaben (`interface`, `type`) zählen nicht als Anweisungen.
-- **Nur Unit- und Komponententests zählen:** Die Browser-E2E fließen nicht in die Abdeckung ein. Sie prüfen Wege, nicht Zeilen.
-- **Happy DOM berechnet kein Layout:** Maße, Container Queries, Bottom Sheet, Bewegung und Fokusrahmen prüfen nur die Browser-E2E.
-- **Ein Browser:** Die Browser-E2E laufen in Chromium, nicht in Firefox oder WebKit.
-- **Stylesheet:** `src/styles.css` hat keine Abdeckung im engeren Sinn. Stylesheet-Tests in `tests/` prüfen Regeln und Tokens, die Browser-E2E berechnete Werte.
-- **Backend:** Die Backend-Messung läuft auf dem Rechner ohne Qdrant. Die Fälle des Integrationstests mit laufendem Dienst entfallen dort und zählen nicht zur Abdeckung. Die 100 % erreichen die Unit-Tests gegen einen nachgespielten Qdrant. Ob das Backend mit echtem Qdrant zusammenarbeitet, zeigt nur die Integration (Abschnitt 5.1).
+- **Two measurement methods:** Bun measures lines and functions via JavaScriptCore. Istanbul counts statements, branches, functions and lines on the source file. The values for lines and functions can therefore differ in number; both methods require 100 %.
+- **What counts as a branch:** Istanbul counts `if`/`else`, ternary expressions, `&&`, `||`, `??`, `switch` and default parameter values. Optional chaining (`?.`) does not count as a branch. Pure type declarations (`interface`, `type`) do not count as statements.
+- **Only unit and component tests count:** The browser E2E tests do not contribute to coverage. They check journeys, not lines.
+- **Happy DOM computes no layout:** Dimensions, container queries, bottom sheet, motion and focus rings are checked only by the browser E2E tests.
+- **One browser:** The browser E2E tests run in Chromium, not in Firefox or WebKit.
+- **Stylesheet:** `src/styles.css` has no coverage in the strict sense. Stylesheet tests in `tests/` check rules and tokens, the browser E2E tests check computed values.
+- **Backend:** The backend measurement runs on the host without Qdrant. The integration test cases with a running service are skipped there and do not count towards coverage. The unit tests against a simulated Qdrant reach the 100 %. Whether the backend works with a real Qdrant is shown only by the integration (section 5.1).
 
-## 7. Tests mitpflegen
+## 7. Maintaining tests
 
-Bei jeder Funktionsänderung und jeder Fehlerkorrektur gilt:
-1. Tests im selben Commit mitpflegen. Neue oder geänderte Wege bekommen Unit-, Komponenten- und, wenn sichtbar, Browser-E2E-Tests. Eine Fehlerkorrektur bekommt einen Test, der ohne die Korrektur scheitert.
-2. Die Fehlerursache beheben. Tests, Schwellen und Ausnahmen werden nicht aufgeweicht, um eine Prüfung zu bestehen.
-3. Auf dem finalen Stand die vollständigen relevanten Prüfungen erneut ausführen: `bun ci`, `bun run lint`, `bun run check`, `bun run test:frontend`, `bun run coverage`, `bun run build`, bei Änderungen an der Oberfläche `bun run test:e2e` und bei Änderungen an Backend oder Infrastruktur die Integration (`docker compose run --rm backend bun test ./server`).
+With every functional change and every bug fix:
+1. Update the tests in the same commit. New or changed journeys get unit, component and, if visible, browser E2E tests. A bug fix gets a test that fails without the fix.
+2. Fix the root cause. Tests, thresholds and exceptions are not weakened to pass a check.
+3. Run the complete relevant checks again on the final state: `bun ci`, `bun run lint`, `bun run check`, `bun run test:frontend`, `bun run coverage`, `bun run build`, for interface changes `bun run test:e2e`, and for backend or infrastructure changes the integration (`docker compose run --rm backend bun test ./server`).

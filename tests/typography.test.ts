@@ -7,7 +7,7 @@ beforeAll(async () => {
   css = await Bun.file(new URL("src/styles.css", ROOT)).text();
 });
 
-/** Liefert alle Regeln mit genau diesem Selektor in `source` einschließlich verschachtelter Blöcke. */
+/** Returns all rules with exactly this selector in `source`, including nested blocks. */
 function rules(selector: string, source = css): string[] {
   const found: string[] = [];
   for (let start = source.indexOf(`${selector} {`); start !== -1; start = source.indexOf(`${selector} {`, start + 1)) {
@@ -26,14 +26,14 @@ function rules(selector: string, source = css): string[] {
   return found;
 }
 
-/** Liefert die erste Regel mit genau diesem Selektor. */
+/** Returns the first rule with exactly this selector. */
 function rule(selector: string, source = css): string {
   const [first] = rules(selector, source);
   if (first === undefined) throw new Error(`Regel fehlt: ${selector}`);
   return first;
 }
 
-/** Deklarationen einer Regel ohne verschachtelte Blöcke als Zuordnung von Eigenschaft zu Wert. */
+/** Declarations of a rule without nested blocks, as a map from property to value. */
 function declarations(block: string): Record<string, string> {
   const body = block.slice(block.indexOf("{") + 1, block.lastIndexOf("}")).replace(/\/\*[\s\S]*?\*\//g, "");
   return Object.fromEntries(
@@ -45,7 +45,7 @@ function declarations(block: string): Record<string, string> {
   );
 }
 
-/** Regeln der Smartphone-Stufe (App-Breite unter 560px). */
+/** Rules of the smartphone tier (app width below 560px). */
 function phone(selector: string): Record<string, string> {
   return declarations(rule(`  ${selector.replaceAll("\n", "\n  ")}`, rule("@container app (max-width: 559px)")));
 }
@@ -81,17 +81,17 @@ describe("Schriften", () => {
       ['"Outfit Fallback"', "600"],
       ['"Outfit Fallback"', "700"],
     ]);
-    // Outfit 500 läuft im Verhältnis zu Arial schmaler als 400; mit derselben Anpassung brächen die Beispielfragen um.
+    // Relative to Arial, Outfit 500 runs narrower than 400; with the same adjustment the sample prompts would wrap.
     const [regular, medium] = fallbacks.map((face) => Number.parseFloat(face["size-adjust"]));
     expect(medium).toBeLessThan(regular);
     for (const face of fallbacks) {
-      // Nur installierte Schriften über local(), jeweils Arial oder eine maßgleiche Schrift.
+      // Only installed fonts via local(), each Arial or a metric-compatible font.
       expect(face.src.split(/,\s*/).every((source) => /^local\("[^"]+"\)$/.test(source))).toBe(true);
       expect(face.src).toMatch(/^local\("Arial( Bold)?"\)/);
       const size = Number.parseFloat(face["size-adjust"]) / 100;
       expect(size).toBeGreaterThan(0.9);
       expect(size).toBeLessThan(1.05);
-      // Ober- und Unterlänge entsprechen nach size-adjust denen von Outfit (1000 und 260 je 1000).
+      // After size-adjust, ascent and descent match those of Outfit (1000 and 260 per 1000).
       expect(Math.abs((Number.parseFloat(face["ascent-override"]) / 100) * size - 1)).toBeLessThan(0.002);
       expect(Math.abs((Number.parseFloat(face["descent-override"]) / 100) * size - 0.26)).toBeLessThan(0.002);
       expect(face["line-gap-override"]).toBe("0%");
@@ -167,7 +167,7 @@ describe("Typografie", () => {
       .filter((match) => match[2].includes("var(--font-mono)"))
       .map((match) => match[1].replace(/\/\*[\s\S]*?\*\//g, "").trim());
     expect(mono).toEqual([".pill", ".eyebrow", ".cat,\n.tag", ".cite", ".ok", ".use", ".foot a,\n.foot .mode", ".ph"]);
-    // Der Datenschutzsatz in der Fußzeile ist Text; nur die Links darin sind Etiketten.
+    // The privacy sentence in the footer is body text; only the links in it are labels.
     expect(rule(".foot")).not.toContain("--font-mono");
     expect(rule(".privacy")).not.toContain("--font-mono");
   });
@@ -180,7 +180,7 @@ describe("Startansicht nach Entwurf", () => {
     expect(declarations(rule(".lead"))).toMatchObject({ margin: "16px 0 0", color: "var(--mfg)" });
     expect(declarations(rule(".hero .lead"))).toEqual({ "max-width": "34em", "margin-inline": "auto" });
     expect(declarations(rule(".sug"))).toEqual({ "margin-top": "32px" });
-    // Die Spalte bleibt höchstens 760px breit und mittig.
+    // The column stays at most 760px wide and centered.
     expect(declarations(rule(".col"))).toMatchObject({ "max-width": "760px", margin: "0 auto" });
   });
 
@@ -198,7 +198,7 @@ describe("Startansicht nach Entwurf", () => {
       color: "var(--mfg)",
       font: "500 12px/16px var(--font-mono)",
     });
-    // Einzeilig ergibt sich die Höhe aus min-height, nicht aus Zeile und Polster.
+    // On a single line the height comes from min-height, not from line height and padding.
     expect(16 + 2 * 4 + 2 * 1).toBeLessThanOrEqual(28);
     expect(declarations(rule(".dot"))).toEqual({ flex: "none", width: "6px", height: "6px", "border-radius": "999px", background: "var(--success)" });
   });
@@ -219,9 +219,9 @@ describe("Startansicht nach Entwurf", () => {
     expect(declarations(rule(":root"))["--caret"]).toBe("linear-gradient(#4285f4, #34a853 35%, #fbbc04 65%, #ea4335)");
     expect(declarations(rule(".caret"))).toMatchObject({ width: "2px", height: "22px", background: "var(--caret)" });
     expect(declarations(rule(".cm input"))["caret-color"]).toBe("transparent");
-    // Der Cursor folgt Schrift und Größe des Felds, damit er genau an der Einfügemarke steht.
+    // The caret follows the font and size of the field so that it sits exactly at the insertion point.
     expect(declarations(rule(".caret-line"))).toMatchObject({ "font-size": declarations(rule(".cm input"))["font-size"], "white-space": "pre", "pointer-events": "none" });
-    // Rechts um die Cursorbreite größer, damit der Cursor am rechten Feldrand nicht abgeschnitten wird.
+    // Wider by the caret width on the right so that the caret is not clipped at the right edge of the field.
     expect(declarations(rule(".caret-line")).inset).toBe(`0 -${declarations(rule(".caret")).width} 0 0`);
     expect(rule(".caret", rule("@media (prefers-reduced-motion: reduce)", css.slice(css.indexOf("@keyframes caret-blink"))))).toContain("animation: none;");
     const forced = rule("@media (forced-colors: active)");

@@ -3,21 +3,21 @@ import { join } from "node:path";
 import type { Environment } from "./config";
 import { parseCv, type Cv, type Problem } from "./cv";
 
-/** Mitgelieferte, fiktive Vorlage. Das Backend nutzt sie, solange keine eigene Datei eingerichtet ist. */
+/** Bundled fictional template. The backend uses it as long as no file of your own is set up. */
 export const CV_TEMPLATE_PATH = join(import.meta.dir, "examples", "cv.example.jsonl");
 
-/** Höchstgröße einer Lebenslaufdatei. Größere Dateien liest das Backend gar nicht erst ein. */
+/** Maximum size of a CV file. The backend does not read larger files at all. */
 export const MAX_CV_BYTES = 1024 * 1024;
 
 /**
- * Herkunft des geladenen Bestands: die eigene Datei aus `CV_FILE` oder die Vorlage, weil `CV_FILE` nicht gesetzt ist
- * oder die Datei fehlt.
+ * Origin of the loaded records: your own file from `CV_FILE`, or the template because `CV_FILE` is not set or the
+ * file is missing.
  */
 export type CvSource = { kind: "local" } | { kind: "template"; reason: "nicht-gesetzt" | "datei-fehlt" };
 
 /**
- * Ergebnis beim Laden. Ist die Datei ungültig oder nicht lesbar, gibt es keinen Bestand, auch keinen Teil davon, und
- * keinen Rückfall auf die Vorlage: Eine fehlerhafte eigene Datei soll auffallen statt durch Beispieldaten verdeckt zu werden.
+ * Result of loading. If the file is invalid or unreadable, there are no records, not even part of them, and no
+ * fallback to the template: a faulty file of your own should stand out instead of being hidden behind example data.
  */
 export type CvLoad =
   | { ok: true; cv: Cv; source: CvSource }
@@ -26,8 +26,8 @@ export type CvLoad =
 type Read = { ok: true; bytes: Uint8Array } | { ok: false; missing: boolean; message: string };
 
 /**
- * Lädt die Lebenslaufdaten. Den Pfad der eigenen Datei nennt `CV_FILE` in der Serverkonfiguration, absolut oder relativ
- * zum Arbeitsverzeichnis des Backends. Ohne `CV_FILE` oder wenn die Datei fehlt, gilt die fiktive Vorlage.
+ * Loads the CV data. `CV_FILE` in the server configuration names the path of your own file, absolute or relative to
+ * the working directory of the backend. Without `CV_FILE`, or if the file is missing, the fictional template applies.
  */
 export async function loadCv(env: Environment, templatePath: string = CV_TEMPLATE_PATH): Promise<CvLoad> {
   const path = env.CV_FILE?.trim() ?? "";
@@ -49,7 +49,7 @@ async function loadTemplate(path: string, reason: "nicht-gesetzt" | "datei-fehlt
   return result.ok ? { ok: true, cv: result.cv, source: { kind: "template", reason } } : { ok: false, file: "template", problems: result.problems, total: result.total };
 }
 
-/** Liest eine Datei. Meldungen nennen die Ursache, aber weder den Pfad noch den Inhalt. */
+/** Reads a file. Messages name the cause, but neither the path nor the content. */
 async function readCvFile(path: string, label: string): Promise<Read> {
   try {
     const info = await stat(path);
@@ -57,7 +57,7 @@ async function readCvFile(path: string, label: string): Promise<Read> {
     if (info.size > MAX_CV_BYTES) return { ok: false, missing: false, message: `${label} ist größer als 1 MiB.` };
     return { ok: true, bytes: new Uint8Array(await readFile(path)) };
   } catch (error) {
-    // Fehler von stat und readFile tragen einen Code wie ENOENT oder EACCES; die Meldung von Node nennt dagegen den Pfad.
+    // Errors from stat and readFile carry a code such as ENOENT or EACCES; Node's message, by contrast, names the path.
     const code = String((error as { code?: unknown }).code);
     return { ok: false, missing: code === "ENOENT", message: `${label} ist nicht lesbar (${code}).` };
   }

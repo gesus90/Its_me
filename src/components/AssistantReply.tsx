@@ -4,7 +4,7 @@ import { SparkIcon } from "./Icons";
 
 interface AssistantReplyProps {
   message: AssistantMessage;
-  /** Position der im Quellenpanel geöffneten Quelle dieser Antwort, sonst `null`. */
+  /** Index of this answer's source that is open in the source panel, otherwise `null`. */
   activeSource: number | null;
   onRetry: (messageId: string) => void;
   onOpenSource: (messageId: string, sources: DemoSource[], index: number) => void;

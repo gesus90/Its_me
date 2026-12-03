@@ -2,8 +2,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { QdrantConfig } from "./config";
 import { checkQdrant } from "./qdrant";
 
-// Ein lokaler HTTP-Server auf 127.0.0.1 spielt Qdrant nach. So lassen sich Erfolg, Ablehnung, fehlerhafte Antworten
-// und Zeitüberschreitung ohne laufenden Dienst prüfen. Die Integration mit echtem Qdrant prüft qdrant.integration.test.ts.
+// A local HTTP server on 127.0.0.1 stands in for Qdrant. This allows testing success, rejection, malformed responses and
+// timeouts without a running service. qdrant.integration.test.ts covers the integration with a real Qdrant.
 const KEY = "fiktiver-test-schluessel";
 const ROOT_BODY = { title: "qdrant - vector search engine", version: "1.20.3", commit: "0000000" };
 
@@ -24,7 +24,7 @@ function fakeQdrant(handler: Handler): QdrantConfig {
   return { url: `http://127.0.0.1:${server.port}`, apiKey: KEY, timeoutMs: 1000 };
 }
 
-/** Antwortet wie ein leeres Qdrant, das den Schlüssel {@link KEY} verlangt. */
+/** Responds like an empty Qdrant that requires the key {@link KEY}. */
 function emptyQdrant(collections: unknown[] = []): Handler {
   return (request) => {
     const path = new URL(request.url).pathname;
@@ -44,7 +44,7 @@ describe("Verbindungsprüfung zu Qdrant", () => {
   test("meldet ein erreichbares, leeres Qdrant mit Version und null Collections", async () => {
     const config = fakeQdrant(emptyQdrant());
     expect(await checkQdrant(config)).toEqual({ ok: true, url: config.url, version: "1.20.3", collections: 0 });
-    // Die Prüfung liest nur und schickt den Schlüssel mit; sie legt keine Collection an.
+    // The check only reads and sends the key along; it does not create a collection.
     expect(requests).toEqual([
       { method: "GET", path: "/", apiKey: KEY },
       { method: "GET", path: "/collections", apiKey: KEY },

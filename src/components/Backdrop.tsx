@@ -1,6 +1,6 @@
 /**
- * Ebene hinter allem Inhalt mit drei weichen Farbflächen. Form und Bewegung stehen vollständig im Stylesheet,
- * damit die Animation ohne Skript auskommt und bei reduzierter Bewegung still steht.
+ * Layer behind all content with three soft color blobs. Shape and motion live entirely in the stylesheet so the
+ * animation needs no script and stands still under reduced motion.
  */
 export function Backdrop() {
   return (

@@ -1,18 +1,18 @@
 /**
- * Format und Prüfung der Lebenslaufdaten: eine JSONL-Datei in UTF-8, jede Zeile ein vollständiger JSON-Datensatz mit
- * dem Feld `type`. Aufbau, Pflichtfelder und Typen stehen in docs/Lebenslaufdaten.md.
+ * Format and validation of the CV data: a JSONL file in UTF-8, each line a complete JSON record with the field
+ * `type`. Structure, required fields and types are described in docs/CVData.md.
  */
 
-/** Typen der Datensätze, in der Reihenfolge, in der Meldungen und Dokumentation sie nennen. */
+/** Record types, in the order in which messages and documentation list them. */
 export const RECORD_TYPES = ["profile", "station", "skill", "project", "faq"] as const;
 export type RecordType = (typeof RECORD_TYPES)[number];
 
-/** Freigaben für die Veröffentlichung. Ohne ausdrückliches `true` bleibt ein Feld intern. */
+/** Approvals for publication. Without an explicit `true` a field stays internal. */
 export interface Publish {
   displayName: boolean;
 }
 
-/** Das eine Profil der Datei. Nur `displayName` kann öffentlich werden, und nur mit `publish.displayName: true`. */
+/** The single profile of the file. Only `displayName` can become public, and only with `publish.displayName: true`. */
 export interface Profile {
   id: string;
   name: string;
@@ -23,7 +23,7 @@ export interface Profile {
   summary: string;
 }
 
-/** Berufliche Station; ohne `to` dauert sie an. Monate im Format `JJJJ-MM`. */
+/** Career station; without `to` it is ongoing. Months in the format `YYYY-MM`. */
 export interface Station {
   id: string;
   title: string;
@@ -40,7 +40,7 @@ export interface Skill {
   category: string | null;
 }
 
-/** Projekt; `skills` nennt IDs von Fähigkeiten aus derselben Datei. */
+/** Project; `skills` lists IDs of skills from the same file. */
 export interface Project {
   id: string;
   title: string;
@@ -56,7 +56,7 @@ export interface Faq {
   answer: string;
 }
 
-/** Vollständig geprüfter Bestand einer Datei. Es gibt ihn nur, wenn jede Zeile gültig ist. */
+/** Fully validated records of a file. They exist only if every line is valid. */
 export interface Cv {
   profile: Profile;
   stations: Station[];
@@ -66,8 +66,8 @@ export interface Cv {
 }
 
 /**
- * Fehler in einer Datei. `line` ist die Zeilennummer ab 1 (`null` für die ganze Datei), `field` der Name oder Pfad des
- * Feldes. Meldungen nennen nie einen Wert aus der Datei, damit keine Lebenslaufdaten in Protokolle gelangen.
+ * Error in a file. `line` is the line number starting at 1 (`null` for the whole file), `field` the name or path of
+ * the field. Messages never name a value from the file, so that no CV data ends up in logs.
  */
 export interface Problem {
   line: number | null;
@@ -75,13 +75,13 @@ export interface Problem {
   message: string;
 }
 
-/** Ergebnis der Prüfung: der ganze Bestand oder die ersten Fehler und ihre Gesamtzahl, aber nie ein Teilbestand. */
+/** Validation result: all records, or the first errors and their total count, but never a partial set. */
 export type CvResult = { ok: true; cv: Cv } | { ok: false; problems: Problem[]; total: number };
 
-/** Höchstzahl gemeldeter Fehler, damit eine ganz falsche Datei das Protokoll nicht füllt. */
+/** Maximum number of reported errors, so that a completely wrong file does not flood the log. */
 export const MAX_PROBLEMS = 20;
 
-/** Höchstlänge des Anzeigenamens. Er ist der einzige öffentliche Wert und steht in einer Zeile von Titel und Protokoll. */
+/** Maximum length of the display name. It is the only public value and sits on a single line of the title and the log. */
 export const MAX_LINE_LENGTH = 80;
 
 type Kind = "id" | "text" | "line" | "month" | "year" | "skillIds" | "publish";
@@ -90,7 +90,7 @@ type FieldSpec = { kind: Kind; required: boolean };
 const required = (kind: Kind): FieldSpec => ({ kind, required: true });
 const optional = (kind: Kind): FieldSpec => ({ kind, required: false });
 
-/** Erlaubte Felder je Typ neben `type`. Unbekannte Felder sind Fehler, damit Tippfehler nicht unbemerkt bleiben. */
+/** Allowed fields per type besides `type`. Unknown fields are errors, so that typos do not go unnoticed. */
 const SCHEMA: Record<RecordType, Record<string, FieldSpec>> = {
   profile: {
     id: required("id"),
@@ -134,9 +134,9 @@ const MESSAGES: Record<Kind, string> = {
 
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/;
-/** Steuerzeichen und Zeilentrenner, die in einem einzeiligen Text nichts zu suchen haben. */
+/** Control characters and line separators that have no place in single-line text. */
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
-/** Feldnamen, die eine Meldung nennen darf. Andere Schlüssel könnten selbst Inhalte tragen. */
+/** Field names a message may mention. Other keys could themselves carry content. */
 const PRINTABLE_FIELD = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 
 type Fields = Record<string, unknown>;
@@ -146,7 +146,7 @@ interface Parsed {
   fields: Fields;
 }
 
-/** Prüft eine ganze Datei und liefert den Bestand nur, wenn keine Zeile und kein Querbezug einen Fehler hat. */
+/** Validates a whole file and returns the records only if no line and no cross-reference has an error. */
 export function parseCv(bytes: Uint8Array): CvResult {
   const problems: Problem[] = [];
   const records: Parsed[] = [];
@@ -177,20 +177,20 @@ export function parseCv(bytes: Uint8Array): CvResult {
     records.push({ line, type, fields });
   });
 
-  // Querbezüge erst prüfen, wenn alle Zeilen gültig sind; sonst entstünden Folgefehler aus übersprungenen Zeilen.
+  // Check cross-references only once all lines are valid; otherwise skipped lines would cause follow-up errors.
   if (problems.length === 0) checkReferences(records, profileLine, problems);
   if (problems.length > 0) return { ok: false, problems: problems.slice(0, MAX_PROBLEMS), total: problems.length };
   return { ok: true, cv: build(records) };
 }
 
-/** Eine Meldung als Text, etwa `Zeile 3, Feld „from“: muss ein Monat im Format JJJJ-MM sein.` */
+/** A message as text, such as `Zeile 3, Feld „from“: muss ein Monat im Format JJJJ-MM sein.` */
 export function formatProblem(problem: Problem): string {
   if (problem.line === null) return `Datei: ${problem.message}`;
   if (problem.field === null) return `Zeile ${problem.line}: ${problem.message}`;
   return `Zeile ${problem.line}, Feld „${problem.field}“: ${problem.message}`;
 }
 
-/** Teilt an jedem Zeilenumbruch (`\n`); ein `\r` am Zeilenende wird beim Lesen der Zeile entfernt. */
+/** Splits at every line break (`\n`); a trailing `\r` is removed when the line is read. */
 function splitLines(bytes: Uint8Array): Uint8Array[] {
   const lines: Uint8Array[] = [];
   let start = 0;
@@ -202,11 +202,11 @@ function splitLines(bytes: Uint8Array): Uint8Array[] {
   return lines;
 }
 
-/** Liest eine Zeile als JSON-Objekt. Leere Zeilen ergeben `null` ohne Fehler. */
+/** Reads a line as a JSON object. Empty lines yield `null` without an error. */
 function readLine(raw: Uint8Array, line: number, problems: Problem[]): Fields | null {
   let text: string;
   try {
-    // Ein Byte-Order-Mark am Anfang entfernt der Decoder; ungültige Bytefolgen sind ein Fehler statt eines Ersatzzeichens.
+    // The decoder strips a leading byte order mark; invalid byte sequences are an error instead of a replacement character.
     text = new TextDecoder("utf-8", { fatal: true }).decode(raw).replace(/\r$/, "");
   } catch {
     problems.push({ line, field: null, message: "ist kein gültiges UTF-8." });
@@ -218,7 +218,7 @@ function readLine(raw: Uint8Array, line: number, problems: Problem[]): Fields | 
   try {
     value = JSON.parse(text);
   } catch {
-    // Die Meldung von JSON.parse zitiert Teile der Zeile und wird deshalb nicht weitergegeben.
+    // The JSON.parse message quotes parts of the line and is therefore not passed on.
     problems.push({ line, field: null, message: "ist kein gültiges JSON. Jede Zeile muss ein vollständiges JSON-Objekt sein." });
     return null;
   }
@@ -229,7 +229,7 @@ function readLine(raw: Uint8Array, line: number, problems: Problem[]): Fields | 
   return value;
 }
 
-/** Prüft Typ und Felder eines Datensatzes und liefert den Typ, wenn alles gültig ist. */
+/** Validates the type and fields of a record and returns the type if everything is valid. */
 function checkRecord(fields: Fields, line: number, problems: Problem[]): RecordType | null {
   if (!Object.hasOwn(fields, "type")) {
     problems.push({ line, field: "type", message: "fehlt." });
@@ -268,7 +268,7 @@ function checkValue(value: unknown, kind: Kind, line: number, field: string, pro
       if (typeof value !== "string" || value.trim() === "") problems.push({ line, field, message: MESSAGES.text });
       return;
     case "line":
-      // Ohne Steuerzeichen kann der Name weder Zeilen im Protokoll vortäuschen noch den Titel umbrechen.
+      // Without control characters the name can neither fake log lines nor break the title onto a new line.
       if (typeof value !== "string" || value.trim() === "" || CONTROL.test(value) || value.trim().length > MAX_LINE_LENGTH) {
         problems.push({ line, field, message: MESSAGES.line });
       }
@@ -308,7 +308,7 @@ function unknownField(line: number, key: string, where: string, parent?: string)
   return { line, field: parent === undefined ? key : `${parent}.${key}`, message: `ist kein bekanntes Feld ${where}.` };
 }
 
-/** Genau ein Profil, und jede Fähigkeit eines Projekts steht als Datensatz `skill` in der Datei. */
+/** Exactly one profile, and every skill of a project exists as a `skill` record in the file. */
 function checkReferences(records: Parsed[], profileLine: number | null, problems: Problem[]): void {
   if (profileLine === null) {
     problems.push({ line: null, field: null, message: "enthält kein Profil. Genau ein Datensatz muss den Typ „profile“ haben." });
@@ -325,7 +325,7 @@ function checkReferences(records: Parsed[], profileLine: number | null, problems
 
 function build(records: Parsed[]): Cv {
   const of = (type: RecordType) => records.filter((record) => record.type === type).map((record) => record.fields);
-  // checkReferences hat sichergestellt, dass es genau ein Profil gibt.
+  // checkReferences has ensured that there is exactly one profile.
   const [profile] = of("profile");
   return {
     profile: {

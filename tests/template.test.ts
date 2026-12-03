@@ -4,13 +4,13 @@ import { join, resolve } from "node:path";
 import { DEMO_ANSWERS, SECTIONS } from "../src/demoData";
 import { WORK_SAMPLES } from "../src/experience";
 
-// Das Repository ist eine klonbare Vorlage. Diese Tests halten den Namen der Vorlage an allen sichtbaren Stellen gleich
-// und verhindern, dass persönliche Repository-Adressen oder Pfade eines bestimmten Rechners in die Vorlage gelangen.
+// The repository is a cloneable template. These tests keep the template name consistent in every visible place and
+// prevent personal repository addresses or paths of a specific machine from entering the template.
 const ROOT = resolve(import.meta.dir, "..");
 const SITE_NAME = "Its me!";
 const BINARY = /\.(woff2?|png|jpe?g|gif|ico|webp)$/;
 
-/** Alle eingecheckten Textdateien außer dieser Testdatei, die die gesuchten Muster selbst enthält. */
+/** All tracked text files except this test file, which itself contains the patterns being searched for. */
 function trackedTextFiles() {
   const result = Bun.spawnSync({ cmd: ["git", "ls-files", "-z", "--cached"], cwd: ROOT, stdout: "pipe", stderr: "pipe" });
   if (result.exitCode !== 0) throw new Error(`git ls-files: ${result.stderr.toString()}`);
@@ -40,8 +40,46 @@ describe("Name der Vorlage", () => {
   test("die README beschreibt die Einrichtung eines eigenen Klons", () => {
     const readme = readFileSync(join(ROOT, "README.md"), "utf8");
     expect(readme).toStartWith("# Its me\n");
-    expect(readme).toContain("## Eigenen Klon einrichten");
-    expect(readme).toContain("git clone <Repository-URL> its-me");
+    expect(readme).toContain("## Set up your own clone");
+    expect(readme).toContain("git clone <repository-url> its-me");
+    expect(readme).toContain("`<owner>/its-me`");
+  });
+});
+
+describe("Badges der README", () => {
+  // The badges are local SVG files, so the README loads nothing from a badge service. Their versions are taken from the
+  // configuration that actually runs; a version update without the matching badge fails here. Qdrant is prepared as an
+  // internal service, but answers from it (RAG) are planned, so its badge says so.
+  const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+    packageManager: string;
+    dependencies: Record<string, string>;
+    devDependencies: Record<string, string>;
+  };
+  const qdrantImage = /image:\s*qdrant\/qdrant:v(\d+\.\d+\.\d+)/.exec(readFileSync(join(ROOT, "compose.yaml"), "utf8"))?.[1];
+  const expected: Record<string, string> = {
+    bun: `Bun ${pkg.packageManager.replace("bun@", "")}`,
+    react: `React ${pkg.dependencies.react}`,
+    typescript: `TypeScript ${pkg.devDependencies.typescript}`,
+    qdrant: `Qdrant ${qdrantImage} · RAG planned`,
+  };
+
+  test("die README zeigt genau die lokalen Badges für Bun, React, TypeScript und Qdrant", () => {
+    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+    const badges = Array.from(readme.matchAll(/!\[([^\]]*)\]\(([^)]*)\)/g), ([, alt, src]) => ({ alt, src }));
+    expect(qdrantImage).toBeDefined();
+    expect(badges).toEqual(Object.entries(expected).map(([name, label]) => ({ alt: label, src: `./docs/badges/${name}.svg` })));
+    expect(readme).not.toMatch(/dark[- ]?mode[^\n]*\.svg|shields\.io|badgen/i);
+  });
+
+  test("jedes Badge ist ein abgerundetes SVG ohne externe Verweise und nennt die konfigurierte Version", () => {
+    for (const [name, label] of Object.entries(expected)) {
+      const svg = readFileSync(join(ROOT, "docs/badges", `${name}.svg`), "utf8");
+      expect({ name, label: /aria-label="([^"]*)"/.exec(svg)?.[1] }).toEqual({ name, label });
+      expect({ name, text: />([^<]*)<\/text>/.exec(svg)?.[1] }).toEqual({ name, text: label });
+      const rect = /<rect [^>]*height="([\d.]+)"[^>]*rx="([\d.]+)"/.exec(svg);
+      expect({ name, rounded: rect !== null && Number(rect[2]) * 2 >= Number(rect[1]) }).toEqual({ name, rounded: true });
+      expect({ name, external: /href|url\(|@import|<script/i.test(svg) }).toEqual({ name, external: false });
+    }
   });
 });
 
@@ -53,7 +91,7 @@ describe("Neutrale Vorlage", () => {
 
     const rules: [string, RegExp][] = [
       ["früherer Projektname", /home-?page/i],
-      ["Repository-Adresse mit festem Besitzer statt <owner>", /(?<!<owner>)\/Its_me\b/],
+      ["Repository-Adresse mit festem Besitzer statt <owner>", /(?<!<owner>)\/its[-_]me\b/i],
       ["Pfad eines bestimmten Rechners", /(?:^|[\s"'`(=])\/(?:home|Users)\/[\w.-]+/m],
       ["Windows-Benutzerpfad", /\b[A-Za-z]:\\Users\\/],
     ];

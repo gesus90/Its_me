@@ -1,4 +1,4 @@
-// Inline-SVGs statt Icon-Bibliothek oder Webfont, damit zur Laufzeit nichts nachgeladen wird.
+// Inline SVGs instead of an icon library or web font so nothing is loaded at runtime.
 
 export function SendIcon() {
   return (

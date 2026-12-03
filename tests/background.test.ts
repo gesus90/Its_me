@@ -6,7 +6,7 @@ beforeAll(async () => {
   css = await Bun.file(new URL("../src/styles.css", import.meta.url)).text();
 });
 
-/** Liefert alle Regeln mit genau diesem Selektor einschließlich verschachtelter Blöcke. */
+/** Returns all rules with exactly this selector, including nested blocks. */
 function rules(selector: string): string[] {
   const found: string[] = [];
   for (let start = css.indexOf(`${selector} {`); start !== -1; start = css.indexOf(`${selector} {`, start + 1)) {
@@ -25,7 +25,7 @@ function rules(selector: string): string[] {
   return found;
 }
 
-/** Liefert die erste Regel mit genau diesem Selektor. */
+/** Returns the first rule with exactly this selector. */
 function rule(selector: string): string {
   const [first] = rules(selector);
   if (first === undefined) throw new Error(`Regel fehlt: ${selector}`);
@@ -65,7 +65,7 @@ describe("Hintergrundebene", () => {
     }
     expect(rule(".glow")).toContain("border-radius: 50%;");
     expect(css).not.toMatch(/\bfilter\s*:|blur\(/);
-    // Die einzigen Adressen im Stylesheet sind die beiden lokalen Schriftdateien; die Ebene lädt nichts nach.
+    // The only URLs in the stylesheet are the two local font files; the layer loads nothing else.
     expect(css.match(/url\(/g)).toHaveLength(2);
   });
 
@@ -73,7 +73,7 @@ describe("Hintergrundebene", () => {
     expect(rule(".glow")).toContain("will-change: transform;");
     for (const glow of GLOWS) {
       const element = rule(`.glow-${glow.name}`);
-      // Die Grundregel trägt das Anfangsbild, das auch bei reduzierter Bewegung stehen bleibt.
+      // The base rule carries the initial frame, which stays in place with reduced motion as well.
       expect(element).toContain(`transform: ${glow.from};`);
       expect(element).toContain(`animation: drift-${glow.name} ${glow.seconds}s ease-in-out infinite alternate;`);
 

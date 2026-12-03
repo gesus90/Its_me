@@ -3,15 +3,15 @@ import { readQdrantConfig } from "./config";
 import { checkQdrant } from "./qdrant";
 import { EXIT, startBackend } from "./start";
 
-// Integration mit einer leeren Qdrant-Instanz. Das Backend verbindet sich über seine eigene Konfiguration (QDRANT_URL,
-// QDRANT_API_KEY). Weil Qdrant keinen veröffentlichten Port hat, läuft dieser Test im Backend-Container im internen Netz
-// (docs/Konfiguration.md, Abschnitt 10) und in der CI im Job „integration“. Ohne QDRANT_URL, etwa in der Abdeckung auf
-// dem Rechner, entfallen die Fälle mit laufendem Dienst sichtbar als übersprungen. Der Ausfall läuft immer.
+// Integration with an empty Qdrant instance. The backend connects through its own configuration (QDRANT_URL,
+// QDRANT_API_KEY). Because Qdrant has no published port, this test runs in the backend container on the internal network
+// (docs/Configuration.md, section 10) and in CI in the "integration" job. Without QDRANT_URL, for example in the coverage
+// run on the host, the cases that need a running service are visibly skipped. The outage case always runs.
 const configured = readQdrantConfig(process.env);
 const live = configured.ok ? configured.config : null;
 const withService = test.skipIf(live === null);
 
-/** Adresse auf 127.0.0.1, an der gerade kein Dienst lauscht: ein ausgefallener Qdrant. */
+/** Address on 127.0.0.1 where no service is currently listening: a Qdrant that is down. */
 function unreachableUrl(): string {
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
   const url = `http://127.0.0.1:${server.port}`;
@@ -34,7 +34,7 @@ describe("Integration mit einer leeren Qdrant-Instanz", () => {
 
   withService("der Start des Backends meldet den Dienst als erreichbar", async () => {
     const lines: string[] = [];
-    // Ohne CV_FILE lädt der Start die fiktive Vorlage; eine eigene Datei aus der Umgebung bleibt aus dem Test.
+    // Without CV_FILE the start loads the fictional template; a file of your own from the environment stays out of the test.
     const code = await startBackend({ ...process.env, CV_FILE: undefined }, { log: (message) => lines.push(message), error: (message) => lines.push(message) });
     expect(code).toBe(EXIT.ok);
     expect(lines).toHaveLength(2);

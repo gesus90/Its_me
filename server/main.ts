@@ -1,5 +1,5 @@
 import { startBackend } from "./start";
 
-// Startpunkt des Backends (`bun server/main.ts`). Adresse, Schlüssel und Höchstdauer kommen nur aus der
-// Serverkonfiguration; der Exit-Code zeigt, ob Qdrant erreichbar ist.
+// Entry point of the backend (`bun server/main.ts`). URL, key and maximum duration come only from the server
+// configuration; the exit code shows whether Qdrant is reachable.
 process.exitCode = await startBackend(process.env, console);

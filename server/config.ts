@@ -1,25 +1,25 @@
-/** Umgebungsvariablen des Backend-Prozesses, etwa `process.env`. */
+/** Environment variables of the backend process, such as `process.env`. */
 export type Environment = Record<string, string | undefined>;
 
-/** Verbindungsangaben des Backends zu Qdrant. Sie stammen ausschließlich aus der Serverkonfiguration. */
+/** Connection settings of the backend for Qdrant. They come exclusively from the server configuration. */
 export interface QdrantConfig {
-  /** Basisadresse des internen Qdrant-Dienstes ohne abschließenden Schrägstrich, zum Beispiel `http://qdrant:6333`. */
+  /** Base URL of the internal Qdrant service without a trailing slash, for example `http://qdrant:6333`. */
   url: string;
-  /** Schlüssel, den das Backend im Kopf `api-key` mitschickt, oder `null`, wenn der Dienst keinen verlangt. */
+  /** Key the backend sends in the `api-key` header, or `null` if the service does not require one. */
   apiKey: string | null;
-  /** Höchstdauer je Anfrage in Millisekunden. */
+  /** Maximum duration per request in milliseconds. */
   timeoutMs: number;
 }
 
-/** Ergebnis beim Lesen der Konfiguration: gültige Angaben oder eine Meldung, die die betroffene Variable nennt. */
+/** Result of reading the configuration: valid settings or a message naming the affected variable. */
 export type ConfigResult = { ok: true; config: QdrantConfig } | { ok: false; message: string };
 
 export const DEFAULT_TIMEOUT_MS = 2000;
 const MAX_TIMEOUT_MS = 60000;
 
 /**
- * Liest `QDRANT_URL`, `QDRANT_API_KEY` und `QDRANT_TIMEOUT_MS`. Die Adresse ist Pflicht und darf keine Zugangsdaten
- * enthalten, damit der Schlüssel nur in `QDRANT_API_KEY` steht und nie mit der Adresse in Meldungen gelangt.
+ * Reads `QDRANT_URL`, `QDRANT_API_KEY` and `QDRANT_TIMEOUT_MS`. The URL is required and must not contain credentials,
+ * so that the key lives only in `QDRANT_API_KEY` and never ends up in messages together with the URL.
  */
 export function readQdrantConfig(env: Environment): ConfigResult {
   const rawUrl = env.QDRANT_URL?.trim() ?? "";
@@ -47,7 +47,7 @@ export function readQdrantConfig(env: Environment): ConfigResult {
   return { ok: true, config: { url: url.href.replace(/\/+$/, ""), apiKey: apiKey === "" ? null : apiKey, timeoutMs: timeout } };
 }
 
-/** Höchstdauer aus der Konfiguration; ohne Angabe gilt der Standardwert, ungültige Angaben ergeben `null`. */
+/** Maximum duration from the configuration; without a value the default applies, invalid values yield `null`. */
 function readTimeout(raw: string | undefined): number | null {
   const value = raw?.trim() ?? "";
   if (value === "") return DEFAULT_TIMEOUT_MS;

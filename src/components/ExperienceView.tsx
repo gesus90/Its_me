@@ -9,8 +9,8 @@ interface ExperienceViewProps {
 const QUESTION = "Woran arbeitest du gerade?";
 
 /**
- * Interaktiver Lebenslauf. Die Auswahl einer Fähigkeit blendet die Abschnitte der Arbeitsproben ein, die sie belegen.
- * Ohne JavaScript entfällt die Auswahl; alle Abschnitte stehen dann mit ihren Fähigkeiten im vorgerenderten HTML.
+ * Interactive CV. Selecting a skill shows the work sample sections that demonstrate it. Without JavaScript the
+ * selection is omitted; all sections then appear with their skills in the prerendered HTML.
  */
 export function ExperienceView({ busy, onAsk }: ExperienceViewProps) {
   const [skill, setSkill] = useState<string | null>(null);

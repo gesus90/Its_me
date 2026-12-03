@@ -1,7 +1,7 @@
 import { resolve, sep } from "node:path";
 
-// Liefert den Build aus dist/ unter 127.0.0.1 aus, wie es ein einfacher Static-Server täte: `/` ist die einzige Seite,
-// die gehashten Assets kommen unter ihrem Dateinamen, alle übrigen Pfade ergeben 404. Grundlage der Browser-E2E-Tests.
+// Serves the build from dist/ at 127.0.0.1 like a simple static server would: `/` is the only page, the hashed
+// assets are served under their file names, all other paths return 404. Basis of the browser E2E tests.
 const ROOT = resolve("dist");
 const PORT = 4174;
 const page = Bun.file(`${ROOT}/index.html`);

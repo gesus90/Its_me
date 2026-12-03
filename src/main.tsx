@@ -16,8 +16,8 @@ export function mountStartPage() {
     </StrictMode>
   );
 
-  // Der Build liefert die Startseite vorgerendert aus; React übernimmt dieses HTML, statt es neu aufzubauen.
-  // Der Entwicklungsserver liefert einen leeren Startpunkt, dort rendert React die Seite selbst.
+  // The build serves the start page prerendered; React hydrates this HTML instead of rebuilding it.
+  // The dev server delivers an empty root element, so React renders the page itself there.
   if (root.firstElementChild === null) {
     createRoot(root).render(app);
   } else {
