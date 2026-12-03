@@ -45,9 +45,13 @@ For each size from section 1:
 Checks for the background glows ([DESIGN.md](../DESIGN.md), section 7):
 
 1. In the Chrome developer tools under "Rendering", switch on "Paint flashing". The background layer must not flash. In "Layers" the three glows appear as separate layers.
-2. In "Animations", pause the three animations and set them to `0s` and `38s`. At both points, check the contrast of title, introduction and footer against the background (at least `4.5 : 1`). For a precise check, hide the content (`.frame { visibility: hidden; }`) and measure the brightest background pixel in the text column.
-3. Under "Rendering", emulate `prefers-reduced-motion: reduce` and reload. The glows stand still.
-4. For each size from section 1, open a citation and call `/?zustand=laden`, `/?zustand=keine-quelle` and `/?zustand=fehler`. The background stays the same and the panel is opaque.
+2. At `1440 × 900`, `820 × 1180` and `390 × 844`, watch the start view for one minute. Every glow visibly crosses the whole screen: blue from the top left to the bottom right, violet from the top right to the bottom left, coral from the bottom left to the right edge. The glows cross each other and also pass behind the sample questions and the input field. The motion is slow and calm, clearly visible but neither hectic nor distracting. Nothing pulses or blinks, and the foreground stands still.
+3. In "Animations", pause the three animations and set them to `0s`, `14s` and `28s`. At `0s` the glows lie at the edges, at `14s` in the middle, at `28s` the blue glow lies at the opposite edge. At every point, check the contrast of subtitle, privacy line, footer links and, in the areas, the eyebrow labels against the background (at least `4.5 : 1`), and of the gradient word "mich" (at least `3 : 1`, large text). For a precise check, hide the content (`.frame { visibility: hidden; }`) and measure the brightest background pixel in the text box.
+4. Under "Rendering", emulate `prefers-reduced-motion: reduce` and reload. The glows stand still: blue at the top left, violet at the top right, coral at the bottom left.
+5. At every size from section 1, the page shows no scroll bar, and the layout does not shift while the glows move.
+6. For each size from section 1, open a citation and call `/?zustand=laden`, `/?zustand=keine-quelle` and `/?zustand=fehler`. The background stays the same and the panel is opaque.
+
+`bun run test:e2e` checks the centres at the start and at the turning point, the animated property, scrolling, the reduced motion and the contrast of subtitle, privacy line and footer links at `0s`, `14s` and `28s` on all four target sizes automatically ([Tests.md](./Tests.md), section 4). The impression of the motion remains a manual check.
 
 ## 5. Single-page application and rendering without JavaScript
 

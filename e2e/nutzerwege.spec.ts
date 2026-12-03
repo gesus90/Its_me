@@ -847,6 +847,41 @@ test.describe("Schriften", () => {
   });
 });
 
+/** Pauses the three background animations at a time in milliseconds or at the turning point of their loop. */
+async function seekGlows(page: Page, time: number | "turn") {
+  await page.evaluate((target) => {
+    for (const animation of document.getAnimations()) {
+      if (!(animation instanceof CSSAnimation) || !animation.animationName.startsWith("drift-")) continue;
+      animation.pause();
+      animation.currentTime = target === "turn" ? Number(animation.effect?.getTiming().duration) : target;
+    }
+  }, time);
+}
+
+/** Center of each background blob in percent of the window, in the order blue, violet, coral. */
+function glowCenters(page: Page) {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll(".bg .glow"), (glow) => {
+      const rect = glow.getBoundingClientRect();
+      return [Math.round(((rect.left + rect.width / 2) / innerWidth) * 100), Math.round(((rect.top + rect.height / 2) / innerHeight) * 100)];
+    }),
+  );
+}
+
+/** Start frame of the blobs: blue at the top left, violet at the top right, coral at the bottom left (DESIGN.md, section 7.3). */
+const GLOW_START = [
+  [5, 5],
+  [95, 5],
+  [10, 95],
+];
+
+/** Checks that the page scrolls neither horizontally nor vertically. */
+async function expectNoScrolling(page: Page) {
+  await expectNoHorizontalOverflow(page);
+  const root = await page.evaluate(() => ({ height: document.documentElement.scrollHeight - document.documentElement.clientHeight, width: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+  expect(root).toEqual({ height: 0, width: 0 });
+}
+
 test.describe("Bewegung", () => {
   test.describe("bei reduzierter Bewegung", () => {
     test.use({ reducedMotion: "reduce" });
@@ -856,6 +891,8 @@ test.describe("Bewegung", () => {
       const glows = page.locator(".bg .glow");
       await expect(glows).toHaveCount(3);
       for (const glow of await glows.all()) await expect(glow).toHaveCSS("animation-name", "none");
+      // The background stands still on the start frame of the base rule.
+      expect(await glowCenters(page)).toEqual(GLOW_START);
 
       await exampleQuestion(page, "Wer steckt hinter dieser Seite?").click();
       const dots = lastReply(page).locator(".dots i");
@@ -882,6 +919,83 @@ test.describe("Bewegung", () => {
       await expect(lastReply(page).locator(".dots i").first()).toHaveCSS("animation-name", "pulse");
       await page.getByRole("textbox", { name: "Frage stellen" }).focus();
       await expect(page.locator(".caret")).toHaveCSS("animation-name", "caret-blink");
+    });
+
+    test("ziehen die Farbflächen auf jeder Zielgröße gleich weit durch den ganzen Bildschirm, nur mit transform", async ({ page }) => {
+      await openStartPage(page);
+      const animations = await page.evaluate(() =>
+        document.getAnimations().flatMap((animation) => {
+          if (!(animation instanceof CSSAnimation) || !animation.animationName.startsWith("drift-") || !(animation.effect instanceof KeyframeEffect)) return [];
+          const properties = animation.effect.getKeyframes().flatMap((frame) => Object.keys(frame).filter((key) => !["offset", "computedOffset", "easing", "composite"].includes(key)));
+          return [{ name: animation.animationName, duration: animation.effect.getTiming().duration, properties: [...new Set(properties)] }];
+        }),
+      );
+      expect(animations.map(({ name, duration, properties }) => [name, duration, properties])).toEqual([
+        ["drift-blue", 28000, ["transform"]],
+        ["drift-violet", 34000, ["transform"]],
+        ["drift-coral", 40000, ["transform"]],
+      ]);
+      for (const glow of await page.locator(".bg .glow").all()) await expect(glow).toHaveCSS("will-change", "transform");
+
+      // Center of each blob in percent of the window at the start and at the turning point of its loop: the same on
+      // every target size, because the paths are in vw and vh and the centers rest at points relative to the window.
+      await seekGlows(page, 0);
+      expect(await glowCenters(page)).toEqual(GLOW_START);
+      await expectNoScrolling(page);
+      await seekGlows(page, "turn");
+      expect(await glowCenters(page)).toEqual([
+        [90, 80],
+        [15, 80],
+        [100, 40],
+      ]);
+      await expectNoScrolling(page);
+    });
+
+    test("kleine graue Texte behalten bei 0, 14 und 28 s mindestens 4,5 : 1 zum hellsten Hintergrundpunkt", async ({ page }) => {
+      await openStartPage(page);
+      await page.evaluate(() => document.fonts.ready);
+      const texts = page.locator(".hero .lead, .privacy, .legal a");
+      await expect(texts).toHaveCount(4);
+      for (const seconds of [0, 14, 28]) {
+        await seekGlows(page, seconds * 1000);
+        const boxes = await texts.evaluateAll((elements) =>
+          elements.map((element) => {
+            const rect = element.getBoundingClientRect();
+            return { name: element.className || element.textContent, x: rect.left, y: rect.top, width: rect.width, height: rect.height, color: getComputedStyle(element).color };
+          }),
+        );
+        // Only the background: the brightest pixel behind each text box at this point of the loop.
+        const hidden = await page.addStyleTag({ content: ".frame { visibility: hidden; }" });
+        const shot = await page.screenshot();
+        await hidden.evaluate((style) => style.parentNode?.removeChild(style));
+        const ratios = await page.evaluate(
+          async ([data, list]) => {
+            const image = new Image();
+            image.src = `data:image/png;base64,${data}`;
+            await image.decode();
+            const context = new OffscreenCanvas(image.width, image.height).getContext("2d");
+            if (context === null) throw new Error("Kein 2D-Kontext");
+            context.drawImage(image, 0, 0);
+            const pixels = context.getImageData(0, 0, image.width, image.height).data;
+            const scale = image.width / innerWidth;
+            const channel = (value: number) => ((value /= 255) <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+            const luminance = (rgb: number[]) => 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+            return list.map((box) => {
+              let brightest = 0;
+              for (let y = Math.floor(box.y * scale); y < Math.ceil((box.y + box.height) * scale); y += 1) {
+                for (let x = Math.floor(box.x * scale); x < Math.ceil((box.x + box.width) * scale); x += 1) {
+                  const index = (y * image.width + x) * 4;
+                  brightest = Math.max(brightest, luminance([pixels[index], pixels[index + 1], pixels[index + 2]]));
+                }
+              }
+              const text = luminance((box.color.match(/\d+/g) ?? []).slice(0, 3).map(Number));
+              return `${box.name}: ${((text + 0.05) / (brightest + 0.05)).toFixed(2)}`;
+            });
+          },
+          [shot.toString("base64"), boxes] as const,
+        );
+        for (const ratio of ratios) expect(Number(ratio.split(": ")[1]), `${ratio} bei ${seconds} s`).toBeGreaterThanOrEqual(4.5);
+      }
     });
   });
 });

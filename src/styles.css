@@ -90,7 +90,8 @@
   --spec: linear-gradient(100deg, #4285f4 10%, #9b72cb 55%, #d96570 100%);
   --caret: linear-gradient(#4285f4, #34a853 35%, #fbbc04 65%, #ea4335);
   /* Translucent variants of the three gradient colors from --spec for the background color blobs. The opacity is low
-     enough that even the title gradient keeps a contrast of at least 4.5 : 1 over every position of the blobs. */
+     enough that text in --fg, --mfg and --ph keeps a contrast of at least 4.5 : 1 even where the centers of all three
+     blobs meet behind it (DESIGN.md, section 7.4). */
   --glow-blue: rgb(66 133 244 / 14%);
   --glow-violet: rgb(155 114 203 / 10%);
   --glow-coral: rgb(217 101 112 / 5%);
@@ -177,7 +178,10 @@ h2 {
 
 /* Each blob is a soft radial gradient without a blur filter. Only transform is animated so the browser moves the layer
    on the compositor instead of repainting it. The base rule holds the initial frame, which remains under reduced motion;
-   the keyframes only define the target. Different durations prevent a visibly repeating pattern. */
+   the keyframes only define the target. Different durations prevent a visibly repeating pattern.
+   The center of each blob rests at a point relative to the window (blue 35 % / 40 %, violet 70 % / 35 %, coral
+   30 % / 70 %), and the paths are in vw and vh. A corner anchor alone would put the center of the wider-than-screen
+   blobs off to one side on the smartphone; this way the blobs cross the whole screen equally far on every target size. */
 .glow {
   position: absolute;
   border-radius: 50%;
@@ -185,51 +189,52 @@ h2 {
 }
 
 .glow-blue {
-  top: calc(-300px * var(--k));
-  left: 8%;
+  top: calc(40% - 350px * var(--k));
+  left: calc(35% - 500px * var(--k));
   width: calc(1000px * var(--k));
   height: calc(700px * var(--k));
   background: radial-gradient(closest-side, var(--glow-blue), transparent 70%);
-  transform: translate3d(-6%, 0, 0) scale(1);
-  animation: drift-blue 38s ease-in-out infinite alternate;
+  transform: translate3d(-30vw, -35vh, 0) scale(1);
+  animation: drift-blue 28s ease-in-out infinite alternate;
 }
 
 .glow-violet {
-  top: calc(-240px * var(--k));
-  right: -4%;
+  top: calc(35% - 310px * var(--k));
+  right: calc(30% - 450px * var(--k));
   width: calc(900px * var(--k));
   height: calc(620px * var(--k));
   background: radial-gradient(closest-side, var(--glow-violet), transparent 70%);
-  transform: translate3d(6%, 4%, 0) scale(1.08);
-  animation: drift-violet 46s ease-in-out infinite alternate;
+  transform: translate3d(25vw, -30vh, 0) scale(1.1);
+  animation: drift-violet 34s ease-in-out infinite alternate;
 }
 
 .glow-coral {
-  bottom: calc(-340px * var(--k));
-  left: 30%;
+  bottom: calc(30% - 260px * var(--k));
+  left: calc(30% - 450px * var(--k));
   width: calc(900px * var(--k));
   height: calc(520px * var(--k));
   background: radial-gradient(closest-side, var(--glow-coral), transparent 70%);
-  transform: translate3d(-8%, 0, 0) scale(1);
-  animation: drift-coral 54s ease-in-out infinite alternate;
+  transform: translate3d(-20vw, 25vh, 0) scale(1);
+  animation: drift-coral 40s ease-in-out infinite alternate;
 }
 
-/* Percentages in translate3d refer to the blob itself, so smaller blobs travel shorter distances. */
+/* Blue from the top left to the bottom right, violet from the top right to the bottom left, coral from the bottom left
+   to the right edge. */
 @keyframes drift-blue {
   to {
-    transform: translate3d(10%, 8%, 0) scale(1.14);
+    transform: translate3d(55vw, 40vh, 0) scale(1.15);
   }
 }
 
 @keyframes drift-violet {
   to {
-    transform: translate3d(-12%, -2%, 0) scale(0.96);
+    transform: translate3d(-55vw, 45vh, 0) scale(0.95);
   }
 }
 
 @keyframes drift-coral {
   to {
-    transform: translate3d(12%, -6%, 0) scale(1.12);
+    transform: translate3d(70vw, -30vh, 0) scale(1.12);
   }
 }
 

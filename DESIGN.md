@@ -211,23 +211,23 @@ The prototype implements this section completely:
 
 ## 7. Background
 
-Behind all content lie three soft colour glows that move slowly. The motion should barely be perceptible as motion and must not distract from the chat. It is pure CSS with `@keyframes`, without script, images, canvas, WebGL or a library.
+Behind all content lie three soft colour glows that drift slowly across the whole screen. The motion is visible, but calm enough that it does not distract from the chat. It is pure CSS with `@keyframes`, without script, images, canvas, WebGL or a library.
 
 ### 7.1 Structure
 
 - **Layer (`.bg`):** First child of `.app`, `aria-hidden="true"`, with `position: absolute`, `inset: 0`, `overflow: hidden`, `pointer-events: none` and `z-index: 0`. The grid `.frame` with header, chat and source panel lies above it with `position: relative` and `z-index: 1`. The layer creates no scroll bar and shifts no layout.
-- **Glows (`.glow`):** Three `span` elements with `border-radius: 50%` and `background: radial-gradient(closest-side, colour, transparent 70%)`. There is no `filter: blur`.
-- **Colours:** Only the three gradient colours from `--spec`, as translucent tokens `--glow-blue`, `--glow-violet` and `--glow-coral`. The opacity stays constant.
+- **Glows (`.glow`):** Three `span` elements with `border-radius: 50%` and `background: radial-gradient(closest-side, colour, transparent 70%)`. There is no `filter: blur` and no hard edge.
+- **Colours:** Only the three gradient colours from `--spec`, as translucent tokens `--glow-blue`, `--glow-violet` and `--glow-coral`. The opacity stays constant; nothing pulses or blinks.
 
 ### 7.2 Glows
 
-Desktop dimensions. Sizes and distances to the top or bottom are scaled with the factor `--k`.
+Desktop dimensions. Sizes are scaled with the factor `--k`. The centre of each glow rests at a point relative to the window; the glow is pulled back from it by half its own size.
 
-| Glow | Token | Size | Position | Loop |
-| :--- | :--- | :--- | :--- | :--- |
-| Blue | `--glow-blue` (`14 %`) | `1000 × 700 px` | `left: 8%`, `top: -300px` | `38s` |
-| Violet | `--glow-violet` (`10 %`) | `900 × 620 px` | `right: -4%`, `top: -240px` | `46s` |
-| Coral | `--glow-coral` (`5 %`) | `900 × 520 px` | `left: 30%`, `bottom: -340px` | `54s` |
+| Glow | Token | Size | Centre at rest (from the left / top) | Position | Loop |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Blue | `--glow-blue` (`14 %`) | `1000 × 700 px` | `35 %` / `40 %` | `left: calc(35% - 500px * var(--k))`, `top: calc(40% - 350px * var(--k))` | `28s` |
+| Violet | `--glow-violet` (`10 %`) | `900 × 620 px` | `70 %` / `35 %` | `right: calc(30% - 450px * var(--k))`, `top: calc(35% - 310px * var(--k))` | `34s` |
+| Coral | `--glow-coral` (`5 %`) | `900 × 520 px` | `30 %` / `70 %` | `left: calc(30% - 450px * var(--k))`, `bottom: calc(30% - 260px * var(--k))` | `40s` |
 
 | Target size | App width | `--k` |
 | :--- | :--- | :--- |
@@ -237,32 +237,39 @@ Desktop dimensions. Sizes and distances to the top or bottom are scaled with the
 
 Like all width rules, the thresholds are container queries on `app`. The source panel does not change the app width, so the glows stay the same with an open panel.
 
+The glows are wider than the smartphone screen. Anchored only at a corner (for example `left: 0`, `top: 0`), the centre of the blue glow would lie at `350px`, right of the middle of a `390px` screen, and on the smartphone the glows would only cross one side. Because the centre rests at a point relative to the window, start frame and paths cover the same share of the screen on every target size. On desktop the positions differ from corner anchors by at most `18px` in each direction.
+
 ### 7.3 Motion
 
 - Only `transform` is animated (`translate3d` and `scale`), with `will-change: transform`. The browser moves the glows on the compositor without repainting the layer.
-- All three loops run with `ease-in-out`, `infinite` and `alternate`. Because of the different durations, the overall picture does not visibly repeat.
+- All three loops run with `ease-in-out`, `infinite` and `alternate`. The durations differ (`28s`, `34s`, `40s` per direction), so the overall picture does not visibly repeat.
 
-| Glow | Start frame (base rule) | Turning point (`to`) |
-| :--- | :--- | :--- |
-| Blue | `translate3d(-6%, 0, 0) scale(1)` | `translate3d(10%, 8%, 0) scale(1.14)` |
-| Violet | `translate3d(6%, 4%, 0) scale(1.08)` | `translate3d(-12%, -2%, 0) scale(0.96)` |
-| Coral | `translate3d(-8%, 0, 0) scale(1)` | `translate3d(12%, -6%, 0) scale(1.12)` |
+| Glow | Start frame (base rule) | Turning point (`to`) | Centre in % of the window (from the left / top) |
+| :--- | :--- | :--- | :--- |
+| Blue | `translate3d(-30vw, -35vh, 0) scale(1)` | `translate3d(55vw, 40vh, 0) scale(1.15)` | `5 / 5` (top left) to `90 / 80` (bottom right) |
+| Violet | `translate3d(25vw, -30vh, 0) scale(1.1)` | `translate3d(-55vw, 45vh, 0) scale(0.95)` | `95 / 5` (top right) to `15 / 80` (bottom left) |
+| Coral | `translate3d(-20vw, 25vh, 0) scale(1)` | `translate3d(70vw, -30vh, 0) scale(1.12)` | `10 / 95` (bottom left) to `100 / 40` (right edge) |
 
-- The percentages refer to the glow itself. On tablet and smartphone the paths therefore shorten in the same ratio as the glows.
-- On desktop a glow travels about `8px` per second in its fastest phase.
+- The paths are in `vw` and `vh` and therefore refer to the window, not to the glow itself. The glows cross the whole screen equally far on desktop, tablet and smartphone, cross each other on the way and also pass behind the sample questions and the input field. At `0s` they lie at the edges, at about `14s` in the middle and at `28s` the blue glow reaches the opposite edge.
+- Speed: on desktop the blue glow travels about `1400px` in `28s`, about `50px` per second on average; violet about `40px` and coral about `35px` per second. On the smartphone the blue glow travels about `25px` per second.
+- If the motion looks too fast or too slow in the visual check, only the three durations change (for example `24s`, `30s` and `36s` for slightly faster). Paths, sizes and opacities stay.
 
 ### 7.4 Calm and accessibility
 
 - **Reduced motion:** With `prefers-reduced-motion: reduce`, `animation: none` applies. The glows then stand still on the start frame of the base rule.
 - **Hidden tab:** The browser pauses CSS animations in hidden tabs on its own. There is no script for this.
-- **Foreground:** Text, sample questions, input field including its gradient border, navigation and source cards do not move. There is no switch for the animation.
-- **Contrast:** The opacities are chosen so that every text keeps a contrast of at least `4.5 : 1` over every position of the glows. This also applies to the darkest point of the title gradient. The sample values from the design draft (`28 %`, `20 %`, `10 %`) did not achieve this: with them, the title gradient on desktop dropped to `3.94 : 1` at `38s`, and `--mfg` on tablet portrait to `4.01 : 1`. Therefore half the opacity applies with the same ratio between the glows. The repeatable contrast check is described in [docs/Acceptance.md](./docs/Acceptance.md), section 4, and for the gradient on the word "mich" in section 6.
+- **Foreground:** Text, sample questions, input field including its gradient border, navigation and source cards do not move. There is no switch for the animation, no particles and no parallax.
+- **Opacity:** The sample values from the design draft (`28 %`, `20 %`, `10 %`) did not keep the contrast: already with the earlier short paths, the title gradient on desktop dropped to `3.94 : 1`, and `--mfg` on tablet portrait to `4.01 : 1`. Therefore half the opacity applies with the same ratio between the glows. It stays at that value now that the glows cross the whole screen.
+- **Contrast of text:** Every text in `--fg`, `--mfg` and `--ph` on the background, including the small grey texts in `--mfg` (subtitle, privacy line, labels, footer links), keeps at least `4.5 : 1` over every position of the glows, also where the centres of all three glows lie on top of each other. There, `--mfg` reaches `5.19 : 1` (`7.25 : 1` on the bare background), `--ph` `6.50 : 1` and `--fg` `11.37 : 1`. With the draft values, `--mfg` would drop to `3.57 : 1` there. Texts on cards, pills and the input field lie on the opaque `--surface` and are not affected by the glows.
+- **Contrast of the gradient word:** The gradient word "mich" belongs to the large title (`46px` or `32px`, weight `600`), for which WCAG 2.2 requires `3 : 1`. Its darkest point, between blue and violet of `--spec`, reaches `5.09 : 1` on the bare background, `4.35 : 1` when the centre of the blue glow lies exactly behind it, and `3.64 : 1` when the centres of all three glows meet behind it. Because the glows now also cross the title, the earlier stricter rule of `4.5 : 1` for the gradient word over every position cannot be kept with any visible opacity: even at half the current opacity the worst case would be `4.38 : 1`. See section 11.
+- The repeatable contrast check is described in [docs/Acceptance.md](./docs/Acceptance.md), section 4, and for the gradient on the word "mich" in section 6.
 - **Privacy:** The layer sets no cookies, makes no requests and loads nothing.
 
 ### 7.5 Implementation in the prototype
 
 - The layer is rendered by `src/components/Backdrop.tsx`; dimensions, colours and motion are in `src/styles.css`.
-- `tests/background.test.ts` checks the layer, the colour tokens against `--spec`, the radial gradients, the keyframes (only `transform`), durations and direction, the rule for reduced motion and the factors per target size. `tests/app.test.tsx` checks that the layer stays the same with the source panel, the states and the areas.
+- `tests/background.test.ts` checks the layer, the colour tokens against `--spec`, the radial gradients, the centres relative to the window, the paths in `vw` and `vh`, the keyframes (only `transform`), the different durations and the direction, the rule for reduced motion, the factors per target size and the contrast where the centres of all three glows lie on top of each other. `tests/app.test.tsx` checks that the layer stays the same with the source panel, the states and the areas.
+- `e2e/nutzerwege.spec.ts` checks on all four target sizes the centre of every glow at the start and at the turning point, that only `transform` is animated, that the page does not scroll, the start frame with reduced motion and the contrast of subtitle, privacy line and footer links to the brightest background pixel at `0s`, `14s` and `28s`.
 
 ## 8. Experience
 
@@ -381,3 +388,4 @@ Still to be worked out or finally agreed:
 - Final wording of the page title: the heading "Frag mich, was du wissen möchtest." ("Ask me anything you want to know."), the document title "Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)" ("Its me! – Chat, profile, projects and experience (test preview)") and the descriptions in `src/texts.ts` and `index.html` are provisional in both languages and stay so until the person responsible for the site decides. The backend already provides the name for the start page title (an approved display name or the sample name). Where and how the site shows it will be decided with its connection to the backend. Until then the heading and document title stay unchanged.
 - "Impressum" and "Datenschutz": the links in the footer still point to anchors without a target (`#impressum`, `#datenschutz`). With the elaboration of the privacy page, it has to be decided how both contents become reachable within the single page `/`.
 - Optional subtle highlighting of the navigation item **Kontakt**
+- Contrast of the gradient word "mich" over the moving glows: since the glows cross the whole screen, it keeps the `3 : 1` that WCAG 2.2 requires for large text, but no longer `4.5 : 1` at every position (section 7.4). The person responsible for the site decides whether this applies or whether paths or opacity change instead.
