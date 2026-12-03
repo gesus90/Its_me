@@ -9,7 +9,8 @@ Binding design and layout rules for **Its me** (first stage: clickable chat prot
 - **Two languages:** Every visible text exists in German and English. A switch "DE | EN" changes the language within the page; the address stays `/` (section 10).
 - **Centred navigation:** The five areas **Chat**, **Profil**, **Projekte**, **Erfahrungen** and **Kontakt** (English: Chat, Profile, Projects, Experience, Contact) sit side by side as equals in a centred capsule navigation (`<nav>`). **Chat** is subtly marked as active at start (`background: var(--muted)`, `aria-current="page"`). On smartphones the same navigation stays compact, without a menu button and without duplicate direct links.
 - **One page, one address:** All areas are views of the same page at `/`. The navigation items are buttons (`<button type="button">`), not links. Switching changes neither the path nor the fragment and creates no history entry. Focus stays on the selected navigation item; the focus ring is drawn inside (`outline-offset: -2px`) because the capsule clips overflowing edges.
-- **Transparency and privacy:** Above the title of the start view, the note "Antworten nur aus freigegebenen Quellen" appears as a pill; next to it, as long as sample data is used, the identically styled pill "Demo · Beispieldaten". The "Profil" view then explicitly names the sample name "Alex Beispiel" from the CV data template as a fictional sample name ([docs/CVData.md](./docs/CVData.md), section 4). Below the input field is the sentence "Kein Tracking. Der Chatverlauf wird nicht gespeichert." with a lock icon, and below that, separately, the links to "Impressum" and "Datenschutz" (section 4, start view). The privacy source of the demo answers adds "Die Sprachwahl bleibt auf deinem Gerät." (section 10.5).
+- **Interactive CV:** The start page introduces the person presenting themselves, for job applications and with their skills. Its title names that person; below it there is only free space down to the input field (section 4, start view).
+- **Transparency and privacy:** Above the title of the start view, the note "Antworten nur aus freigegebenen Quellen" appears as a pill. As long as the title shows the fictional name "Max Beispiel" from the CV data template, the identically styled pill "Beispieldaten" stands next to it, and the "Profil" view names that name as a fictional sample name. With a CV file of your own neither appears, and the fictional name never does ([docs/CVData.md](./docs/CVData.md), section 4). Below the input field is the sentence "Kein Tracking. Der Chatverlauf wird nicht gespeichert." with a lock icon, and below that, separately, the links to "Impressum" and "Datenschutz" (section 4, start view). The privacy source of the demo answers adds "Die Sprachwahl bleibt auf deinem Gerät." (section 10.5).
 
 ## 2. Colour tokens (dark mode)
 
@@ -30,10 +31,11 @@ Based on the Antigravity / Pages colour palette (`[data-theme="dark"]`):
 | `--ps` | `#1b2a47` | Highlighted surface background (active source card, avatar) |
 | `--ink` | `#e8eaed` | Contrast surface (send button, primary panel button) |
 | `--inkfg` | `#0e0f13` | Text/icon on `--ink` |
-| `--success` | `#34d399` | Status dot in the note pills and approval tag |
+| `--success` | `#34d399` | Status dot in the pill "Antworten nur aus freigegebenen Quellen" and approval tag |
+| `--sample` | `#fbbf24` | Status dot of the pill "Beispieldaten" while the title shows the fictional name |
 | `--danger` | `#f28b82` | Status mark and tag text in the "Fehler" state (contrast on `--surface` 7.4 : 1) |
 | `--danger-line` | `rgb(242 139 130 / 40%)` | Border of the error card |
-| `--spec` | `linear-gradient(100deg, #4285f4 10%, #9b72cb 55%, #d96570 100%)` | Highlighted title gradient and input border |
+| `--spec` | `linear-gradient(100deg, #4285f4 10%, #9b72cb 55%, #d96570 100%)` | Name in the start page title and input border |
 | `--caret` | `linear-gradient(#4285f4, #34a853 35%, #fbbc04 65%, #ea4335)` | Text cursor in the input field (top to bottom blue, green, yellow, red) |
 | `--glow-blue` | `rgb(66 133 244 / 14%)` | Blue background glow (`#4285f4` from `--spec`) |
 | `--glow-violet` | `rgb(155 114 203 / 10%)` | Violet background glow (`#9b72cb` from `--spec`) |
@@ -45,8 +47,8 @@ There are exactly two fonts. Both are served from the project's own build; there
 
 | Font family | Usage | File (`fonts/`) |
 | :--- | :--- | :--- |
-| `Outfit` | Titles, subheadings, body text, chat answers, sample questions, source titles, navigation, buttons, input, privacy sentence in the footer | `fonts/Outfit.woff2`, variable, weights `400` to `700` |
-| `Geist Mono` | Small labels: eyebrow, categories (for example "PROJEKTE", "PROFIL", "KONTAKT", "PROJEKT"), status and progress tags, approval tag, panel header, citation numbers, skill marks, note pills above the title ("Antworten nur aus freigegebenen Quellen", "Demo · Beispieldaten"), the links "Impressum" and "Datenschutz", the demo state in the footer and the language buttons "DE" and "EN" | `fonts/GeistMono.woff2`, variable, weights `400` to `600` |
+| `Outfit` | Titles, subheadings, body text, chat answers, further questions, source titles, navigation, buttons, input, privacy sentence in the footer | `fonts/Outfit.woff2`, variable, weights `400` to `700` |
+| `Geist Mono` | Small labels: eyebrow, categories (for example "PROJEKTE", "PROFIL", "KONTAKT", "PROJEKT"), status and progress tags, approval tag, panel header, citation numbers, skill marks, note pills above the title ("Antworten nur aus freigegebenen Quellen", "Beispieldaten"), the links "Impressum" and "Datenschutz", the demo state in the footer and the language buttons "DE" and "EN" | `fonts/GeistMono.woff2`, variable, weights `400` to `600` |
 
 Both files are subsets with the Latin character set (including umlauts, ß, typographic quotation marks, en dash and middle dot). The licence texts (SIL Open Font License 1.1) are next to them as `fonts/OFL-Outfit.txt` and `fonts/OFL-GeistMono.txt`.
 
@@ -54,7 +56,7 @@ Both files are subsets with the Latin character set (including umlauts, ß, typo
 
 - **`@font-face`** with `font-display: swap`. `index.html` preloads both files with `<link rel="preload" as="font" type="font/woff2" crossorigin>` before the stylesheet.
 - **Font stacks:** `--font-sans: "Outfit", "Outfit Fallback", ui-sans-serif, system-ui, sans-serif` and `--font-mono: "Geist Mono", ui-monospace, monospace`. All rules set fonts only via these two variables.
-- **Fallback font while loading (`Outfit Fallback`):** While Outfit loads, the browser draws with a locally installed Arial or a metric-compatible font (`Liberation Sans`, `Arimo`, `Helvetica`), adjusted to Outfit via `size-adjust`, `ascent-override`, `descent-override` and `line-gap-override: 0%`. Without this adjustment, the title wraps onto two lines with the wider system font, and the introduction and sample questions jump by `56px` when Outfit arrives. There are four rules: `400` with Arial (`size-adjust: 99%`), `500` with Arial (`94.6%`), `600` and `700` with Arial Bold (`94.6%` and `98.1%`). Relative to Arial, Outfit `500` runs narrower than Outfit `400`. With a shared rule for `400` and `500`, a sample question wrapped onto two lines in the fallback font on the smartphone, and the card below jumped up by `21px` when Outfit arrived. After `size-adjust`, ascent and descent match those of Outfit (`1000` and `260` per `1000`). The fallback font is not downloaded; it comes from the device via `local()`. If none of these fonts is installed, the rest of the stack applies. Geist Mono needs no adjustment; common monospace fonts share the same character width of `0.6em`.
+- **Fallback font while loading (`Outfit Fallback`):** While Outfit loads, the browser draws with a locally installed Arial or a metric-compatible font (`Liberation Sans`, `Arimo`, `Helvetica`), adjusted to Outfit via `size-adjust`, `ascent-override`, `descent-override` and `line-gap-override: 0%`. Without this adjustment, the title wraps onto two lines with the wider system font, and the subtitle jumps by `56px` when Outfit arrives. There are four rules: `400` with Arial (`size-adjust: 99%`), `500` with Arial (`94.6%`), `600` and `700` with Arial Bold (`94.6%` and `98.1%`). Relative to Arial, Outfit `500` runs narrower than Outfit `400`. With a shared rule for `400` and `500`, a question card wrapped onto two lines in the fallback font on the smartphone, and the card below jumped up by `21px` when Outfit arrived. After `size-adjust`, ascent and descent match those of Outfit (`1000` and `260` per `1000`). The fallback font is not downloaded; it comes from the device via `local()`. If none of these fonts is installed, the rest of the stack applies. Geist Mono needs no adjustment; common monospace fonts share the same character width of `0.6em`.
 
 ### 3.2 Sizes
 
@@ -63,7 +65,7 @@ Both files are subsets with the Latin character set (including umlauts, ß, typo
 | Title (`.hero h1`, `.sec h1`) | Outfit `600`, `letter-spacing: -0.025em` | `46px` / `56px` | `32px` / `40px` |
 | Body text and subtitle (`body`, `.lead`) | Outfit `400` | `16px` / `26px` | `15px` / `24px` |
 | Chat answers and state texts (`.ab`) | Outfit `400` | `16px` / `27px` | `16px` / `27px` |
-| Sample questions (`.chip .q`) | Outfit `500` | `14px` / `21px` | `14px` / `21px` |
+| Further questions below an answer (`.chip .q`) | Outfit `500` | `14px` / `21px` | `14px` / `21px` |
 | Source titles (`.sc b`) | Outfit `600` | `14px` / `20px` | `14px` / `20px` |
 | Navigation (`.nav button`) | Outfit `600` | `14px` | `13px` (below `360px`: `12px`) |
 | Buttons (`.btn1`, `.btn2`, `.skill`) | Outfit `600` | `14px` | `14px` |
@@ -75,11 +77,11 @@ Both files are subsets with the Latin character set (including umlauts, ß, typo
 
 - **Title line height:** Outfit needs at least `1.18` so that umlauts and descenders do not touch the neighbouring line. `56 / 46` and `40 / 32` give about `1.22` and `1.25`.
 - **Upper case:** Categories, status tags, approval tag, eyebrow, panel header and the language buttons are upper case. The note pills, the footer links and the skill marks keep their spelling as in the design.
-- **No body text in Geist Mono:** Sentences, answers, sample questions and the privacy sentence in the footer are always set in Outfit.
+- **No body text in Geist Mono:** Sentences, answers, questions and the privacy sentence in the footer are always set in Outfit.
 
 ### 3.3 Title gradient
 
-- The gradient `--spec` lies only on the word "mich" (`<span class="spec">mich</span>`), not on the whole sentence.
+- The gradient `--spec` lies only on the name of the person (`<span class="spec">Max Beispiel</span>`), not on the whole sentence; the rest of the title is in `--fg`. The neutral title without an approved name has no gradient (section 4, start view).
 - The gradient area has room above and below: `padding-block: 0.1em` enlarges the area, `margin-block: -0.1em` compensates, and the line height stays the same. This way umlaut dots and descenders are not clipped.
 - `background-clip: text` with `-webkit-background-clip: text`, `color: transparent` and `-webkit-text-fill-color: transparent` as a fallback for older WebKit versions.
 - Reusable acceptance steps: [docs/Acceptance.md](./docs/Acceptance.md), section 6.
@@ -96,7 +98,7 @@ The interface must be designed and accepted for all four target sizes:
 
 - **Central column:** `.col` uses `max-width: 760px`, centred inside `.chat`.
 - **Container queries:**
-  - `.app` (`container-name: app`): From `@container app (min-width: 560px)` the three sample chips are shown side by side (`repeat(3, 1fr)`); below that (`max-width: 559px`) in one column as compact horizontal rows, the assistant avatar (`.av`) is hidden and spacing/radii shrink (`padding: 0 16px`, `.cm` with `border-radius: 20px`).
+  - `.app` (`container-name: app`): From `@container app (min-width: 560px)` the further questions below an answer are shown side by side (`repeat(3, 1fr)`); below that (`max-width: 559px`) in one column as compact horizontal rows, the assistant avatar (`.av`) is hidden, spacing/radii shrink (`padding: 0 16px`, `.cm` with `border-radius: 20px`) and the start page title breaks before the name.
   - `.a .t` (`container-name: ans`): From `@container ans (min-width: 560px)` up to three source cards sit side by side (`repeat(3, 1fr)`), below that in one column.
   - `.ab` (`container-name: reply`): Answer column for the chat states. Below `560px` compact state cards apply, from `560px` a three-column source skeleton (details in section 6).
 - **No viewport breakpoints:** Width-dependent rules live exclusively in container queries. `@media` is used only for user preferences such as `prefers-reduced-motion` and `scripting`.
@@ -106,14 +108,24 @@ The interface must be designed and accepted for all four target sizes:
 
 ### Start view
 
-The same layout applies on all target sizes. Pills, title, subtitle and sample questions are centred in the column `.col` (at most `760px`); nothing hangs to the left.
+The start view is deliberately empty: at the top the title block, at the bottom the input field, around them the navigation capsule and the background. The same layout applies on all target sizes. Pills, title and subtitle are centred in the column `.col` (at most `760px`); nothing hangs to the left. There are no sample question cards on the start view, and nothing replaces them elsewhere. Below the subtitle the area stays free down to the input field.
 
-- **Title block (`.hero`):** `text-align: center`, top spacing `clamp(40px, 13vh, 130px)`, bottom `32px`. Spacing pill to title `20px`, title to subtitle `16px`, subtitle to sample questions `32px`.
-- **Note pills (`.pills`, `.pill`):** Above the title, centred as a group with `8px` gap. If both do not fit side by side, they stack centred; on the smartphone (`390px`) this is the case. Each pill is `28px` high (`min-height`), has padding `4px 12px`, border `1px` `--border`, `border-radius: 999px`, surface `--surface` and text in Geist Mono `500` `12px` / `16px` in `--mfg`. Before the text there is a `6 × 6 px` dot in `--success` with `8px` spacing. On a single line the height results from `min-height`; the top and bottom padding only takes effect when the text wraps in very narrow windows.
-- **Demo pill:** "Demo · Beispieldaten" is the second, identically styled pill. It depends on `USES_DEMO_DATA` in `src/demoData.ts` and disappears with real data. The pill about approved sources then stays centred, and the spacing to the title stays `20px`. On desktop and tablet the title then stays in the same place; on the smartphone the second pill row disappears and the title moves up by its height.
-- **Title:** Sizes see section 3.2, centred.
-- **Subtitle (`.hero .lead`):** centred, at most `34em` wide, `16px` / `26px` (smartphone `15px` / `24px`), colour `--mfg`.
-- **Sample questions:** No visible subheading; the cards carry their own labels. The heading "Beispielfragen" remains for screen readers (`.sr-only`). From `560px` app width three columns, below that one column as rows. Gap `12px`, `border-radius: 20px`, padding `14px 18px` (single column `12px 14px`). The card text stays left-aligned.
+- **Title block (`.hero`):** From the top: pills (`28px` high), `20px` spacing, title, `16px` spacing, subtitle. `text-align: center`, top spacing `clamp(40px, 13vh, 130px)`, bottom `32px`.
+- **Note pills (`.pills`, `.pill`):** Above the title, centred as a group with `8px` gap. If both do not fit side by side, they stack centred; on the smartphone (`390px`) this is the case. Each pill is `28px` high (`min-height`), has padding `4px 12px`, border `1px` `--border`, `border-radius: 999px`, surface `--surface` and text in Geist Mono `500` `12px` / `16px` in `--mfg`. Before the text there is a `6 × 6 px` dot with `8px` spacing, `--success` for "Antworten nur aus freigegebenen Quellen". On a single line the height results from `min-height`; the top and bottom padding only takes effect when the text wraps in very narrow windows.
+- **Pill "Beispieldaten" ("Sample data"):** The second, identically styled pill with a dot in `--sample` (`#fbbf24`, class `.dot-sample`) instead of the green one. It appears only while the title shows the fictional name from the template (case A below). Without it the pill about approved sources stays centred, and the spacing to the title stays `20px`. On desktop and tablet the title then stays in the same place; on the smartphone the second pill row disappears and the title moves up by its height.
+- **Title (`.hero h1`):** Outfit `600`, `46px` / `56px` (smartphone `32px` / `40px`, section 3.2), centred. German "Hallo, ich bin <Name>.", English "Hi, I am <Name>.". Only the name carries the gradient (section 3.3), the rest is `--fg`.
+- **Name in one piece (`.name`):** Name and full stop form one unit (`display: inline-block`, `max-width: 100%`). Like `white-space: nowrap`, a title that is too long breaks before the name, never inside it. Unlike `nowrap`, a very long name does not overflow: it takes a line of its own and runs over two lines there, breaking between its words (`overflow-wrap: anywhere` only for a single word longer than the column). There are no ellipses.
+- **Smartphone:** Below `560px` app width the name always starts the second line (`display: block`). Whether "Hallo, ich bin Max Beispiel." would fit on one `358px` line is a matter of one or two pixels, and the fallback font is slightly wider than Outfit; without the fixed break the title would jump by a line when Outfit arrives.
+- **Three cases** for the name, which the build takes from the CV data ([docs/CVData.md](./docs/CVData.md), section 4):
+
+  | Case | Title | Pill "Beispieldaten" |
+  | :--- | :--- | :--- |
+  | A, no CV file of your own | "Hallo, ich bin Max Beispiel." with the fictional name from the template in the gradient | yes |
+  | B, your own file with an approved display name | "Hallo, ich bin <Name>." with the approved name in the gradient | no |
+  | C, your own file without an approved display name | neutral title "Frag mich, was du wissen möchtest." ("Ask me anything.") without gradient and without a gap; never the fictional name | no |
+
+- **Subtitle (`.hero .lead`):** German "Frag mich nach meiner Erfahrung, meinen Projekten und meinen Fähigkeiten.", English "Ask me about my experience, my projects and my skills.". Centred, at most `34em` wide, `16px` / `26px` (smartphone `15px` / `24px`), colour `--mfg`.
+- **Further questions:** The question cards ("Weitere Fragen") appear only in the chat below an answer, with a visible subheading. From `560px` app width three columns, below that one column as rows. Gap `12px`, `border-radius: 20px`, padding `14px 18px` (single column `12px 14px`). The card text stays left-aligned.
 - **Input field:** No line above it. Dimensions see section 5.
 - **Privacy line and footer (`.foot`):** `10px` below the input field the sentence "Kein Tracking. Der Chatverlauf wird nicht gespeichert." (`.privacy`) with a `13 × 13 px` lock icon and `6px` spacing, in Outfit `12px` / `18px`, centred, colour `--mfg`. `6px` below, separately, the links "Impressum" and "Datenschutz" (`.legal`) in Geist Mono `500` `11.5px` / `16px` with `16px` gap. The links are not underlined except on hover and keyboard focus (`:focus-visible`, in addition to the focus ring). A padding of `4px` above and below makes them `24px` high. Below `700px` app width the compact language switch follows the links in the same line (`12px` after "Datenschutz", section 10.2); the line is then `32px` high and the links stay vertically centred in it. A forced demo state appears in the same line after the links. In narrow windows and at `200 %` zoom the line wraps.
 - **Reusable acceptance steps:** [docs/Acceptance.md](./docs/Acceptance.md), section 7.
@@ -126,7 +138,7 @@ The same layout applies on all target sizes. Pills, title, subtitle and sample q
 - **Send button (`.send`):** Light `44 × 44 px` circle with surface `--ink` and a dark arrow in `--inkfg`. It looks like this even with an empty field, although it is disabled then because there is nothing to send. It is faded (opacity `0.5`) only while an answer is loading (section 6.2, class `busy` on the form).
 - **Text cursor (`.caret`):** `2 × 22 px`, `border-radius: 1px`, surface `--caret`, vertically centred in the field. The native cursor cannot carry a gradient. It is therefore invisible (`caret-color: transparent`), and a layer above the field (`.caret-line`) draws the cursor behind an invisible copy of the text up to the insertion point. It follows typing, arrow keys, clicks and horizontal scrolling. On the right it extends beyond the field by the cursor width so that the cursor is not clipped at the end of a long text. The cursor appears only with focus and without a selection. It blinks at `1.06s`; with reduced motion it stands still. In forced colours mode (`forced-colors: active`) the native cursor applies again.
 - **Note pills:** `border-radius: 999px`, dimensions see section 4, start view.
-- **Chips & source cards:** `border-radius: 20px` (chips) and `18px` (source cards).
+- **Question cards & source cards:** `border-radius: 20px` (further questions) and `18px` (source cards).
 - **Citation badges (`.cite`):** `20 × 20 px`, `border-radius: 6px`, active source in `--primary` with white text.
 
 ## 6. Chat states
@@ -196,7 +208,7 @@ The states depend on the width of the answer column (`.ab`), not on the device. 
 | `reply` | `.ab` | `min-width: 560px` | Source skeleton with `grid-template-columns: repeat(3, minmax(0, 1fr))` and `gap: 12px`. |
 | `ans` | `.a .t` | `min-width: 560px` | Source cards of the finished answer in three columns. Same threshold as the skeleton so that nothing jumps when "Lädt" changes to the answer. |
 
-The answer column becomes a container with `container: reply / inline-size;`. The threshold `560px` applies equally to the answer column, source cards and sample questions.
+The answer column becomes a container with `container: reply / inline-size;`. The threshold `560px` applies equally to the answer column, source cards and further questions.
 
 ### 6.7 Implementation in the prototype
 
@@ -250,7 +262,7 @@ The glows are wider than the smartphone screen. Anchored only at a corner (for e
 | Violet | `translate3d(25vw, -30vh, 0) scale(1.1)` | `translate3d(-55vw, 45vh, 0) scale(0.95)` | `95 / 5` (top right) to `15 / 80` (bottom left) |
 | Coral | `translate3d(-20vw, 25vh, 0) scale(1)` | `translate3d(70vw, -30vh, 0) scale(1.12)` | `10 / 95` (bottom left) to `100 / 40` (right edge) |
 
-- The paths are in `vw` and `vh` and therefore refer to the window, not to the glow itself. The glows cross the whole screen equally far on desktop, tablet and smartphone, cross each other on the way and also pass behind the sample questions and the input field. At `0s` they lie at the edges, at about `14s` in the middle and at `28s` the blue glow reaches the opposite edge.
+- The paths are in `vw` and `vh` and therefore refer to the window, not to the glow itself. The glows cross the whole screen equally far on desktop, tablet and smartphone, cross each other on the way and also pass behind the title block and the input field. At `0s` they lie at the edges, at about `14s` in the middle and at `28s` the blue glow reaches the opposite edge.
 - Speed: on desktop the blue glow travels about `1400px` in `28s`, about `50px` per second on average; violet about `40px` and coral about `35px` per second. On the smartphone the blue glow travels about `25px` per second.
 - If the motion looks too fast or too slow in the visual check, only the three durations change (for example `24s`, `30s` and `36s` for slightly faster). Paths, sizes and opacities stay.
 
@@ -258,11 +270,11 @@ The glows are wider than the smartphone screen. Anchored only at a corner (for e
 
 - **Reduced motion:** With `prefers-reduced-motion: reduce`, `animation: none` applies. The glows then stand still on the start frame of the base rule.
 - **Hidden tab:** The browser pauses CSS animations in hidden tabs on its own. There is no script for this.
-- **Foreground:** Text, sample questions, input field including its gradient border, navigation and source cards do not move. There is no switch for the animation, no particles and no parallax.
+- **Foreground:** Text, question cards, input field including its gradient border, navigation and source cards do not move. There is no switch for the animation, no particles and no parallax.
 - **Opacity:** The sample values from the design draft (`28 %`, `20 %`, `10 %`) did not keep the contrast: already with the earlier short paths, the title gradient on desktop dropped to `3.94 : 1`, and `--mfg` on tablet portrait to `4.01 : 1`. Therefore half the opacity applies with the same ratio between the glows. It stays at that value now that the glows cross the whole screen.
 - **Contrast of text:** Every text in `--fg`, `--mfg` and `--ph` on the background, including the small grey texts in `--mfg` (subtitle, privacy line, labels, footer links), keeps at least `4.5 : 1` over every position of the glows, also where the centres of all three glows lie on top of each other. There, `--mfg` reaches `5.19 : 1` (`7.25 : 1` on the bare background), `--ph` `6.50 : 1` and `--fg` `11.37 : 1`. With the draft values, `--mfg` would drop to `3.57 : 1` there. Texts on cards, pills and the input field lie on the opaque `--surface` and are not affected by the glows.
-- **Contrast of the gradient word:** The gradient word "mich" belongs to the large title (`46px` or `32px`, weight `600`), for which WCAG 2.2 requires `3 : 1`. Its darkest point, between blue and violet of `--spec`, reaches `5.09 : 1` on the bare background, `4.35 : 1` when the centre of the blue glow lies exactly behind it, and `3.64 : 1` when the centres of all three glows meet behind it. Because the glows now also cross the title, the earlier stricter rule of `4.5 : 1` for the gradient word over every position cannot be kept with any visible opacity: even at half the current opacity the worst case would be `4.38 : 1`. See section 11.
-- The repeatable contrast check is described in [docs/Acceptance.md](./docs/Acceptance.md), section 4, and for the gradient on the word "mich" in section 6.
+- **Contrast of the name in the gradient:** The name in the gradient belongs to the large title (`46px` or `32px`, weight `600`), for which WCAG 2.2 requires `3 : 1`. The darkest point of `--spec`, between blue and violet, reaches `5.09 : 1` on the bare background, `4.35 : 1` when the centre of the blue glow lies exactly behind it, and `3.64 : 1` when the centres of all three glows meet behind it. These values apply to every name because gradient, size and weight are the same for every name. Because the glows also cross the title, a stricter rule of `4.5 : 1` for the gradient over every position cannot be kept with any visible opacity: even at half the current opacity the worst case would be `4.38 : 1`. See section 11.
+- The repeatable contrast check is described in [docs/Acceptance.md](./docs/Acceptance.md), section 4, and for the gradient on the name in section 6.
 - **Privacy:** The layer sets no cookies, makes no requests and loads nothing.
 
 ### 7.5 Implementation in the prototype
@@ -320,7 +332,7 @@ The build delivers the start page pre-rendered (see [docs/Configuration.md](./do
 
 - **Detection:** `@media (scripting: none)` in `src/styles.css`. Like `prefers-reduced-motion`, this is a user preference and not a width rule.
 - **All views stacked:** The otherwise hidden views (`.view.off`) become visible, separated by a line `--border`. `.app` and `.frame` lose their fixed height, and the page scrolls as a whole (`.scroll` with `overflow: visible`). The footer with the privacy note is at the end.
-- **Omitted controls:** Navigation (`.top`), sample questions (`.sug`), the chat input field (`.cm`), "Im Chat fragen" (`.ask`), the skill selection and live region (`.skills`, `.skill-hint`) as well as the language switch (`.lang`). They need JavaScript and would otherwise sit in the tab order as non-functional buttons. The note pills above the title and the privacy line are plain text and stay visible.
+- **Omitted controls:** Navigation (`.top`), further questions (`.sug`), the chat input field (`.cm`), "Im Chat fragen" (`.ask`), the skill selection and live region (`.skills`, `.skill-hint`) as well as the language switch (`.lang`). They need JavaScript and would otherwise sit in the tab order as non-functional buttons. The note pills above the title and the privacy line are plain text and stay visible.
 - **Replacement content (`.nojs`):** Below the start heading there is a card (`.note`) with "Der Chat braucht JavaScript. Profil, Projekte, Erfahrungen und Kontakt stehen weiter unten auf dieser Seite." Below "Fähigkeiten" there is a text line with all skills. With JavaScript both are hidden.
 - **Language:** Without JavaScript the browser locale cannot be read. The page therefore shows the default language English (`lang="en"`); the German markup stays inert in its `<template>` (section 10.6). The language switch is omitted like the other controls.
 - **No address change:** Without JavaScript there are no controls that change the path or fragment. Only the links to "Impressum" and "Datenschutz" in the footer stay focusable.
@@ -372,20 +384,20 @@ The website is available in German and English. Both languages are views of the 
 
 ### 10.6 Static HTML and first paint
 
-- The build prerenders the page in both languages: the root element holds the English markup (also shown without JavaScript), the German markup lies inert in `<template data-language="de">`. The document head carries `lang`, title and description of English.
+- The build prerenders the page in both languages: the root element holds the English markup (also shown without JavaScript), the German markup lies inert in `<template data-language="de">`. The document head carries `lang`, title and description of English. The name in the title is part of the markup in both languages, of title and description, and of the attributes `data-start-name` and `data-display-name` on the root element; the title therefore does not change while the page loads.
 - A small inline script directly after it runs while the page is parsed, before the first paint and before React. It applies the rule from section 10.1 (stored choice first), swaps in the German markup if needed, sets `lang`, title and description and removes the template. The first paint therefore already shows the right language, without a flash of the other one.
 - React then hydrates exactly the markup that matches `<html lang>`, so there is no mismatch. The development server has no prerendered markup; there the application applies the same rule before rendering.
 
 ### 10.7 Text lengths
 
-- English texts are on average slightly longer. At `390px`, `820px` and `1440px` navigation items, pills, category labels of the sample questions, the language buttons and the footer stay on one line in both languages and are not clipped; the footer links and the switch share one line. The title may wrap onto two lines.
+- English texts are on average slightly longer. At `390px`, `820px` and `1440px` navigation items, pills, the language buttons and the footer stay on one line in both languages and are not clipped; the footer links and the switch share one line. The title may wrap, but only before the name (section 4, start view); the subtitle may wrap.
 - "Impressum" is "Legal notice" in English, "Datenschutz" is "Privacy".
 
 ## 11. Open design points
 
 Still to be worked out or finally agreed:
 - Design of a separate **privacy page**
-- Final wording of the page title: the heading "Frag mich, was du wissen möchtest." ("Ask me anything you want to know."), the document title "Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)" ("Its me! – Chat, profile, projects and experience (test preview)") and the descriptions in `src/texts.ts` and `index.html` are provisional in both languages and stay so until the person responsible for the site decides. The backend already provides the name for the start page title (an approved display name or the sample name). Where and how the site shows it will be decided with its connection to the backend. Until then the heading and document title stay unchanged.
+- Final wording of the page title: the heading "Hallo, ich bin <Name>." ("Hi, I am <Name>."), the neutral heading "Frag mich, was du wissen möchtest." ("Ask me anything."), the subtitle, the document title "Its me! – <Name>: Chat, Profil, Projekte und Erfahrungen (Testvorschau)" (without a name "Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)") and the descriptions in `src/texts.ts` and `index.html` are provisional in both languages and stay so until the person responsible for the site decides. Document title and description already name the person as the start page title does, so that the name is in place once indexing is approved; `noindex, nofollow` stays set until then.
 - "Impressum" and "Datenschutz": the links in the footer still point to anchors without a target (`#impressum`, `#datenschutz`). With the elaboration of the privacy page, it has to be decided how both contents become reachable within the single page `/`.
 - Optional subtle highlighting of the navigation item **Kontakt**
-- Contrast of the gradient word "mich" over the moving glows: since the glows cross the whole screen, it keeps the `3 : 1` that WCAG 2.2 requires for large text, but no longer `4.5 : 1` at every position (section 7.4). The person responsible for the site decides whether this applies or whether paths or opacity change instead.
+- Contrast of the name in the gradient over the moving glows: since the glows cross the whole screen, it keeps the `3 : 1` that WCAG 2.2 requires for large text, but not `4.5 : 1` at every position (section 7.4). The person responsible for the site decides whether this applies or whether paths or opacity change instead.

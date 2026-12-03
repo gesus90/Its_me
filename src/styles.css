@@ -85,6 +85,8 @@
   --ink: #e8eaed;
   --inkfg: #0e0f13;
   --success: #34d399;
+  /* Dot of the "Beispieldaten" pill: marks the fictional name from the template. */
+  --sample: #fbbf24;
   --danger: #f28b82;
   --danger-line: rgb(242 139 130 / 40%);
   --spec: linear-gradient(100deg, #4285f4 10%, #9b72cb 55%, #d96570 100%);
@@ -411,8 +413,8 @@ h2 {
   padding: clamp(24px, 9vh, 96px) 0 32px;
 }
 
-/* The title block of the landing view is centered in the column, which is at most 760px wide. The sample questions
-   below keep their left-aligned text; only their grid is centered. */
+/* The title block of the landing view is centered in the column, which is at most 760px wide. Below the subtitle the
+   area stays free down to the input field. */
 .hero {
   padding: clamp(40px, 13vh, 130px) 0 32px;
   text-align: center;
@@ -433,7 +435,8 @@ h2 {
 }
 
 /* Notices above the title. Two pills sit side by side with an 8px gap; if they do not fit on one line, they stack
-   centered. If one is removed, the other stays centered and the distance to the title stays the same. */
+   centered. If the sample data pill is omitted, the other one stays centered and the distance to the title stays the
+   same. */
 .pills {
   display: flex;
   flex-wrap: wrap;
@@ -466,6 +469,10 @@ h2 {
   background: var(--success);
 }
 
+.dot-sample {
+  background: var(--sample);
+}
+
 .eyebrow {
   margin: 0 0 12px;
   color: var(--mfg);
@@ -495,6 +502,15 @@ h2 {
   -webkit-text-fill-color: transparent;
 }
 
+/* Name and full stop form one unit: like "white-space: nowrap", a title that is too long breaks before the name, never
+   inside it. Unlike nowrap, a name wider than the column does not overflow: it takes a line of its own and wraps there
+   between its words; a single word longer than the column breaks as well. There are no ellipses. */
+.hero .name {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .lead {
   max-width: 600px;
   margin: 16px 0 0;
@@ -508,10 +524,6 @@ h2 {
 
 .hero .note {
   margin-inline: auto;
-}
-
-.sug {
-  margin-top: 32px;
 }
 
 .log + .sug {
@@ -1383,6 +1395,13 @@ h2 {
   .sec h1 {
     font-size: 32px;
     line-height: 40px;
+  }
+
+  /* On the smartphone the title always breaks before the name. Whether it would fit on one line is a matter of a few
+     pixels, and the fallback font is slightly wider than Outfit: without a fixed break the title would jump by one line
+     when Outfit arrives. A name wider than the column still wraps between its words. */
+  .hero .name {
+    display: block;
   }
 
   .chip {

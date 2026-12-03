@@ -1,11 +1,12 @@
 import { resolve, sep } from "node:path";
 
 // Serves the build from dist/ at 127.0.0.1 like a simple static server would: `/` is the only page, the hashed
-// assets are served under their file names, all other paths return 404. Basis of the browser E2E tests.
-const ROOT = resolve("dist");
-const PORT = 4174;
+// assets are served under their file names, all other paths return 404. Basis of the browser E2E tests. The optional
+// arguments name another build directory and port; the E2E tests serve their builds with fictional CV files that way.
+const ROOT = resolve(process.argv[2] ?? "dist");
+const PORT = Number(process.argv[3] ?? 4174);
 const page = Bun.file(`${ROOT}/index.html`);
-if (!(await page.exists())) throw new Error("dist/index.html fehlt. Vorher `bun run build` ausführen.");
+if (!(await page.exists())) throw new Error(`${ROOT}/index.html fehlt. Vorher \`bun run build\` ausführen.`);
 
 function assetPath(pathname) {
   try {

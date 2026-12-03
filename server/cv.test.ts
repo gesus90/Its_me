@@ -88,7 +88,7 @@ describe("Gültige Lebenslaufdaten", () => {
   test("die mitgelieferte Vorlage ist gültig und enthält jeden Typ", () => {
     const result = parseCv(readFileSync(CV_TEMPLATE_PATH));
     if (!result.ok) throw new Error(result.problems.map(formatProblem).join("\n"));
-    expect(result.cv.profile.displayName).toBe("Alex Beispiel");
+    expect(result.cv.profile.displayName).toBe("Max Beispiel");
     expect(result.cv.profile.publish.displayName).toBe(false);
     for (const list of [result.cv.stations, result.cv.skills, result.cv.projects, result.cv.faq]) expect(list.length).toBeGreaterThan(0);
   });

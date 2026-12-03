@@ -16,8 +16,8 @@ import {
   type LanguageStorage,
   type LocaleSource,
 } from "../src/language";
+import { documentText, EXAMPLE_START_NAME } from "../src/startName";
 import { renderStaticPage } from "../src/staticPage";
-import { UI_TEXTS } from "../src/texts";
 import { blockStorage, registerDom, unregisterDom } from "./dom";
 
 /** Storage in memory with the same methods the site uses from localStorage. */
@@ -156,7 +156,7 @@ describe("Skript im statischen HTML", () => {
   let html = "";
 
   beforeEach(async () => {
-    html = renderStaticPage(await TEMPLATE.text());
+    html = renderStaticPage(await TEMPLATE.text(), EXAMPLE_START_NAME);
     registerDom();
   });
 
@@ -192,9 +192,9 @@ describe("Skript im statischen HTML", () => {
   function expected(language: Language) {
     return {
       lang: language,
-      title: UI_TEXTS[language].document.title,
-      description: UI_TEXTS[language].document.description,
-      heading: language === "de" ? "Frag mich, was du wissen möchtest." : "Ask me anything you want to know.",
+      title: documentText(language, EXAMPLE_START_NAME).title,
+      description: documentText(language, EXAMPLE_START_NAME).description,
+      heading: language === "de" ? "Hallo, ich bin Max Beispiel." : "Hi, I am Max Beispiel.",
       templates: 0,
     };
   }

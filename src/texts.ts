@@ -4,18 +4,23 @@ import { DEFAULT_LANGUAGE, type DocumentText, type Language } from "./language";
 
 /** Fixed interface texts per language. Content such as demo answers, areas and the CV lives in `demoData.ts` and `experience.ts`. */
 export interface UiTexts {
-  /** Document title and description; the build and the language switch set them in the document head. */
-  document: DocumentText;
+  /**
+   * Document title and description for the name in the start page title (`null` for the neutral title); the build and
+   * the language switch set them in the document head.
+   */
+  document: (name: string | null) => DocumentText;
   /** Accessible name of the main navigation. */
   navigation: string;
-  /** Title of the start view; only `highlight` carries the gradient. */
-  heroTitle: { before: string; highlight: string; after: string };
+  /** Title of the start view around the name of the person; only the name carries the gradient. */
+  heroTitle: { before: string; after: string };
+  /** Title of the start view when no name is approved for publication; it names nobody and has no gradient. */
+  neutralTitle: string;
   heroLead: string;
   /** Replacement note under the title when the page is shown without JavaScript. */
   noScript: string;
   sourcesPill: string;
-  demoPill: string;
-  examples: string;
+  /** Second pill above the title while the title shows the fictional name from the template. */
+  samplePill: string;
   moreQuestions: string;
   chatHeading: string;
   chatLog: string;
@@ -56,17 +61,23 @@ const DEMO_STATES_EN: Record<ForcedDemoMode, string> = { laden: "Loading", "kein
 
 export const UI_TEXTS: Record<Language, UiTexts> = {
   de: {
-    document: {
-      title: "Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)",
-      description: "Persönliche Website mit einem Chat als Startseite. Profil, Projekte, Erfahrungen und Kontakt stehen auf einer Seite – als Testvorschau mit Beispieldaten.",
-    },
+    document: (name) =>
+      name === null
+        ? {
+            title: "Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)",
+            description: "Persönliche Website mit einem Chat als Startseite. Profil, Projekte, Erfahrungen und Kontakt stehen auf einer Seite – als Testvorschau mit Beispieldaten.",
+          }
+        : {
+            title: `Its me! – ${name}: Chat, Profil, Projekte und Erfahrungen (Testvorschau)`,
+            description: `Persönliche Website von ${name}: Chat als Startseite, dazu Profil, Projekte, Erfahrungen und Kontakt auf einer Seite – als Testvorschau mit Beispieldaten.`,
+          },
     navigation: "Hauptnavigation",
-    heroTitle: { before: "Frag ", highlight: "mich", after: ", was du wissen möchtest." },
-    heroLead: "Diese Startseite antwortet als Chat. Im Prototyp stammen Fragen, Antworten und Quellen aus Beispieldaten.",
+    heroTitle: { before: "Hallo, ich bin ", after: "." },
+    neutralTitle: "Frag mich, was du wissen möchtest.",
+    heroLead: "Frag mich nach meiner Erfahrung, meinen Projekten und meinen Fähigkeiten.",
     noScript: "Der Chat braucht JavaScript. Profil, Projekte, Erfahrungen und Kontakt stehen weiter unten auf dieser Seite.",
     sourcesPill: "Antworten nur aus freigegebenen Quellen",
-    demoPill: "Demo · Beispieldaten",
-    examples: "Beispielfragen",
+    samplePill: "Beispieldaten",
     moreQuestions: "Weitere Fragen",
     chatHeading: "Chat",
     chatLog: "Chatverlauf",
@@ -100,17 +111,23 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
     languageChanged: "Sprache: Deutsch",
   },
   en: {
-    document: {
-      title: "Its me! – Chat, profile, projects and experience (test preview)",
-      description: "Personal website with a chat as its start page. Profile, projects, experience and contact are on one page – as a test preview with sample data.",
-    },
+    document: (name) =>
+      name === null
+        ? {
+            title: "Its me! – Chat, profile, projects and experience (test preview)",
+            description: "Personal website with a chat as its start page. Profile, projects, experience and contact are on one page – as a test preview with sample data.",
+          }
+        : {
+            title: `Its me! – ${name}: chat, profile, projects and experience (test preview)`,
+            description: `Personal website of ${name}: a chat as its start page, plus profile, projects, experience and contact on one page – as a test preview with sample data.`,
+          },
     navigation: "Main navigation",
-    heroTitle: { before: "Ask ", highlight: "me", after: " anything you want to know." },
-    heroLead: "This start page answers as a chat. In the prototype, questions, answers and sources come from sample data.",
+    heroTitle: { before: "Hi, I am ", after: "." },
+    neutralTitle: "Ask me anything.",
+    heroLead: "Ask me about my experience, my projects and my skills.",
     noScript: "The chat needs JavaScript. Profile, projects, experience and contact are further down on this page.",
     sourcesPill: "Answers only from approved sources",
-    demoPill: "Demo · Sample data",
-    examples: "Sample questions",
+    samplePill: "Sample data",
     moreQuestions: "More questions",
     chatHeading: "Chat",
     chatLog: "Chat history",

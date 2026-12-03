@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { DEMO_ANSWERS, SECTIONS } from "../src/demoData";
 import { WORK_SAMPLES } from "../src/experience";
 import { LANGUAGES } from "../src/language";
-import { UI_TEXTS } from "../src/texts";
+import { documentText, EXAMPLE_START_NAME } from "../src/startName";
 
 // The repository is a cloneable template. These tests keep the template name consistent in every visible place and
 // prevent personal repository addresses or paths of a specific machine from entering the template.
@@ -32,7 +32,9 @@ describe("Name der Vorlage", () => {
     expect(title).toStartWith(`${SITE_NAME} – `);
 
     for (const language of LANGUAGES) {
-      expect(UI_TEXTS[language].document.title).toStartWith(`${SITE_NAME} – `);
+      for (const name of [EXAMPLE_START_NAME, { kind: "approved", displayName: "Anna Muster" } as const, { kind: "neutral" } as const]) {
+        expect(documentText(language, name).title).toStartWith(`${SITE_NAME} – `);
+      }
       const siteSources = DEMO_ANSWERS[language].flatMap((answer) => answer.sources).filter((source) => source.id === "its-me");
       expect(siteSources.length).toBeGreaterThan(0);
       for (const source of siteSources) expect(source.title).toBe(SITE_NAME);

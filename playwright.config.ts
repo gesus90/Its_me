@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { NAME_CASES, nameCaseUrl, type NameCase } from "./e2e/nameCases";
 
 /** Address of the static build served by `bun run preview`. */
 const BASE_URL = "http://127.0.0.1:4174";
@@ -31,10 +32,20 @@ export default defineConfig({
     name,
     use: { viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 },
   })),
-  // Rebuilds before every run so the tests always check the current prerendered state.
-  webServer: {
-    command: "bun run build && bun run preview",
-    url: `${BASE_URL}/`,
-    reuseExistingServer: false,
-  },
+  // Rebuilds before every run so the tests always check the current prerendered state: the build without a CV file of
+  // its own (example name), and two builds with fictional files for an approved name and without one.
+  webServer: [
+    {
+      command: "bun run build && bun run preview",
+      url: `${BASE_URL}/`,
+      reuseExistingServer: false,
+    },
+    ...(Object.keys(NAME_CASES) as NameCase[]).map((nameCase) => ({
+      command: `bun e2e/serve-name-case.ts ${nameCase}`,
+      url: `${nameCaseUrl(nameCase)}/`,
+      reuseExistingServer: false,
+      // SIGTERM lets the script remove its temporary build directory before it ends.
+      gracefulShutdown: { signal: "SIGTERM" as const, timeout: 2000 },
+    })),
+  ],
 });

@@ -74,14 +74,14 @@ describe("Import der Lebenslaufdaten beim Start des Backends", () => {
     expect(run.code).toBe(EXIT.ok);
     expect(run.stderr).toBe("");
     expect(run.stdout).toContain("Backend: Lebenslaufdaten aus der fiktiven Vorlage geladen, weil CV_FILE nicht gesetzt ist:");
-    expect(run.stdout).toContain("Titel der Startseite: Beispielname „Alex Beispiel“.");
+    expect(run.stdout).toContain("Titel der Startseite: Beispielname „Max Beispiel“.");
   });
 
   test("fehlt die konfigurierte Datei, fällt das Backend auf die Vorlage zurück", async () => {
     const run = await runBackend(join(DIR, "nicht-vorhanden.jsonl"));
     expect(run.code).toBe(EXIT.ok);
     expect(run.stdout).toContain("Backend: Lebenslaufdaten aus der fiktiven Vorlage geladen, weil die Datei aus CV_FILE fehlt:");
-    expect(run.stdout).toContain("Titel der Startseite: Beispielname „Alex Beispiel“.");
+    expect(run.stdout).toContain("Titel der Startseite: Beispielname „Max Beispiel“.");
     expect(run.output).not.toContain(DIR);
   });
 
@@ -103,13 +103,14 @@ describe("Import der Lebenslaufdaten beim Start des Backends", () => {
     expect(run.output).not.toContain("Kim Muster");
   });
 
-  test("ohne Freigabevermerk oder ohne Anzeigenamen erscheint der Beispielname", async () => {
+  test("ohne Freigabevermerk oder ohne Anzeigenamen erscheint der neutrale Titel, nie der Beispielname", async () => {
     const without = (field: string) => Object.fromEntries(Object.entries(PROFILE).filter(([key]) => key !== field));
     for (const profile of [without("publish"), { ...PROFILE, publish: { displayName: false } }, without("displayName")]) {
       const run = await runBackend(cvFile("ohne-freigabe.jsonl", [profile, ...RECORDS]));
       expect(run.code).toBe(EXIT.ok);
-      expect(run.stdout).toContain("Titel der Startseite: Beispielname „Alex Beispiel“, weil kein Anzeigename zur Veröffentlichung freigegeben ist.");
+      expect(run.stdout).toContain("Titel der Startseite: neutraler Titel ohne Namen, weil kein Anzeigename zur Veröffentlichung freigegeben ist.");
       expect(run.output).not.toContain("Kim Muster");
+      expect(run.output).not.toContain("Max Beispiel");
       expect(run.output).not.toContain("GEHEIM");
     }
   });

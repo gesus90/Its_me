@@ -37,21 +37,20 @@ export interface SectionContent {
   eyebrow: string;
   title: string;
   text: string;
+  /**
+   * Sentence before `text` that names the fictional example name as such. It appears only while the start page title
+   * shows that name, so that a page with a file of your own never mentions the example name.
+   */
+  exampleNote?: string;
   items: { title: string; text: string }[];
   question: string;
 }
 
 /**
- * Questions, answers and sources come from the sample data in this file. The landing view shows this as the
- * "Demo · Beispieldaten" pill; set this to `false` with real data and the pill disappears.
+ * Fictional example name from the CV data template (`server/examples/cv.example.jsonl`). The start page shows it only
+ * without a CV file of your own, marked with the "Beispieldaten" pill, and the "Profil" view names it as an example.
  */
-export const USES_DEMO_DATA = true;
-
-/**
- * Fictional example name from the CV data template (`server/examples/cv.example.jsonl`). The page always mentions it
- * together with the note that it is an example. It shows a real name only once that name is approved.
- */
-export const EXAMPLE_NAME = "Alex Beispiel";
+export const EXAMPLE_NAME = "Max Beispiel";
 
 // Every language has the same views, answers, sources and areas with the same IDs in the same order. Only the texts
 // differ, so a switch of language keeps the chat history and the open source and shows them in the new language.
@@ -229,7 +228,7 @@ const SOURCES: Record<Language, Record<SourceId, DemoSource>> = {
 const DE = SOURCES.de;
 const EN = SOURCES.en;
 
-/** All demo answers per language; the first three appear as sample questions on the start page. */
+/** All demo answers per language; after an answer, the ones not yet answered appear as "Weitere Fragen". */
 export const DEMO_ANSWERS: Record<Language, DemoAnswer[]> = {
   de: [
     {
@@ -331,7 +330,8 @@ export const SECTIONS: Record<Language, Record<SectionId, SectionContent>> = {
       id: "profil",
       eyebrow: "Profil · Beispieldaten",
       title: "Profil",
-      text: `${EXAMPLE_NAME} ist ein fiktiver Beispielname. Hier erscheint später das Profil. Im Prototyp zeigt dieser Bereich nur Beispieltext.`,
+      text: "Hier erscheint später das Profil. Im Prototyp zeigt dieser Bereich nur Beispieltext.",
+      exampleNote: `${EXAMPLE_NAME} ist ein fiktiver Beispielname.`,
       items: [
         { title: "Werdegang", text: "Platzhalter für Stationen und Erfahrungen." },
         { title: "Schwerpunkte", text: "Platzhalter für fachliche Themen." },
@@ -369,7 +369,8 @@ export const SECTIONS: Record<Language, Record<SectionId, SectionContent>> = {
       id: "profil",
       eyebrow: "Profile · Sample data",
       title: "Profile",
-      text: `${EXAMPLE_NAME} is a fictional sample name. The profile will appear here later. In the prototype, this area only shows sample text.`,
+      text: "The profile will appear here later. In the prototype, this area only shows sample text.",
+      exampleNote: `${EXAMPLE_NAME} is a fictional sample name.`,
       items: [
         { title: "Career path", text: "Placeholder for stations and experience." },
         { title: "Focus areas", text: "Placeholder for professional topics." },

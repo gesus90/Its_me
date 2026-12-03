@@ -1,8 +1,7 @@
 import { readQdrantConfig, type Environment } from "./config";
-import { formatProblem } from "./cv";
-import { loadCv, type CvLoad } from "./cvFile";
+import { cvFailureLines, loadCv, type CvLoad } from "./cvFile";
 import { checkQdrant, type QdrantStatus } from "./qdrant";
-import { startPageName } from "./startPage";
+import { describeStartPageName, startPageName } from "./startPage";
 
 /** Output of the backend, `console` in operation. */
 export interface Log {
@@ -15,8 +14,6 @@ export interface Log {
  * unreadable.
  */
 export const EXIT = { ok: 0, qdrant: 1, config: 2, cv: 3 } as const;
-
-const CV_FILE_LABELS = { local: "Die Datei aus CV_FILE", template: "Die mitgelieferte Vorlage" } as const;
 
 /**
  * Backend start: reads the server configuration, loads and validates the CV data, checks the connection to Qdrant and
@@ -32,9 +29,9 @@ export async function startBackend(env: Environment, log: Log): Promise<number> 
   // Invalid data ends the start before Qdrant is queried; nothing from the file is taken over.
   const cv = await loadCv(env);
   if (!cv.ok) {
-    log.error(`Backend: Lebenslaufdaten ungültig. ${CV_FILE_LABELS[cv.file]} wurde nicht übernommen, ${cv.total} Fehler:`);
-    for (const problem of cv.problems) log.error(`- ${formatProblem(problem)}`);
-    if (cv.total > cv.problems.length) log.error(`- … und ${cv.total - cv.problems.length} weitere.`);
+    const [first, ...rest] = cvFailureLines(cv);
+    log.error(`Backend: ${first}`);
+    for (const line of rest) log.error(line);
     return EXIT.cv;
   }
   log.log(`Backend: ${describeCv(cv)}`);
@@ -65,12 +62,7 @@ function describeCv(load: Extract<CvLoad, { ok: true }>): string {
     count(cv.projects.length, "Projekt", "Projekte"),
     `${cv.faq.length} FAQ`,
   ].join(", ");
-  const name = startPageName(load);
-  let title: string;
-  if (!name.example) title = `freigegebener Anzeigename „${name.displayName}“`;
-  else if (load.source.kind === "local") title = `Beispielname „${name.displayName}“, weil kein Anzeigename zur Veröffentlichung freigegeben ist`;
-  else title = `Beispielname „${name.displayName}“`;
-  return `${source}: ${counts}. Titel der Startseite: ${title}.`;
+  return `${source}: ${counts}. Titel der Startseite: ${describeStartPageName(startPageName(load))}.`;
 }
 
 function count(value: number, one: string, many: string): string {

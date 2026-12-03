@@ -1,6 +1,6 @@
 # CV data (JSONL)
 
-The backend reads general information for the interactive CV from a locally customisable JSONL file: profile, career stations, skills, projects and FAQ. At this stage it loads and validates the data at start and derives only the approved display name for the start page title from it (section 4). There are no embeddings, no indexing in Qdrant, no model connection and no public output of other fields. The site itself is still static and shows the marked sample data from `src/demoData.ts` ([Configuration.md](./Configuration.md), section 2).
+The backend reads general information for the interactive CV from a locally customisable JSONL file: profile, career stations, skills, projects and FAQ. At this stage it loads and validates the data at start and derives only the approved display name for the start page title from it (section 4). The build writes this one value into the delivered HTML. There are no embeddings, no indexing in Qdrant, no model connection and no public output of other fields. Apart from the name, the site is still static and shows the marked sample data from `src/demoData.ts` ([Configuration.md](./Configuration.md), section 2).
 
 ## 1. Files and storage
 
@@ -10,7 +10,7 @@ The backend reads general information for the interactive CV from a locally cust
 | Your own data file | outside the Git working tree, for example `<data-directory>/cv.jsonl` | no, it is not in the working tree |
 | Local copy for development (optional) | `data/cv.jsonl` in the working tree | no, `/data/` and `*.jsonl` in `.gitignore` and `.vercelignore` |
 
-The server configuration names the path of your own file in `CV_FILE`. The path is absolute or relative to the working directory of the backend. Without `CV_FILE` or if the file is missing, the backend loads the template. The template approves no name; with it, the start page shows the sample name "Alex Beispiel".
+The server configuration names the path of your own file in `CV_FILE`. The path is absolute or relative to the working directory of the backend. Without `CV_FILE` or if the file is missing, the backend loads the template. With it, the start page shows the fictional name "Max Beispiel", marked with the pill "Beispieldaten".
 
 ## 2. Setting up your own file
 
@@ -26,6 +26,7 @@ The server configuration names the path of your own file in `CV_FILE`. The path 
    - **With `compose.yaml`:** Enter the directory in `.env`, for example `CV_DIR=<data-directory>`. Compose mounts it read-only at `/data` in the backend container and sets `CV_FILE=/data/cv.jsonl`. The file must be called `cv.jsonl` there. Without `CV_DIR`, `CV_FILE` stays empty.
    - **Directly with Bun:** Set `CV_FILE=<data-directory>/cv.jsonl` in the environment of `bun server/main.ts`.
 4. Start the backend (`docker compose run --rm backend` or `bun server/main.ts`) and check the first line of the output (section 6).
+5. Build the site with the same path so that the start page title names you: `CV_FILE=<data-directory>/cv.jsonl bun run build`. The build prints `Vorrendern: Titel der Startseite: …` with the case from section 4.
 
 ## 3. Format
 
@@ -96,17 +97,18 @@ The server configuration names the path of your own file in `CV_FILE`. The path 
 
 ## 4. Display name for the start page title
 
-Of all the data, the backend publishes only one value: the name for the start page title. From a valid file of your own this is the display name, and only if it is explicitly approved for publication. All other fields, including `name`, stay internal.
+Of all the data, the backend publishes only one value: the name for the start page title. From a valid file of your own this is the display name, and only if it is explicitly approved for publication with `publish.displayName`. All other fields, including `name`, stay internal.
 
-| Data | Start page title |
-| :--- | :--- |
-| `CV_FILE` not set or file missing (template) | Sample name "Alex Beispiel" |
-| Your own file with `displayName` and `"publish": {"displayName": true}` | the display name from `displayName` |
-| Your own file without `publish`, with `"publish": {}` or `"publish": {"displayName": false}` | Sample name "Alex Beispiel" |
-| Your own file with approval but without `displayName` | Sample name "Alex Beispiel" |
-| Your own file invalid | nothing: the backend takes over no data and does not start (section 6) |
+| Case | Data | Start page title |
+| :--- | :--- | :--- |
+| A | `CV_FILE` not set or file missing (template) | "Hallo, ich bin Max Beispiel." with the fictional name in the gradient and the pill "Beispieldaten" next to the pill "Antworten nur aus freigegebenen Quellen" |
+| B | Your own file with `displayName` and `"publish": {"displayName": true}` | "Hallo, ich bin <displayName>." with the name in the gradient, without the pill "Beispieldaten" |
+| C | Your own file without `publish`, with `"publish": {}`, with `"publish": {"displayName": false}` or with approval but without `displayName` | the neutral title "Frag mich, was du wissen möchtest." without gradient and without a gap. The fictional name never appears, so that a real page does not show up with a sample name |
+| – | Your own file invalid | nothing: the backend takes over no data and does not start, the build stops (section 6) |
 
-The backend prints the name at start (`startPageName` in `server/startPage.ts`). The static site does not query the backend yet. It therefore always shows the sample data and names the sample name in the "Profil" view with the note "fiktiver Beispielname" (fictional sample name). The sample name is defined in `EXAMPLE_DISPLAY_NAME` (`server/startPage.ts`) and in `EXAMPLE_NAME` (`src/demoData.ts`). Tests compare both with the template.
+`startPageName` in `server/startPage.ts` decides the case. The backend prints it at start; the build asks for it with `loadStartPageName`, which reads `CV_FILE` from the server configuration of the build process, and writes only the name into `dist/index.html`: into the title in both languages, into the document title and description, and into the attributes `data-start-name` and `data-display-name` of the root element, from which the browser reads it back. The name is therefore already in the delivered HTML, and the title does not change while loading. The CV file itself stays on the server and never reaches the build. Without `CV_FILE` the build does not read the template at all; the fictional name is fixed in `EXAMPLE_DISPLAY_NAME` (`server/startPage.ts`) and in `EXAMPLE_NAME` (`src/demoData.ts`), and tests compare both with the template. The development server (`bun run dev`) reads no server configuration and always shows case A.
+
+Only in case A does the "Profil" view name the fictional name with the note "fiktiver Beispielname" (fictional sample name). The other sample data of the site (demo answers, areas, CV) stays marked as such in all three cases.
 
 ## 5. Example to adapt
 
@@ -126,11 +128,11 @@ The sample values are German like the site. At start the backend then reports (b
 Backend: Lebenslaufdaten aus der Datei in CV_FILE geladen: 1 Profil, 1 Station, 1 Fähigkeit, 1 Projekt, 1 FAQ. Titel der Startseite: freigegebener Anzeigename „Kim M.“.
 ```
 
-With `"publish": {"displayName": false}` the line instead ends with `Titel der Startseite: Beispielname „Alex Beispiel“, weil kein Anzeigename zur Veröffentlichung freigegeben ist.`
+With `"publish": {"displayName": false}` the line instead ends with `Titel der Startseite: neutraler Titel ohne Namen, weil kein Anzeigename zur Veröffentlichung freigegeben ist.` A build with this file prints the same title message after `Vorrendern:`.
 
 ## 6. Validation and error messages
 
-The backend validates the whole file before it takes over anything. If a line or a cross-reference is faulty, it takes over no record, not even the valid lines, and does not fall back to the template either. A faulty file of your own should stand out instead of being hidden by sample data. The start then ends with exit code `3` before Qdrant is queried.
+The backend validates the whole file before it takes over anything. If a line or a cross-reference is faulty, it takes over no record, not even the valid lines, and does not fall back to the template either. A faulty file of your own should stand out instead of being hidden by sample data. The start then ends with exit code `3` before Qdrant is queried. A build with such a file stops with the same error list instead of delivering a page with a wrong name.
 
 | Situation | Behaviour |
 | :--- | :--- |
@@ -153,8 +155,8 @@ Further messages are for example `Zeile 2, Feld „to“: liegt vor dem Monat in
 ## 7. Protection of your own data
 
 - **Git:** Your own file lives outside the working tree. Git ignores a copy under `data/` and any other JSONL file in the working tree (`/data/`, `*.jsonl`). Only the template is versioned.
-- **Static build and deployment:** `bun build` bundles only what `index.html` includes. Neither `server/` nor `data/` nor the file from `CV_FILE` reach `dist/`. `.vercelignore` excludes `data/` and all JSONL files from uploads, including the template, which the build does not need.
-- **Logs:** The backend output names the origin, the number of records per type and the name for the start page title, so from a file of your own at most the approved display name. Paths and values of other fields appear neither in messages nor in errors.
+- **Static build and deployment:** `bun build` bundles only what `index.html` includes. Neither `server/` nor `data/` nor the file from `CV_FILE` reach `dist/`. Pre-rendering reads the file from `CV_FILE` on the build machine and writes only the approved display name into `dist/index.html` (section 4). `.vercelignore` excludes `data/` and all JSONL files from uploads, including the template, which the build does not need without `CV_FILE`.
+- **Logs:** The backend output names the origin, the number of records per type and the name for the start page title, so from a file of your own at most the approved display name. The build prints only the title message. Paths and values of other fields appear neither in messages nor in errors.
 - **CI:** The tests use only fictional files in temporary directories outside the working tree. No job uploads artefacts ([Configuration.md](./Configuration.md), section 7).
 - **Container:** The backend container sees only `./server` and the directory from `CV_DIR`, both read-only.
 - **Qdrant and future index data:** The Qdrant data store and snapshots live in Docker volumes. Future index or embedding files belong in `data/` or outside the working tree; `embeddings/`, `*.npy` and `*.faiss` are ignored in addition ([Configuration.md](./Configuration.md), section 10.4).

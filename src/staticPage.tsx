@@ -2,16 +2,16 @@ import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import { App } from "./App";
 import { DEFAULT_LANGUAGE, LANGUAGES, languageBootScript, type Language } from "./language";
-import { UI_TEXTS } from "./texts";
+import { documentText, START_NAME_ATTRIBUTES, type StartName } from "./startName";
 
 const ROOT = '<div id="root"></div>';
 const INLINE_FONT = /url\((["']?)data:font\/woff2;base64,([A-Za-z0-9+/=]+)\1\)/g;
 
 /** The start page in one language, with the same tree as in `src/main.tsx`. */
-function renderApp(language: Language): string {
+function renderApp(language: Language, startName: StartName): string {
   return renderToString(
     <StrictMode>
-      <App demoMode="normal" language={language} />
+      <App demoMode="normal" language={language} startName={startName} />
     </StrictMode>,
   );
 }
@@ -19,6 +19,12 @@ function renderApp(language: Language): string {
 /** Escapes text for an HTML attribute value or element content. */
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** Attributes of the root element with the name, which `readStartName` reads back in the browser. */
+function startNameAttributes(startName: StartName): string {
+  if (startName.kind === "neutral") return ` ${START_NAME_ATTRIBUTES.kind}="neutral"`;
+  return ` ${START_NAME_ATTRIBUTES.kind}="${startName.kind}" ${START_NAME_ATTRIBUTES.displayName}="${escapeHtml(startName.displayName)}"`;
 }
 
 /**
@@ -29,22 +35,28 @@ function escapeHtml(text: string): string {
  * follows as prerendered markup in an inert `<template data-language="…">`, followed by the inline script from
  * `languageBootScript`. Before the first paint, that script swaps in the markup of the chosen language and sets `lang`,
  * title and description. The document itself gets `lang`, title and description of the default language.
+ *
+ * `startName` is the name of the person for the start page title as the backend provides it (`server/startPage.ts`).
+ * It is part of the markup in every language, of title and description, and of the root element, from which React reads
+ * it back. The HTML thus already names the person when it arrives, and the title does not change while loading.
  */
-export function renderStaticPage(template: string): string {
+export function renderStaticPage(template: string, startName: StartName): string {
   const parts = template.split(ROOT);
   if (parts.length !== 2) {
     throw new Error("Das HTML-Dokument braucht genau einen leeren Startpunkt.");
   }
   const others = LANGUAGES.filter((language) => language !== DEFAULT_LANGUAGE)
-    .map((language) => `<template data-language="${language}">${renderApp(language)}</template>`)
+    .map((language) => `<template data-language="${language}">${renderApp(language, startName)}</template>`)
     .join("");
-  const documents = { de: UI_TEXTS.de.document, en: UI_TEXTS.en.document };
-  const page = parts.join(`<div id="root">${renderApp(DEFAULT_LANGUAGE)}</div>${others}<script>${languageBootScript(documents)}</script>`);
-  const { title, description } = UI_TEXTS[DEFAULT_LANGUAGE].document;
+  const documents = { de: documentText("de", startName), en: documentText("en", startName) };
+  const root = `<div id="root"${startNameAttributes(startName)}>${renderApp(DEFAULT_LANGUAGE, startName)}</div>`;
+  const page = parts.join(`${root}${others}<script>${languageBootScript(documents)}</script>`);
+  const { title, description } = documents[DEFAULT_LANGUAGE];
+  // Replacement functions instead of strings: a name may contain "$&" or "$1", which a replacement string would expand.
   return page
-    .replace(/<html lang="[^"]*">/, `<html lang="${DEFAULT_LANGUAGE}">`)
-    .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`)
-    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${escapeHtml(description)}">`);
+    .replace(/<html lang="[^"]*">/, () => `<html lang="${DEFAULT_LANGUAGE}">`)
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`)
+    .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="${escapeHtml(description)}">`);
 }
 
 /**

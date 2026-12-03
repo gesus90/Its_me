@@ -8,7 +8,7 @@ import { EXIT, startBackend } from "./start";
 // to a log instead of the console.
 const KEY = "fiktiver-test-schluessel";
 const DIR = mkdtempSync(join(tmpdir(), "its-me-start-"));
-const TEMPLATE_LINE = "Backend: Lebenslaufdaten aus der fiktiven Vorlage geladen, weil CV_FILE nicht gesetzt ist: 1 Profil, 2 Stationen, 3 Fähigkeiten, 2 Projekte, 2 FAQ. Titel der Startseite: Beispielname „Alex Beispiel“.";
+const TEMPLATE_LINE = "Backend: Lebenslaufdaten aus der fiktiven Vorlage geladen, weil CV_FILE nicht gesetzt ist: 1 Profil, 2 Stationen, 3 Fähigkeiten, 2 Projekte, 2 FAQ. Titel der Startseite: Beispielname „Max Beispiel“.";
 const servers: { stop(force?: boolean): void }[] = [];
 let qdrantRequests = 0;
 
@@ -134,15 +134,16 @@ describe("Lebenslaufdaten beim Start", () => {
     expect(JSON.stringify(log.lines)).not.toContain(DIR);
   });
 
-  test("ohne Freigabe erscheint der Beispielname mit Begründung", async () => {
+  test("ohne Freigabe erscheint der neutrale Titel mit Begründung, nie der Beispielname", async () => {
     const url = fakeQdrant(0);
     const log = recorder();
     const path = cvFile("ohne-freigabe.jsonl", { ...PROFILE, publish: { displayName: false } });
     expect(await startBackend({ QDRANT_URL: url, QDRANT_API_KEY: KEY, CV_FILE: path }, log)).toBe(EXIT.ok);
     expect(log.lines[0].message).toBe(
-      "Backend: Lebenslaufdaten aus der Datei in CV_FILE geladen: 1 Profil, 0 Stationen, 0 Fähigkeiten, 0 Projekte, 0 FAQ. Titel der Startseite: Beispielname „Alex Beispiel“, weil kein Anzeigename zur Veröffentlichung freigegeben ist.",
+      "Backend: Lebenslaufdaten aus der Datei in CV_FILE geladen: 1 Profil, 0 Stationen, 0 Fähigkeiten, 0 Projekte, 0 FAQ. Titel der Startseite: neutraler Titel ohne Namen, weil kein Anzeigename zur Veröffentlichung freigegeben ist.",
     );
     expect(JSON.stringify(log.lines)).not.toContain("Kim Muster");
+    expect(JSON.stringify(log.lines)).not.toContain("Max Beispiel");
   });
 
   test("fehlt die Datei aus CV_FILE, meldet der Start die Vorlage und den Grund", async () => {

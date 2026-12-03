@@ -1,8 +1,9 @@
 import { remainingSuggestions, type ChatMessage } from "../chat";
-import { DEMO_ANSWERS, USES_DEMO_DATA } from "../demoData";
+import type { StartName } from "../startName";
 import { useLanguage, useTexts } from "../texts";
 import { AssistantReply } from "./AssistantReply";
 import { HeroPills } from "./HeroPills";
+import { HeroTitle } from "./HeroTitle";
 import { Suggestions } from "./Suggestions";
 
 /** The source open in the source panel: answer, demo answer and index of the source. */
@@ -13,6 +14,8 @@ export interface ActiveSource {
 }
 
 interface ChatViewProps {
+  /** Name of the person in the title of the landing view. */
+  startName: StartName;
   messages: ChatMessage[];
   busy: boolean;
   activeSource: ActiveSource | null;
@@ -21,23 +24,18 @@ interface ChatViewProps {
   onOpenSource: (source: ActiveSource) => void;
 }
 
-export function ChatView({ messages, busy, activeSource, onAsk, onRetry, onOpenSource }: ChatViewProps) {
+export function ChatView({ startName, messages, busy, activeSource, onAsk, onRetry, onOpenSource }: ChatViewProps) {
   const language = useLanguage();
   const texts = useTexts();
 
   if (messages.length === 0) {
     return (
+      // Only pills, title and subtitle: the area down to the input field stays free.
       <section className="hero" aria-labelledby="hero-title">
-        <HeroPills demo={USES_DEMO_DATA} />
-        <h1 id="hero-title">
-          {texts.heroTitle.before}
-          <span className="spec">{texts.heroTitle.highlight}</span>
-          {texts.heroTitle.after}
-        </h1>
+        <HeroPills sample={startName.kind === "example"} />
+        <HeroTitle name={startName} />
         <p className="lead">{texts.heroLead}</p>
         <p className="nojs note">{texts.noScript}</p>
-        {/* The cards carry their own labels; the heading remains for screen readers only. */}
-        <Suggestions title={texts.examples} titleHidden answers={DEMO_ANSWERS[language].slice(0, 3)} onAsk={onAsk} />
       </section>
     );
   }

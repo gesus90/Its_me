@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { act } from "react";
 import { STORAGE_KEY } from "../src/language";
+import { documentText, EXAMPLE_START_NAME, readStartName, type StartName } from "../src/startName";
 import { linkFontFiles, renderStaticPage } from "../src/staticPage";
-import { UI_TEXTS } from "../src/texts";
 import { START_URL, buttonByText, click, element, registerDom, typeInto, unregisterDom, visibleView, wait } from "./dom";
+
+const APPROVED: StartName = { kind: "approved", displayName: "Anna Muster" };
+const NEUTRAL: StartName = { kind: "neutral" };
 
 async function template() {
   return Bun.file(new URL("../index.html", import.meta.url)).text();
@@ -16,6 +19,11 @@ function plainText(html: string) {
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ");
+}
+
+/** Text of the first start page title in an HTML fragment, without the tags of the name. */
+function heroTitle(markup: string) {
+  return /<h1 id="hero-title">([\s\S]*?)<\/h1>/.exec(markup)?.[1].replace(/<[^>]+>/g, "");
 }
 
 beforeEach(() => registerDom());
@@ -48,9 +56,11 @@ test("der Einstieg rendert die Chat-Startseite ohne vorgerendertes HTML in der S
 
   const app = document.querySelector("#root > .app");
   expect(app?.querySelector("nav")?.getAttribute("aria-label")).toBe("Hauptnavigation");
-  expect(app?.querySelector("h1")?.textContent).toContain("was du wissen möchtest");
+  // The dev server reads no server configuration; the title shows the marked example name from the template.
+  expect(app?.querySelector("h1")?.textContent).toBe("Hallo, ich bin Max Beispiel.");
+  expect(app?.querySelectorAll(".pill")).toHaveLength(2);
   expect(document.documentElement.lang).toBe("de");
-  expect(document.title).toBe(UI_TEXTS.de.document.title);
+  expect(document.title).toBe(documentText("de", EXAMPLE_START_NAME).title);
 
   document.querySelector("#root")?.remove();
   expect(mountStartPage).toThrow("Der Startpunkt der Startseite fehlt.");
@@ -69,16 +79,24 @@ test("das HTML-Dokument ist ohne Skript englisch, nicht indexierbar und lädt ni
 test("das HTML-Dokument hat einen aussagekräftigen Titel und eine Beschreibung in beiden Sprachen", async () => {
   const page = new DOMParser().parseFromString(await template(), "text/html");
 
-  // index.html carries the texts of the default language, so the dev server shows the same as the build before React.
-  expect(page.title).toBe(UI_TEXTS.en.document.title);
-  expect(page.querySelector('meta[name="description"]')?.getAttribute("content")).toBe(UI_TEXTS.en.document.description);
-  expect(UI_TEXTS.en.document.title).toBe("Its me! – Chat, profile, projects and experience (test preview)");
-  expect(UI_TEXTS.de.document.title).toBe("Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)");
-  expect(UI_TEXTS.de.document.description).toStartWith("Persönliche Website mit einem Chat als Startseite.");
-  expect(UI_TEXTS.en.document.description).toStartWith("Personal website with a chat as its start page.");
-  for (const { description } of [UI_TEXTS.de.document, UI_TEXTS.en.document]) {
-    expect(description.length).toBeGreaterThan(50);
-    expect(description.length).toBeLessThanOrEqual(160);
+  // index.html carries the texts of the default language with the example name, so the dev server, which shows the
+  // example name, looks the same before and after React. The build replaces them with the texts for its name.
+  expect(page.title).toBe(documentText("en", EXAMPLE_START_NAME).title);
+  expect(page.querySelector('meta[name="description"]')?.getAttribute("content")).toBe(documentText("en", EXAMPLE_START_NAME).description);
+  expect(documentText("en", EXAMPLE_START_NAME).title).toBe("Its me! – Max Beispiel: chat, profile, projects and experience (test preview)");
+  expect(documentText("de", APPROVED).title).toBe("Its me! – Anna Muster: Chat, Profil, Projekte und Erfahrungen (Testvorschau)");
+  expect(documentText("de", APPROVED).description).toStartWith("Persönliche Website von Anna Muster: Chat als Startseite,");
+  expect(documentText("en", APPROVED).description).toStartWith("Personal website of Anna Muster: a chat as its start page,");
+  // Without an approved name, title and description name nobody.
+  expect(documentText("en", NEUTRAL).title).toBe("Its me! – Chat, profile, projects and experience (test preview)");
+  expect(documentText("de", NEUTRAL).title).toBe("Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)");
+  expect(documentText("de", NEUTRAL).description).toStartWith("Persönliche Website mit einem Chat als Startseite.");
+  expect(documentText("en", NEUTRAL).description).toStartWith("Personal website with a chat as its start page.");
+  for (const name of [EXAMPLE_START_NAME, APPROVED, NEUTRAL]) {
+    for (const { description } of [documentText("de", name), documentText("en", name)]) {
+      expect(description.length).toBeGreaterThan(50);
+      expect(description.length).toBeLessThanOrEqual(160);
+    }
   }
 });
 
@@ -116,8 +134,8 @@ test("im Build verweist das Stylesheet auf die vorgeladenen Schriftdateien statt
 });
 
 test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Kontakt in beiden Sprachen als lesbaren Text", async () => {
-  const html = renderStaticPage(await template());
-  const root = html.slice(html.indexOf('<div id="root">'), html.indexOf('<template data-language="de">'));
+  const html = renderStaticPage(await template(), EXAMPLE_START_NAME);
+  const root = html.slice(html.indexOf('<div id="root"'), html.indexOf('<template data-language="de">'));
   const german = html.slice(html.indexOf('<template data-language="de">'), html.indexOf("</template>"));
   const views = /class="view( off)?" data-view="[a-z]+"/g;
   const expectedViews = [
@@ -131,21 +149,26 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
   // Without a script the browser shows the root element in English; the German markup waits inert in its template.
   expect(html).toContain('<meta name="robots" content="noindex, nofollow">');
   expect(html).toContain('<html lang="en">');
-  expect(html).toContain(`<title>${UI_TEXTS.en.document.title}</title>`);
-  expect(root).toStartWith('<div id="root"><div class="app">');
+  expect(html).toContain(`<title>${documentText("en", EXAMPLE_START_NAME).title}</title>`);
+  expect(root).toStartWith('<div id="root" data-start-name="example" data-display-name="Max Beispiel"><div class="app">');
   expect(Array.from(root.match(views) ?? [])).toEqual(expectedViews);
   expect(german).toStartWith('<template data-language="de"><div class="app">');
   expect(Array.from(german.match(views) ?? [])).toEqual(expectedViews);
   expect(html.match(/<template /g)).toHaveLength(1);
   expect(html.indexOf("<script>(function(){")).toBeGreaterThan(html.indexOf("</template>"));
 
-  // The gradient word sits in its own element; without a stylesheet the title still reads as one sentence.
-  const title = (markup: string) => /<h1 id="hero-title">([\s\S]*?)<\/h1>/.exec(markup)?.[1].replace(/<[^>]+>/g, "");
-  expect(title(root)).toBe("Ask me anything you want to know.");
-  expect(title(german)).toBe("Frag mich, was du wissen möchtest.");
+  // The name sits in its own elements; without a stylesheet the title still reads as one sentence. The title block
+  // contains no sample question cards.
+  expect(heroTitle(root)).toBe("Hi, I am Max Beispiel.");
+  expect(heroTitle(german)).toBe("Hallo, ich bin Max Beispiel.");
+  for (const markup of [root, german]) {
+    expect(markup).toContain('<span class="name"><span class="spec">Max Beispiel</span>.</span>');
+    expect(markup).toContain('<span class="dot dot-sample" aria-hidden="true"></span>');
+    expect(markup).not.toContain('class="chip"');
+  }
   for (const content of [
     "The chat needs JavaScript.",
-    "Alex Beispiel is a fictional sample name. The profile will appear here later.",
+    "Max Beispiel is a fictional sample name. The profile will appear here later.",
     "A selection of projects.",
     "Automation sample project",
     "CV with career path, skills and work samples.",
@@ -168,7 +191,7 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
   }
   for (const content of [
     "Der Chat braucht JavaScript.",
-    "Alex Beispiel ist ein fiktiver Beispielname. Hier erscheint später das Profil.",
+    "Max Beispiel ist ein fiktiver Beispielname. Hier erscheint später das Profil.",
     "Eine Auswahl von Projekten.",
     "Beispielprojekt Automatisierung",
     "Lebenslauf mit Werdegang, Fähigkeiten und Arbeitsproben.",
@@ -199,13 +222,72 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
   }
 });
 
+test("ein freigegebener Name steht im ausgelieferten HTML im Verlauf, ohne Pille „Beispieldaten“ und ohne Beispielnamen", async () => {
+  const html = renderStaticPage(await template(), APPROVED);
+  expect(html).toContain('<div id="root" data-start-name="approved" data-display-name="Anna Muster"><div class="app">');
+  expect(html).toContain("<title>Its me! – Anna Muster: chat, profile, projects and experience (test preview)</title>");
+  expect(html).toContain('<meta name="description" content="Personal website of Anna Muster: a chat as its start page,');
+  expect(heroTitle(html)).toBe("Hi, I am Anna Muster.");
+  expect(heroTitle(html.slice(html.indexOf('<template data-language="de">')))).toBe("Hallo, ich bin Anna Muster.");
+  expect(html.match(/<span class="name"><span class="spec">Anna Muster<\/span>\.<\/span>/g)).toHaveLength(2);
+  // Title and description of German for the inline script name the person as well.
+  expect(html).toContain("Its me! – Anna Muster: Chat, Profil, Projekte und Erfahrungen (Testvorschau)");
+  expect(html).not.toContain("dot dot-sample");
+  expect(html).not.toContain("Max Beispiel");
+});
+
+test("ohne freigegebenen Namen steht der neutrale Titel ohne Verlauf im HTML, nie der Beispielname", async () => {
+  const html = renderStaticPage(await template(), NEUTRAL);
+  expect(html).toContain('<div id="root" data-start-name="neutral"><div class="app">');
+  expect(html).toContain('<h1 id="hero-title">Ask me anything.</h1>');
+  expect(html).toContain('<h1 id="hero-title">Frag mich, was du wissen möchtest.</h1>');
+  expect(html).toContain("<title>Its me! – Chat, profile, projects and experience (test preview)</title>");
+  expect(html).not.toContain('class="spec"');
+  expect(html).not.toContain("dot dot-sample");
+  expect(html).not.toContain("Max Beispiel");
+});
+
+test("Sonderzeichen im Namen werden maskiert und nicht als Ersetzungsmuster gelesen", async () => {
+  const name = 'Kim "K." <b>Muster</b> & $& $1';
+  const html = renderStaticPage(await template(), { kind: "approved", displayName: name });
+  const escaped = "Kim &quot;K.&quot; &lt;b&gt;Muster&lt;/b&gt; &amp; $&amp; $1";
+  expect(html).toContain(`data-display-name="${escaped}"`);
+  expect(html).toContain(`<title>Its me! – ${escaped}: chat, profile, projects and experience (test preview)</title>`);
+  expect(html).toContain(`<meta name="description" content="Personal website of ${escaped}: a chat as its start page,`);
+  expect(html).not.toContain("<b>Muster</b>");
+  // The inline script carries the name as JSON in which "<" cannot end the script element.
+  const script = html.slice(html.lastIndexOf("<script>"));
+  expect(script).toContain("\\u003cb>Muster\\u003c/b>");
+  loadBuiltPage(html);
+  expect(readStartName(element(document, "#root"))).toEqual({ kind: "approved", displayName: name });
+  expect(document.title).toBe(`Its me! – ${name}: chat, profile, projects and experience (test preview)`);
+});
+
+test("der Name wird aus dem Startpunkt gelesen, unklare Angaben ergeben den neutralen Titel", () => {
+  const root = document.createElement("div");
+  expect(readStartName(root)).toEqual(NEUTRAL);
+  for (const [kind, name, expected] of [
+    ["approved", "Anna Muster", APPROVED],
+    ["example", "Max Beispiel", EXAMPLE_START_NAME],
+    ["approved", "   ", NEUTRAL],
+    ["example", null, NEUTRAL],
+    ["neutral", "Anna Muster", NEUTRAL],
+    ["unbekannt", "Anna Muster", NEUTRAL],
+  ] as const) {
+    root.setAttribute("data-start-name", kind);
+    if (name === null) root.removeAttribute("data-display-name");
+    else root.setAttribute("data-display-name", name);
+    expect(readStartName(root)).toEqual(expected);
+  }
+});
+
 test("ohne leeren Startpunkt bricht das Vorrendern ab", () => {
-  expect(() => renderStaticPage("<body></body>")).toThrow("Das HTML-Dokument braucht genau einen leeren Startpunkt.");
-  expect(() => renderStaticPage('<div id="root"></div><div id="root"></div>')).toThrow("genau einen leeren Startpunkt");
+  expect(() => renderStaticPage("<body></body>", EXAMPLE_START_NAME)).toThrow("Das HTML-Dokument braucht genau einen leeren Startpunkt.");
+  expect(() => renderStaticPage('<div id="root"></div><div id="root"></div>', EXAMPLE_START_NAME)).toThrow("genau einen leeren Startpunkt");
 });
 
 test("React übernimmt das vorgerenderte HTML ohne Abweichung und macht die Seite interaktiv", async () => {
-  loadBuiltPage(renderStaticPage(await template()));
+  loadBuiltPage(renderStaticPage(await template(), EXAMPLE_START_NAME));
   const prerendered = element(document, "#root > .app");
   const errors = spyOn(console, "error");
   history.replaceState(null, "", "/?zustand=fehler");
@@ -233,9 +315,9 @@ test("React übernimmt das vorgerenderte HTML ohne Abweichung und macht die Seit
 
 test("mit deutscher Region übernimmt React das deutsche HTML aus der Vorlage ohne Abweichung", async () => {
   preferLocales("de-CH");
-  loadBuiltPage(renderStaticPage(await template()));
+  loadBuiltPage(renderStaticPage(await template(), EXAMPLE_START_NAME));
   expect(document.documentElement.lang).toBe("de");
-  expect(document.title).toBe(UI_TEXTS.de.document.title);
+  expect(document.title).toBe(documentText("de", EXAMPLE_START_NAME).title);
   expect(document.querySelector("template")).toBeNull();
   const prerendered = element(document, "#root > .app");
   const errors = spyOn(console, "error");
@@ -246,7 +328,7 @@ test("mit deutscher Region übernimmt React das deutsche HTML aus der Vorlage oh
   expect(errors).not.toHaveBeenCalled();
   errors.mockRestore();
   expect(element(document, "#root > .app") === prerendered).toBe(true);
-  expect(element(document, "h1").textContent).toBe("Frag mich, was du wissen möchtest.");
+  expect(element(document, "h1").textContent).toBe("Hallo, ich bin Max Beispiel.");
   expect(element<HTMLInputElement>(document, ".cm input").disabled).toBe(false);
 
   // A switch replaces the texts in place, without a reload, and remembers the choice for the next visit.
@@ -254,9 +336,29 @@ test("mit deutscher Region übernimmt React das deutsche HTML aus der Vorlage oh
   english.focus();
   await click(english);
   expect(element(document, "#root > .app") === prerendered).toBe(true);
-  expect(element(document, "h1").textContent).toBe("Ask me anything you want to know.");
+  expect(element(document, "h1").textContent).toBe("Hi, I am Max Beispiel.");
   expect(document.documentElement.lang).toBe("en");
   expect(document.activeElement === english).toBe(true);
   expect(localStorage.getItem(STORAGE_KEY)).toBe("en");
   localStorage.clear();
+});
+
+test("React übernimmt einen freigegebenen Namen und den neutralen Titel aus dem HTML ohne Abweichung", async () => {
+  preferLocales("de-DE");
+  const { mountStartPage } = await act(async () => import("../src/main"));
+  for (const [name, heading, title] of [
+    [APPROVED, "Hallo, ich bin Anna Muster.", "Its me! – Anna Muster: Chat, Profil, Projekte und Erfahrungen (Testvorschau)"],
+    [NEUTRAL, "Frag mich, was du wissen möchtest.", "Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)"],
+  ] as const) {
+    loadBuiltPage(renderStaticPage(await template(), name));
+    const prerendered = element(document, "#root > .app");
+    const errors = spyOn(console, "error");
+    await act(async () => mountStartPage());
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+    expect(element(document, "#root > .app") === prerendered).toBe(true);
+    expect(element(document, "h1").textContent).toBe(heading);
+    expect(document.title).toBe(title);
+    expect(document.body.textContent).not.toContain("Max Beispiel");
+  }
 });

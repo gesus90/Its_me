@@ -143,7 +143,7 @@ export const WORK_SAMPLES: Record<Language, WorkSample[]> = {
           title: "Chat-Oberfläche",
           status: "umgesetzt",
           paragraphs: [
-            "Chat-Startseite als klickbarer Prototyp mit Beispielfragen, Demo-Antworten, Quellenkarten und Quellenpanel.",
+            "Chat-Startseite als klickbarer Prototyp mit dem Namen im Titel, Demo-Antworten, Quellenkarten, Quellenpanel und weiteren Fragen nach jeder Antwort.",
             "Die Zustände „Lädt“, „Keine passende Quelle“ und „Fehler“ mit festgelegten Maßen für Smartphone, Tablet und Desktop, eine Hintergrundanimation in reinem CSS, die bei reduzierter Bewegung stillsteht, und dieser Lebenslauf.",
           ],
           skills: ["frontend", "responsive", "barrierefreiheit"],
@@ -208,7 +208,7 @@ export const WORK_SAMPLES: Record<Language, WorkSample[]> = {
           title: "Chat interface",
           status: "umgesetzt",
           paragraphs: [
-            "Chat start page as a clickable prototype with sample questions, demo answers, source cards and source panel.",
+            "Chat start page as a clickable prototype with the name in the title, demo answers, source cards, source panel and further questions after every answer.",
             "The states “Loading”, “No matching source” and “Error” with defined dimensions for smartphone, tablet and desktop, a background animation in pure CSS that stands still with reduced motion, and this CV.",
           ],
           skills: ["frontend", "responsive", "barrierefreiheit"],

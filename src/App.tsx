@@ -10,6 +10,7 @@ import { SectionView } from "./components/SectionView";
 import { SourcePanel } from "./components/SourcePanel";
 import { NAV_ITEMS, SECTIONS, type ViewId } from "./demoData";
 import { browserStorage, storeLanguage, type Language } from "./language";
+import { documentText, type StartName } from "./startName";
 import { LanguageContext, UI_TEXTS } from "./texts";
 
 export interface AppProps {
@@ -20,6 +21,11 @@ export interface AppProps {
    * (`languageBootScript`), so that React hydrates the HTML without a mismatch.
    */
   language: Language;
+  /**
+   * Name of the person in the start page title. In the build it comes from the backend and is part of the prerendered
+   * markup (`readStartName`), so that the title does not change while the page loads.
+   */
+  startName: StartName;
   /** Simulated demo response time in milliseconds. */
   replyDelayMs?: number;
 }
@@ -48,7 +54,7 @@ function scrollToLatestQuestion(element: HTMLElement) {
   element.scrollTop = latest === null ? 0 : latest.offsetTop - 12;
 }
 
-export function App({ demoMode, language: initial, replyDelayMs = 900 }: AppProps) {
+export function App({ demoMode, language: initial, startName, replyDelayMs = 900 }: AppProps) {
   const [language, setLanguage] = useState<Language>(initial);
   // Confirms a manual switch to screen readers; empty on load, so nothing is announced then.
   const [announcement, setAnnouncement] = useState("");
@@ -65,11 +71,11 @@ export function App({ demoMode, language: initial, replyDelayMs = 900 }: AppProp
   useEffect(() => {
     // Document language, title and description follow the visible language. In the build the inline script has already
     // set them for the first paint; here they follow every switch without a reload.
-    const { title, description } = UI_TEXTS[language].document;
+    const { title, description } = documentText(language, startName);
     document.documentElement.lang = language;
     document.title = title;
     document.querySelector('meta[name="description"]')?.setAttribute("content", description);
-  }, [language]);
+  }, [language, startName]);
 
   useEffect(() => {
     // In the "laden" state the request stays open so the loading view can be inspected at leisure.
@@ -149,6 +155,7 @@ export function App({ demoMode, language: initial, replyDelayMs = 900 }: AppProp
                     <div key={item.id} className={item.id === view ? "view" : "view off"} data-view={item.id}>
                       {item.id === "chat" ? (
                         <ChatView
+                          startName={startName}
                           messages={messages}
                           busy={pending !== undefined}
                           activeSource={openSource}
@@ -159,7 +166,12 @@ export function App({ demoMode, language: initial, replyDelayMs = 900 }: AppProp
                       ) : item.id === "erfahrungen" ? (
                         <ExperienceView busy={pending !== undefined} onAsk={ask} />
                       ) : (
-                        <SectionView section={SECTIONS[language][item.id]} busy={pending !== undefined} onAsk={ask} />
+                        <SectionView
+                          section={SECTIONS[language][item.id]}
+                          exampleName={startName.kind === "example"}
+                          busy={pending !== undefined}
+                          onAsk={ask}
+                        />
                       )}
                     </div>
                   ))}

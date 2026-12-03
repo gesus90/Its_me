@@ -143,7 +143,7 @@ describe("Typografie", () => {
     expect(rule(".lead")).not.toMatch(/font|line-height/);
   });
 
-  test("Beispielfragen, Quellentitel und Navigation haben die vorgegebenen Größen und Stärken", () => {
+  test("weitere Fragen, Quellentitel und Navigation haben die vorgegebenen Größen und Stärken", () => {
     expect(declarations(rule(".chip .q"))).toEqual({ "font-size": "14px", "font-weight": "500", "line-height": "21px" });
     expect(declarations(rule(".sc b"))).toEqual({ "font-weight": "600" });
     expect(declarations(rule(".sc"))).toMatchObject({ "font-size": "14px", "line-height": "20px" });
@@ -179,7 +179,11 @@ describe("Startansicht nach Entwurf", () => {
     expect(declarations(rule(".pills"))).toMatchObject({ "justify-content": "center", gap: "8px", "margin-bottom": "20px", "flex-wrap": "wrap" });
     expect(declarations(rule(".lead"))).toMatchObject({ margin: "16px 0 0", color: "var(--mfg)" });
     expect(declarations(rule(".hero .lead"))).toEqual({ "max-width": "34em", "margin-inline": "auto" });
-    expect(declarations(rule(".sug"))).toEqual({ "margin-top": "32px" });
+    // The sample question cards and their 32px spacing below the subtitle are gone; the area stays free. Only the further
+    // questions below an answer remain, with their own spacing.
+    expect(css).not.toMatch(/(^|\n)\.sug \{/);
+    expect(css).not.toMatch(/\.hero \.(sug|chips?)\b/);
+    expect(declarations(rule(".log + .sug"))).toEqual({ "margin-top": "8px", "padding-bottom": "24px" });
     // The column stays at most 760px wide and centered.
     expect(declarations(rule(".col"))).toMatchObject({ "max-width": "760px", margin: "0 auto" });
   });
@@ -201,9 +205,21 @@ describe("Startansicht nach Entwurf", () => {
     // On a single line the height comes from min-height, not from line height and padding.
     expect(16 + 2 * 4 + 2 * 1).toBeLessThanOrEqual(28);
     expect(declarations(rule(".dot"))).toEqual({ flex: "none", width: "6px", height: "6px", "border-radius": "999px", background: "var(--success)" });
+    // The sample data pill differs only in its yellow dot.
+    expect(declarations(rule(".dot-sample"))).toEqual({ background: "var(--sample)" });
+    expect(declarations(rule(":root"))).toMatchObject({ "--success": "#34d399", "--sample": "#fbbf24" });
   });
 
-  test("die Beispielfragen behalten Raster, Abstand, Rundung und Innenabstand", () => {
+  test("Name und Punkt bilden im Titel eine Einheit, die vor dem Namen umbricht und nie gekürzt wird", () => {
+    expect(declarations(rule(".hero .name"))).toEqual({ display: "inline-block", "max-width": "100%", "overflow-wrap": "anywhere" });
+    // On the smartphone the name always starts the second line, independent of a few pixels of font width.
+    expect(declarations(rule("  .hero .name", rule("@container app (max-width: 559px)")))).toEqual({ display: "block" });
+    expect(css).not.toMatch(/text-overflow:\s*ellipsis/);
+    // Only the name carries the gradient, as before only the word "mich".
+    expect(declarations(rule(".spec"))).toMatchObject({ background: "var(--spec)", "background-clip": "text" });
+  });
+
+  test("die weiteren Fragen unter einer Antwort behalten Raster, Abstand, Rundung und Innenabstand", () => {
     expect(declarations(rule(".chips,\n.cards"))).toMatchObject({ gap: "12px" });
     expect(declarations(rule(".chip"))).toMatchObject({ padding: "14px 18px", "border-radius": "20px", "text-align": "left" });
     expect(declarations(rule("  .chips", rule("@container app (min-width: 560px)")))).toEqual({ "grid-template-columns": "repeat(3, minmax(0, 1fr))" });

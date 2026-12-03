@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { DOCK_WIDTH, expect, expectNoHorizontalOverflow, openStartPage, tabTo, test, visibleView } from "./fixtures";
+import { DOCK_WIDTH, expect, expectNoHorizontalOverflow, expectTitleBreaksBeforeName, openStartPage, tabTo, test, titleLayout, visibleView } from "./fixtures";
 
 // The key user journeys on the built and prerendered site, with one Playwright project per target size.
 
@@ -14,8 +14,10 @@ function navigation(page: Page) {
   return page.getByRole("navigation", { name: "Hauptnavigation" });
 }
 
-function exampleQuestion(page: Page, question: string) {
-  return page.locator(".chip", { hasText: question });
+/** Asks a question through the input field; the start page has no sample question cards. */
+async function askQuestion(page: Page, question: string) {
+  await page.getByRole("textbox", { name: "Frage stellen" }).fill(question);
+  await page.getByRole("button", { name: "Frage senden" }).click();
 }
 
 function lastReply(page: Page) {
@@ -49,20 +51,20 @@ test.describe("Navigation", () => {
     }
 
     await nav.getByRole("button", { name: "Chat" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Frag mich, was du wissen möchtest." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Hallo, ich bin Max Beispiel." })).toBeVisible();
     expect(page.url()).toBe(`${baseURL}/`);
     expect(await page.evaluate(() => history.length)).toBe(historyLength);
   });
 
   test("Dokumenttitel, Projekte und erste Arbeitsprobe tragen den Namen „Its me!“, das Profil den gekennzeichneten Beispielnamen", async ({ page }) => {
     await openStartPage(page);
-    await expect(page).toHaveTitle("Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)");
+    await expect(page).toHaveTitle("Its me! – Max Beispiel: Chat, Profil, Projekte und Erfahrungen (Testvorschau)");
     const nav = navigation(page);
 
     // The site uses the fictional example data; the example name from the template only appears with a label.
     await nav.getByRole("button", { name: "Profil" }).click();
     await expect(visibleView(page).locator(".eyebrow")).toHaveText("Profil · Beispieldaten");
-    await expect(visibleView(page).locator(".lead")).toContainText("Alex Beispiel ist ein fiktiver Beispielname.");
+    await expect(visibleView(page).locator(".lead")).toContainText("Max Beispiel ist ein fiktiver Beispielname.");
 
     await nav.getByRole("button", { name: "Projekte" }).click();
     await expect(visibleView(page).locator(".sc b").first()).toHaveText("Its me!");
@@ -156,8 +158,10 @@ function measureStartView() {
     lead: box(lead),
     leadLines: lines(lead),
     leadFontSize: parseFloat(getComputedStyle(lead).fontSize),
-    chips: box(element(".hero .chips")),
-    chipTops: Array.from(document.querySelectorAll(".hero .chip"), (chip) => Math.round(chip.getBoundingClientRect().top)),
+    // Visible elements of the start view that begin below the subtitle; the area down to the input field stays free.
+    below: Array.from(document.querySelectorAll(".view:not(.off) *"))
+      .filter((target) => target.getClientRects().length > 0 && target.getBoundingClientRect().top >= lead.getBoundingClientRect().bottom - 0.5)
+      .map((target) => target.className || target.tagName),
     dock: box(element(".dock")),
     dockPadding: parseFloat(getComputedStyle(element(".dock")).paddingTop),
     field: box(element(".cm")),
@@ -165,7 +169,7 @@ function measureStartView() {
 }
 
 test.describe("Startansicht", () => {
-  test("Pillen, Titel, Untertitel und Beispielfragen stehen mittig mit den Abständen aus dem Entwurf", async ({ page }) => {
+  test("Pillen, Titel und Untertitel stehen mittig mit den Abständen aus dem Entwurf, darunter bleibt die Fläche frei", async ({ page }) => {
     await openStartPage(page);
     await page.evaluate(() => document.fonts.ready);
     const start = await page.evaluate(measureStartView);
@@ -188,35 +192,50 @@ test.describe("Startansicht", () => {
     await expect(page.locator(".hero .lead")).toHaveCSS("line-height", phone ? "24px" : "26px");
     await expect(page.locator(".hero .lead")).toHaveCSS("color", "rgb(154, 160, 166)");
 
-    // Top spacing clamp(40px, 13vh, 130px), pill to title 20px, title to subtitle 16px, subtitle to sample prompts 32px.
+    // Top spacing clamp(40px, 13vh, 130px), pill to title 20px, title to subtitle 16px.
     const lastPillRow = rowsOf(start.pills).at(-1);
     if (lastPillRow === undefined) throw new Error("Die Pillen fehlen.");
     expect(start.pills[0].top - start.hero.top).toBeCloseTo(Math.min(130, Math.max(40, 0.13 * start.viewHeight)), 0);
     expect(start.title.top - lastPillRow.bottom).toBeCloseTo(20, 0);
     expect(start.lead.top - start.title.bottom).toBeCloseTo(16, 0);
-    expect(start.chips.top - start.lead.bottom).toBeCloseTo(32, 0);
 
-    // The sample prompts fill the column, in three columns from 560px app width, in a single column below.
-    expect(start.chips.left).toBeCloseTo(start.column.left, 0);
-    expect(start.chips.right).toBeCloseTo(start.column.right, 0);
-    expect(new Set(start.chipTops).size).toBe(phone ? 3 : 1);
+    // There are no sample question cards: nothing follows the subtitle down to the input field.
+    expect(start.below).toEqual([]);
+    await expect(page.locator(".chip, .sug")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Beispielfragen" })).toHaveCount(0);
+    expect(start.field.top).toBeGreaterThan(start.lead.bottom);
+
+    // The title names the example name in the gradient. On desktop and tablet it fits on one line; on the smartphone it
+    // breaks before the name, which starts the second line and stays in one piece.
+    await expect(page.locator(".hero h1")).toHaveText("Hallo, ich bin Max Beispiel.");
+    await expect(page.locator(".hero h1 .spec")).toHaveText("Max Beispiel");
+    const layout = await titleLayout(page);
+    expectTitleBreaksBeforeName(layout);
+    expect(start.title.bottom - start.title.top).toBeCloseTo(phone ? 80 : 56, 0);
+    if (phone) expect(layout?.name.top).toBeCloseTo(start.title.top + 40, 0);
 
     // The sources notice is a pill above the title; there is no longer a line above the input field.
     await expect(page.locator(".hero .pill").first()).toHaveText("Antworten nur aus freigegebenen Quellen");
     await expect(page.locator(".dock")).not.toContainText("freigegebenen Quellen");
     expect(start.field.top - start.dock.top).toBeCloseTo(start.dockPadding, 0);
-    // No visible subheading above the sample prompts; it remains for screen readers only.
-    const heading = page.getByRole("heading", { name: "Beispielfragen" });
-    await expect(heading).toHaveClass("sr-only");
-    expect((await heading.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
     await expectNoHorizontalOverflow(page);
   });
 
-  test("die Demo-Pille ist gleich gestaltet und lässt sich entfernen, ohne die Startansicht zu verschieben", async ({ page }) => {
+  test("ein zu langer Titel bricht vor dem Namen um, ein sehr langer Name läuft ohne Kürzung auf eigenen Zeilen", async ({ page }) => {
+    await openStartPage(page);
+    await page.evaluate(() => document.fonts.ready);
+    for (const name of ["Max Beispiel", "Maximiliane von Musterhausen", "Maximiliane Alexandra von Musterhausen-Beispielfeld", "Maximilianebeispielhausenmusterfeldname"]) {
+      const layout = await titleLayout(page, name);
+      expectTitleBreaksBeforeName(layout);
+      await expectNoHorizontalOverflow(page);
+    }
+  });
+
+  test("die Pille „Beispieldaten“ ist bis auf den gelben Punkt gleich gestaltet und entfällt, ohne die Startansicht zu verschieben", async ({ page }) => {
     await openStartPage(page);
     await page.evaluate(() => document.fonts.ready);
     const pills = page.locator(".hero .pill");
-    await expect(pills).toHaveText(["Antworten nur aus freigegebenen Quellen", "Demo · Beispieldaten"]);
+    await expect(pills).toHaveText(["Antworten nur aus freigegebenen Quellen", "Beispieldaten"]);
     const looks = await pills.evaluateAll((elements) =>
       elements.map((pill) => {
         const style = getComputedStyle(pill);
@@ -240,7 +259,7 @@ test.describe("Startansicht", () => {
         };
       }),
     );
-    expect(looks[1]).toEqual(looks[0]);
+    expect(looks[1]).toEqual({ ...looks[0], dot: [6, 6, "rgb(251, 191, 36)"] });
     expect(looks[0]).toEqual({
       height: 28,
       paddingInline: ["12px", "12px"],
@@ -262,8 +281,8 @@ test.describe("Startansicht", () => {
     expect(sameRow).toBe(fits);
     expect(sameRow ? second.left - first.right : second.top - first.bottom).toBeCloseTo(8, 0);
 
-    // With real data the demo pill disappears. The remaining pill stays centered, 20px above the title. On a single row
-    // the title block stays in place; when stacked it moves up by the removed pill row and its gap.
+    // With a CV file of your own the sample data pill disappears. The remaining pill stays centered, 20px above the title.
+    // On a single row the title block stays in place; when stacked it moves up by the removed pill row and its gap.
     await pills.nth(1).evaluate((pill) => pill.remove());
     const after = await page.evaluate(measureStartView);
     expect(after.pills).toHaveLength(1);
@@ -271,7 +290,7 @@ test.describe("Startansicht", () => {
     expect(after.pills[0].top).toBeCloseTo(first.top, 0);
     expect(after.title.top - after.pills[0].bottom).toBeCloseTo(20, 0);
     const shift = sameRow ? 0 : second.bottom - first.bottom;
-    for (const key of ["title", "lead", "chips"] as const) expect(before[key].top - after[key].top).toBeCloseTo(shift, 0);
+    for (const key of ["title", "lead"] as const) expect(before[key].top - after[key].top).toBeCloseTo(shift, 0);
     expect(after.field).toEqual(before.field);
     await expectNoHorizontalOverflow(page);
   });
@@ -414,9 +433,9 @@ test.describe("Startansicht", () => {
 });
 
 test.describe("Chat", () => {
-  test("eine Beispielfrage zeigt erst „Lädt“ und dann eine Demo-Antwort mit Quellenkarten", async ({ page }) => {
+  test("eine Frage zeigt erst „Lädt“ und dann eine Demo-Antwort mit Quellenkarten", async ({ page }) => {
     await openStartPage(page);
-    await exampleQuestion(page, "Wer steckt hinter dieser Seite?").click();
+    await askQuestion(page, "Wer steckt hinter dieser Seite?");
 
     const reply = lastReply(page);
     await expect(reply).toHaveClass(/\bloading\b/);
@@ -456,7 +475,7 @@ test.describe("Chat", () => {
 test.describe("Quellenansicht", () => {
   test("Zitate und Quellenkarten öffnen das Quellenpanel passend zur Zielgröße", async ({ page }) => {
     await openStartPage(page);
-    await exampleQuestion(page, "Wer steckt hinter dieser Seite?").click();
+    await askQuestion(page, "Wer steckt hinter dieser Seite?");
     const reply = lastReply(page);
     const cite = reply.getByRole("button", { name: "Quelle 1: Its me!" });
     await cite.click();
@@ -514,7 +533,7 @@ test.describe("Quellenansicht", () => {
 
   test("ein Wechsel des Bereichs schließt das Quellenpanel", async ({ page }) => {
     await openStartPage(page);
-    await exampleQuestion(page, "Welche Projekte kann ich mir ansehen?").click();
+    await askQuestion(page, "Welche Projekte kann ich mir ansehen?");
     await lastReply(page).locator(".sc").first().click();
     await expect(page.locator("aside.pn")).toBeVisible();
 
@@ -638,7 +657,7 @@ test.describe("Fehlerzustände", () => {
   test("„fehler“ zeigt einen Fehler, „Erneut versuchen“ liefert die Antwort und setzt den Fokus ins Eingabefeld", async ({ page, baseURL }) => {
     await openStartPage(page, "?zustand=fehler");
     await expect(page.locator(".foot .mode")).toHaveText("Demo-Zustand: Fehler");
-    await exampleQuestion(page, "Wer steckt hinter dieser Seite?").click();
+    await askQuestion(page, "Wer steckt hinter dieser Seite?");
 
     const reply = lastReply(page);
     await expect(reply).toHaveClass(/\berror\b/);
@@ -654,10 +673,10 @@ test.describe("Fehlerzustände", () => {
     expect(page.url()).toBe(`${baseURL}/?zustand=fehler`);
   });
 
-  test("„keine-quelle“ beantwortet auch Beispielfragen ohne Quelle und bietet weitere Fragen an", async ({ page }) => {
+  test("„keine-quelle“ beantwortet auch Demo-Fragen ohne Quelle und bietet weitere Fragen an", async ({ page }) => {
     await openStartPage(page, "?zustand=keine-quelle");
     await expect(page.locator(".foot .mode")).toHaveText("Demo-Zustand: Keine passende Quelle");
-    await exampleQuestion(page, "Wer steckt hinter dieser Seite?").click();
+    await askQuestion(page, "Wer steckt hinter dieser Seite?");
 
     const reply = lastReply(page);
     await expect(reply).toHaveClass(/\bno-source\b/);
@@ -669,7 +688,7 @@ test.describe("Fehlerzustände", () => {
 
   test("„laden“ hält die Ladeansicht offen und sperrt weitere Fragen", async ({ page }) => {
     await openStartPage(page, "?zustand=laden");
-    await exampleQuestion(page, "Wer steckt hinter dieser Seite?").click();
+    await askQuestion(page, "Wer steckt hinter dieser Seite?");
 
     const reply = lastReply(page);
     await expect(reply).toHaveClass(/\bloading\b/);
@@ -689,7 +708,7 @@ test.describe("Fehlerzustände", () => {
 });
 
 /** Test title with tall umlauts, ß and descenders, also in the gradient word. */
-const GLYPH_TITLE = 'Frag <span class="spec">Jägy Öüß</span>, was du wissen möchtest: Größe, Typ, Übung, Äpfel.';
+const GLYPH_TITLE = 'Hallo, ich bin <span class="name"><span class="spec">Jägy Öüß</span>.</span> Größe, Typ, Übung, Äpfel.';
 
 /** First and last pixel row of an image region that differs from the background image (−1 if none). */
 async function inkExtent(page: Page, background: Buffer, shot: Buffer) {
@@ -754,17 +773,29 @@ test.describe("Schriften", () => {
       const { fonts: used } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
       return used.map((font) => (font.isCustomFont ? font.familyName : `${font.familyName} (Systemschrift)`));
     };
-    for (const selector of [".hero h1", ".hero h1 .spec", ".hero .lead", ".chip .q", ".nav button", ".privacy"]) {
+    for (const selector of [".hero h1", ".hero h1 .spec", ".hero .lead", ".nav button", ".privacy"]) {
       expect(await rendered(selector), selector).toEqual(["Outfit"]);
     }
-    for (const selector of [".pill", ".chip .cat", ".foot a"]) {
+    for (const selector of [".pill", ".foot a"]) {
       expect(await rendered(selector), selector).toEqual(["Geist Mono"]);
     }
     await expect(page.locator(".hero h1")).toHaveCSS("font-weight", "600");
+
+    // The further questions below an answer: questions in Outfit, categories in Geist Mono and upper case.
+    await askQuestion(page, "Wer steckt hinter dieser Seite?");
+    await expect(page.locator(".sug .chip").first()).toBeVisible();
+    const after = await cdp.send("DOM.getDocument", { depth: -1 });
+    const renderedNow = async (selector: string) => {
+      const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: after.root.nodeId, selector });
+      const { fonts: used } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+      return used.map((font) => (font.isCustomFont ? font.familyName : `${font.familyName} (Systemschrift)`));
+    };
+    expect(await renderedNow(".chip .q")).toEqual(["Outfit"]);
+    expect(await renderedNow(".chip .cat")).toEqual(["Geist Mono"]);
     for (const label of await page.locator(".chip .cat").all()) await expect(label).toHaveCSS("text-transform", "uppercase");
   });
 
-  test("der Titel zeigt Umlaute, ß und Unterlängen vollständig, auch im Verlaufswort", async ({ page }) => {
+  test("der Titel zeigt Umlaute, ß und Unterlängen vollständig, auch im Namen mit Verlauf", async ({ page }) => {
     await openStartPage(page);
     await page.evaluate(() => document.fonts.ready);
     const title = page.locator(".hero h1");
@@ -816,7 +847,8 @@ test.describe("Schriften", () => {
     // The load event waits for the preloaded fonts, so only wait until DOMContentLoaded.
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("textbox", { name: "Frage stellen" })).toBeEnabled();
-    const weights = ["400", "500", "600"];
+    // The landing view uses Outfit 400 and 600 only; weight 500 appears only in the further questions below an answer.
+    const weights = ["400", "600"];
     await page.waitForFunction(
       (used) => Array.from(document.fonts).filter((face) => face.family === "Outfit Fallback" && used.includes(face.weight)).every((face) => face.status === "loaded" || face.status === "error"),
       weights,
@@ -835,7 +867,7 @@ test.describe("Schriften", () => {
     // Vertical position and height of the landing view; the capsule may change in width, it stays centered.
     const layout = () =>
       page.evaluate(() =>
-        Array.from(document.querySelectorAll<HTMLElement>(".top, .pills, .hero h1, .hero .lead, .sug, .chip, .cm, .privacy, .legal"), (element) => {
+        Array.from(document.querySelectorAll<HTMLElement>(".top, .pills, .hero h1, .hero h1 .name, .hero .lead, .cm, .privacy, .legal"), (element) => {
           const rect = element.getBoundingClientRect();
           return `${element.className || element.tagName}: ${Math.round(rect.top)} / ${Math.round(rect.height)}`;
         }),
@@ -894,7 +926,7 @@ test.describe("Bewegung", () => {
       // The background stands still on the start frame of the base rule.
       expect(await glowCenters(page)).toEqual(GLOW_START);
 
-      await exampleQuestion(page, "Wer steckt hinter dieser Seite?").click();
+      await askQuestion(page, "Wer steckt hinter dieser Seite?");
       const dots = lastReply(page).locator(".dots i");
       await expect(dots).toHaveCount(3);
       for (const dot of await dots.all()) {
@@ -915,7 +947,7 @@ test.describe("Bewegung", () => {
       const names = await page.locator(".bg .glow").evaluateAll((elements) => elements.map((element) => getComputedStyle(element).animationName));
       expect(names).toEqual(["drift-blue", "drift-violet", "drift-coral"]);
 
-      await exampleQuestion(page, "Wer steckt hinter dieser Seite?").click();
+      await askQuestion(page, "Wer steckt hinter dieser Seite?");
       await expect(lastReply(page).locator(".dots i").first()).toHaveCSS("animation-name", "pulse");
       await page.getByRole("textbox", { name: "Frage stellen" }).focus();
       await expect(page.locator(".caret")).toHaveCSS("animation-name", "caret-blink");

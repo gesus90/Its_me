@@ -3,7 +3,8 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import type { DemoMode } from "../src/chat";
 import { STORAGE_KEY, type Language } from "../src/language";
-import { LanguageContext, UI_TEXTS } from "../src/texts";
+import { documentText, EXAMPLE_START_NAME, type StartName } from "../src/startName";
+import { UI_TEXTS } from "../src/texts";
 import { START_URL, blockStorage, buttonByText, click, element, registerDom, typeInto, unregisterDom, visibleView, wait } from "./dom";
 
 let root: Root | null = null;
@@ -17,7 +18,10 @@ afterEach(async () => {
   await unregisterDom();
 });
 
-async function renderApp(demoMode: DemoMode = "normal", replyDelayMs = 0, language: Language = "de") {
+const APPROVED: StartName = { kind: "approved", displayName: "Anna Muster" };
+const NEUTRAL: StartName = { kind: "neutral" };
+
+async function renderApp(demoMode: DemoMode = "normal", replyDelayMs = 0, language: Language = "de", startName: StartName = EXAMPLE_START_NAME) {
   // Load react-dom only after registering Happy DOM so that it detects a browser environment.
   const { createRoot } = await import("react-dom/client");
   const { App } = await import("../src/App");
@@ -25,7 +29,7 @@ async function renderApp(demoMode: DemoMode = "normal", replyDelayMs = 0, langua
   document.body.append(container);
   const mounted = createRoot(container);
   root = mounted;
-  await act(async () => mounted.render(<App demoMode={demoMode} language={language} replyDelayMs={replyDelayMs} />));
+  await act(async () => mounted.render(<App demoMode={demoMode} language={language} startName={startName} replyDelayMs={replyDelayMs} />));
   return container;
 }
 
@@ -34,10 +38,17 @@ function languageButton(container: HTMLElement, language: Language, placement: "
   return element<HTMLButtonElement>(container, `.lang-${placement} button[lang="${language}"]`);
 }
 
+/** Clicks one of the further questions below an answer. */
 async function askChip(container: HTMLElement, question: string) {
   const chip = Array.from(container.querySelectorAll<HTMLButtonElement>(".chip")).find((button) => button.textContent?.includes(question));
-  if (chip === undefined) throw new Error(`Beispielfrage fehlt: ${question}`);
+  if (chip === undefined) throw new Error(`Weitere Frage fehlt: ${question}`);
   await click(chip);
+}
+
+/** Types a question into the input field and sends it, as on the start page, which has no sample question cards. */
+async function askQuestion(container: HTMLElement, question: string) {
+  await typeInto(element<HTMLInputElement>(container, ".cm input"), question);
+  await click(element<HTMLButtonElement>(container, ".send"));
 }
 
 function lastReply(container: HTMLElement) {
@@ -46,7 +57,7 @@ function lastReply(container: HTMLElement) {
 }
 
 describe("Startansicht", () => {
-  test("öffnet im Dark Mode mit mittiger Navigation, Beispielfragen und Datenschutzhinweisen", async () => {
+  test("öffnet im Dark Mode mit mittiger Navigation, Titelblock ohne Beispielkarten und Datenschutzhinweisen", async () => {
     const container = await renderApp();
 
     const header = element(container, "header.top");
@@ -66,29 +77,31 @@ describe("Startansicht", () => {
     ]);
     expect(visibleView(container).getAttribute("data-view")).toBe("chat");
 
-    expect(element(container, "h1").textContent).toBe("Frag mich, was du wissen möchtest.");
-    // The gradient covers only the word "mich", not the whole sentence.
-    expect(Array.from(container.querySelectorAll("h1 .spec")).map((word) => word.textContent)).toEqual(["mich"]);
-    expect(Array.from(container.querySelectorAll(".chip .q")).map((chip) => chip.textContent)).toEqual([
-      "Wer steckt hinter dieser Seite?",
-      "Welche Projekte kann ich mir ansehen?",
-      "Wie kann ich Kontakt aufnehmen?",
-    ]);
+    // Without a CV file of your own the title names the fictional name from the template; only the name carries the
+    // gradient, and name and full stop form one unit that does not break inside.
+    const title = element(container, "h1");
+    expect(title.textContent).toBe("Hallo, ich bin Max Beispiel.");
+    expect(Array.from(title.querySelectorAll(".spec")).map((word) => word.textContent)).toEqual(["Max Beispiel"]);
+    expect(Array.from(title.childNodes, (node) => (node instanceof Element ? node.className : node.textContent))).toEqual(["Hallo, ich bin ", "name"]);
+    expect(element(title, ".name").innerHTML).toBe('<span class="spec">Max Beispiel</span>.');
+    expect(element(container, ".hero .lead").textContent).toBe("Frag mich nach meiner Erfahrung, meinen Projekten und meinen Fähigkeiten.");
 
-    // Both notices are identically styled pills above the title, no longer above the input field.
+    // The title block holds only pills, title, subtitle and the note for rendering without JavaScript. There are no
+    // sample question cards; the area below stays free down to the input field.
     const hero = element(container, ".hero");
-    expect(hero.firstElementChild?.className).toBe("pills");
-    expect(Array.from(hero.querySelectorAll(".pills > .pill")).map((pill) => [pill.textContent, pill.querySelectorAll(".dot[aria-hidden='true']").length])).toEqual([
-      ["Antworten nur aus freigegebenen Quellen", 1],
-      ["Demo · Beispieldaten", 1],
+    expect(Array.from(hero.children, (child) => `${child.tagName.toLowerCase()}.${child.className}`)).toEqual(["div.pills", "h1.", "p.lead", "p.nojs note"]);
+    expect(container.querySelector(".sug")).toBeNull();
+    expect(container.querySelector(".chip")).toBeNull();
+
+    // Both notices are identically styled pills above the title, no longer above the input field. The sample data pill
+    // marks the fictional name with a yellow instead of a green dot.
+    expect(Array.from(hero.querySelectorAll(".pills > .pill")).map((pill) => [pill.textContent, element(pill, ".dot[aria-hidden='true']").className])).toEqual([
+      ["Antworten nur aus freigegebenen Quellen", "dot"],
+      ["Beispieldaten", "dot dot-sample"],
     ]);
     expect(element(container, ".composer").textContent).not.toContain("freigegebenen Quellen");
     expect(element(container, ".cm").previousElementSibling).toBeNull();
-    // The subheading is visually hidden because the cards carry their own labels. Screen readers still announce it.
     expect(hero.querySelector(".eyebrow")).toBeNull();
-    const heading = element(hero, ".sug h2");
-    expect([heading.textContent, heading.className]).toEqual(["Beispielfragen", "sr-only"]);
-    expect(Array.from(hero.querySelectorAll(".chip .cat")).map((label) => label.textContent)).toEqual(["Profil", "Projekte", "Kontakt"]);
 
     const foot = element(container, ".foot");
     const privacy = element(foot, ".privacy");
@@ -110,23 +123,58 @@ describe("Startansicht", () => {
     expect(container.querySelector(".pn")).toBeNull();
   });
 
-  test("die Demo-Pille entfällt mit echten Daten, die Pille zu den freigegebenen Quellen bleibt", async () => {
-    const { renderToStaticMarkup } = await import("react-dom/server");
-    const { HeroPills } = await import("../src/components/HeroPills");
-    const render = (demo: boolean) =>
-      renderToStaticMarkup(
-        <LanguageContext.Provider value="de">
-          <HeroPills demo={demo} />
-        </LanguageContext.Provider>,
-      );
-    const withDemo = render(true);
-    const withoutDemo = render(false);
+  test("ein freigegebener Name steht im Verlauf, ohne Pille „Beispieldaten“ und ohne Beispielnamen", async () => {
+    const container = await renderApp("normal", 0, "de", APPROVED);
+    const title = element(container, "h1");
+    expect(title.textContent).toBe("Hallo, ich bin Anna Muster.");
+    expect(element(title, ".name").innerHTML).toBe('<span class="spec">Anna Muster</span>.');
+    expect(Array.from(container.querySelectorAll(".pill"), (pill) => pill.textContent)).toEqual(["Antworten nur aus freigegebenen Quellen"]);
+    expect(container.querySelector(".dot-sample")).toBeNull();
+    expect(container.textContent).not.toContain("Max Beispiel");
+    // The profile names no example either: only the fictional name would need that note.
+    expect(element(container, '[data-view="profil"] .lead').textContent).toBe("Hier erscheint später das Profil. Im Prototyp zeigt dieser Bereich nur Beispieltext.");
+  });
 
-    expect(withDemo).toContain("Demo · Beispieldaten");
-    expect(withoutDemo).not.toContain("Demo");
-    // Without the demo pill only its element is missing; the wrapper and the first pill stay unchanged.
-    expect(withDemo.startsWith(withoutDemo.slice(0, withoutDemo.lastIndexOf("</div>")))).toBe(true);
-    expect(withoutDemo.match(/class="pill"/g)).toHaveLength(1);
+  test("ohne freigegebenen Namen erscheint der neutrale Titel ohne Verlauf und ohne Lücke, nie der Beispielname", async () => {
+    for (const [language, neutral] of [
+      ["de", "Frag mich, was du wissen möchtest."],
+      ["en", "Ask me anything."],
+    ] as const) {
+      const container = await renderApp("normal", 0, language, NEUTRAL);
+      const title = element(container, "h1");
+      expect(title.innerHTML).toBe(neutral);
+      expect(title.querySelector(".spec, .name")).toBeNull();
+      expect(container.querySelectorAll(".pill")).toHaveLength(1);
+      expect(container.textContent).not.toContain("Max Beispiel");
+      expect(element(container, ".hero .lead").textContent).toBe(UI_TEXTS[language].heroLead);
+      container.remove();
+    }
+  });
+
+  test("ein sehr langer Name bleibt ein Stück im Titel, ohne Kürzung", async () => {
+    const long = "Maximiliane Alexandra von Musterhausen-Beispielfeld";
+    const container = await renderApp("normal", 0, "en", { kind: "approved", displayName: long });
+    expect(element(container, "h1").textContent).toBe(`Hi, I am ${long}.`);
+    expect(element(container, "h1 .spec").textContent).toBe(long);
+    expect(element(container, "h1").textContent).not.toContain("…");
+  });
+
+  test("der Dokumenttitel und die Beschreibung nennen den Namen wie der Titel der Startseite", async () => {
+    const meta = document.createElement("meta");
+    meta.name = "description";
+    document.head.append(meta);
+    for (const [name, title, description] of [
+      [EXAMPLE_START_NAME, "Its me! – Max Beispiel: Chat, Profil, Projekte und Erfahrungen (Testvorschau)", "Persönliche Website von Max Beispiel: Chat als Startseite,"],
+      [APPROVED, "Its me! – Anna Muster: Chat, Profil, Projekte und Erfahrungen (Testvorschau)", "Persönliche Website von Anna Muster: Chat als Startseite,"],
+      [NEUTRAL, "Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)", "Persönliche Website mit einem Chat als Startseite."],
+    ] as const) {
+      const container = await renderApp("normal", 0, "de", name);
+      expect(document.title).toBe(title);
+      expect(meta.getAttribute("content")).toStartWith(description);
+      expect(documentText("de", name)).toEqual({ title: document.title, description: meta.getAttribute("content") ?? "" });
+      container.remove();
+    }
+    meta.remove();
   });
 });
 
@@ -183,7 +231,7 @@ describe("Hintergrund", () => {
     expect(Array.from(layer.children).map((glow) => glow.className)).toEqual(["glow glow-blue", "glow glow-violet", "glow glow-coral"]);
     expect(element(app, ".frame").contains(layer)).toBe(false);
 
-    await askChip(container, "Wer steckt hinter dieser Seite?");
+    await askQuestion(container, "Wer steckt hinter dieser Seite?");
     await wait();
     expect(lastReply(container).className).toContain("error");
     expect(element(container, ".app").firstElementChild === layer).toBe(true);
@@ -204,7 +252,7 @@ describe("Chat mit Demo-Antworten", () => {
   test("eine Beispielfrage zeigt erst „Lädt“ und dann eine Demo-Antwort mit Quellenkarten", async () => {
     const container = await renderApp("normal", 30);
 
-    await askChip(container, "Welche Projekte kann ich mir ansehen?");
+    await askQuestion(container, "Welche Projekte kann ich mir ansehen?");
     expect(element(container, ".u").textContent).toBe("Welche Projekte kann ich mir ansehen?");
     expect(lastReply(container).className).toContain("loading");
     expect(lastReply(container).textContent).toContain("Lädt");
@@ -260,7 +308,7 @@ describe("Chat mit Demo-Antworten", () => {
 describe("Quellen", () => {
   test("Zitate und Karten öffnen das Quellenpanel, das sich blättern und schließen lässt", async () => {
     const container = await renderApp();
-    await askChip(container, "Wer steckt hinter dieser Seite?");
+    await askQuestion(container, "Wer steckt hinter dieser Seite?");
     await wait();
     const reply = lastReply(container);
 
@@ -310,7 +358,7 @@ describe("Quellen", () => {
 
   test("ohne fokussiertes Element beim Öffnen schließt das Panel, ohne den Fokus an einen Auslöser zu geben", async () => {
     const container = await renderApp();
-    await askChip(container, "Wer steckt hinter dieser Seite?");
+    await askQuestion(container, "Wer steckt hinter dieser Seite?");
     await wait();
     const card = element<HTMLButtonElement>(lastReply(container), ".sc");
 
@@ -333,7 +381,7 @@ describe("Prüfbare Demo-Zustände", () => {
     const container = await renderApp("laden");
     expect(element(container, ".foot .mode").textContent).toBe("Demo-Zustand: Lädt");
 
-    await askChip(container, "Wie kann ich Kontakt aufnehmen?");
+    await askQuestion(container, "Wie kann ich Kontakt aufnehmen?");
     await wait(40);
     const reply = lastReply(container);
     expect(reply.className).toContain("loading");
@@ -348,22 +396,24 @@ describe("Prüfbare Demo-Zustände", () => {
     expect(container.querySelectorAll("article.a")).toHaveLength(1);
   });
 
-  test("„keine-quelle“ beantwortet auch Beispielfragen ohne Quelle", async () => {
+  test("„keine-quelle“ beantwortet auch Demo-Fragen ohne Quelle", async () => {
     const container = await renderApp("keine-quelle");
     expect(element(container, ".foot .mode").textContent).toBe("Demo-Zustand: Keine passende Quelle");
 
-    await askChip(container, "Wer steckt hinter dieser Seite?");
+    await askQuestion(container, "Wer steckt hinter dieser Seite?");
     await wait();
     expect(lastReply(container).className).toContain("no-source");
     expect(lastReply(container).querySelector(".sc")).toBeNull();
   });
 
   test("„fehler“ zeigt einen Fehler, nach dem erneuten Versuch folgt die Antwort und der Fokus liegt im Eingabefeld", async () => {
-    const container = await renderApp("fehler");
+    // A noticeable reply delay keeps "Lädt" visible after "Erneut versuchen" until the test has checked it, also in the
+    // slower instrumented coverage run.
+    const container = await renderApp("fehler", 40);
     expect(element(container, ".foot .mode").textContent).toBe("Demo-Zustand: Fehler");
 
-    await askChip(container, "Wie kann ich Kontakt aufnehmen?");
-    await wait();
+    await askQuestion(container, "Wie kann ich Kontakt aufnehmen?");
+    await wait(80);
     const reply = lastReply(container);
     expect(reply.className).toContain("error");
     expect(reply.textContent).toContain("Die Demo-Antwort konnte nicht geladen werden.");
@@ -371,7 +421,7 @@ describe("Prüfbare Demo-Zustände", () => {
     await click(buttonByText(reply, "Erneut versuchen"));
     expect(lastReply(container).className).toContain("loading");
     expect(document.activeElement === element(container, ".cm input")).toBe(true);
-    await wait();
+    await wait(80);
     expect(lastReply(container).className).toContain("answer");
   });
 });
@@ -458,7 +508,7 @@ describe("Navigation", () => {
   test("ein Bereich beginnt oben, der Chat springt zur letzten Frage zurück", async () => {
     const container = await renderApp();
     const scroller = element(container, ".scroll");
-    await askChip(container, "Wer steckt hinter dieser Seite?");
+    await askQuestion(container, "Wer steckt hinter dieser Seite?");
     await wait();
 
     scroller.scrollTop = 480;
@@ -564,7 +614,7 @@ describe("Sprachwahl", () => {
     document.head.append(meta);
     const container = await renderApp("laden");
     expect(document.documentElement.lang).toBe("de");
-    expect(document.title).toBe(UI_TEXTS.de.document.title);
+    expect(document.title).toBe(documentText("de", EXAMPLE_START_NAME).title);
     const app = element(container, ".app");
     const english = languageButton(container, "en");
     english.focus();
@@ -578,8 +628,8 @@ describe("Sprachwahl", () => {
     expect(languageButton(container, "en", "foot").getAttribute("aria-pressed")).toBe("true");
     expect(element(container, "[role='status']").textContent).toBe("Language: English");
     expect(document.documentElement.lang).toBe("en");
-    expect(document.title).toBe("Its me! – Chat, profile, projects and experience (test preview)");
-    expect(meta.getAttribute("content")).toBe(UI_TEXTS.en.document.description);
+    expect(document.title).toBe("Its me! – Max Beispiel: chat, profile, projects and experience (test preview)");
+    expect(meta.getAttribute("content")).toBe(documentText("en", EXAMPLE_START_NAME).description);
     expect(localStorage.getItem(STORAGE_KEY)).toBe("en");
     expect(location.href).toBe(START_URL);
     expect(pushState).not.toHaveBeenCalled();
@@ -587,17 +637,12 @@ describe("Sprachwahl", () => {
 
     expect(element(container, "nav").getAttribute("aria-label")).toBe("Main navigation");
     expect(Array.from(container.querySelectorAll("nav button"), (button) => button.textContent)).toEqual(["Chat", "Profile", "Projects", "Experience", "Contact"]);
-    expect(element(container, "h1").textContent).toBe("Ask me anything you want to know.");
-    expect(element(container, "h1 .spec").textContent).toBe("me");
-    expect(Array.from(container.querySelectorAll(".pill"), (pill) => pill.textContent)).toEqual(["Answers only from approved sources", "Demo · Sample data"]);
-    expect(element(container, ".hero .lead").textContent).toBe(UI_TEXTS.en.heroLead);
+    expect(element(container, "h1").textContent).toBe("Hi, I am Max Beispiel.");
+    expect(element(container, "h1 .spec").textContent).toBe("Max Beispiel");
+    expect(Array.from(container.querySelectorAll(".pill"), (pill) => pill.textContent)).toEqual(["Answers only from approved sources", "Sample data"]);
+    expect(element(container, ".hero .lead").textContent).toBe("Ask me about my experience, my projects and my skills.");
     expect(element(container, ".hero .nojs").textContent).toBe("The chat needs JavaScript. Profile, projects, experience and contact are further down on this page.");
-    expect(element(container, ".sug h2").textContent).toBe("Sample questions");
-    expect(Array.from(container.querySelectorAll(".chip"), (chip) => chip.textContent)).toEqual([
-      "ProfileWho is behind this site?",
-      "ProjectsWhich projects can I look at?",
-      "ContactHow can I get in touch?",
-    ]);
+    expect(container.querySelector(".sug, .chip")).toBeNull();
     expect(element(container, "label").textContent).toBe("Ask a question");
     expect(element(container, ".cm input").getAttribute("placeholder")).toBe("Ask a question about the demo …");
     expect(element(container, ".send").getAttribute("aria-label")).toBe("Send question");
@@ -608,7 +653,7 @@ describe("Sprachwahl", () => {
 
     // Back to German: the switch works in both directions and confirms the new language.
     await click(languageButton(container, "de", "foot"));
-    expect(element(container, "h1").textContent).toBe("Frag mich, was du wissen möchtest.");
+    expect(element(container, "h1").textContent).toBe("Hallo, ich bin Max Beispiel.");
     expect(element(container, "[role='status']").textContent).toBe("Sprache: Deutsch");
     expect(document.documentElement.lang).toBe("de");
     expect(localStorage.getItem(STORAGE_KEY)).toBe("de");
@@ -617,9 +662,10 @@ describe("Sprachwahl", () => {
   });
 
   test("Chatverlauf, offene Quelle und Zustände erscheinen nach dem Wechsel in der neuen Sprache", async () => {
-    const container = await renderApp("fehler");
-    await askChip(container, "Wer steckt hinter dieser Seite?");
-    await wait();
+    // A noticeable reply delay keeps "Loading" visible after "Try again" until the test has checked it.
+    const container = await renderApp("fehler", 40);
+    await askQuestion(container, "Wer steckt hinter dieser Seite?");
+    await wait(80);
     expect(element(lastReply(container), ".tag").textContent).toBe("Fehler");
 
     await click(languageButton(container, "en"));
@@ -630,7 +676,7 @@ describe("Sprachwahl", () => {
     await click(buttonByText(failed, "Try again"));
     expect(element(lastReply(container), ".tag").textContent).toBe("Loading");
     expect(element(lastReply(container), ".status").textContent).toBe("Searching the approved demo sources …");
-    await wait();
+    await wait(80);
 
     // The question stays as asked; the answer, its sources and the further questions follow the visible language.
     expect(element(container, ".u").textContent).toBe("Wer steckt hinter dieser Seite?");
@@ -731,7 +777,7 @@ describe("Sprachwahl", () => {
     const restore = blockStorage(window);
     await click(languageButton(container, "en", "foot"));
     restore();
-    expect(element(container, "h1").textContent).toBe("Ask me anything you want to know.");
+    expect(element(container, "h1").textContent).toBe("Hi, I am Max Beispiel.");
     expect(document.documentElement.lang).toBe("en");
     expect(storage.length).toBe(0);
   });
@@ -743,7 +789,7 @@ describe("Datenschutz im Prototyp", () => {
     const xhrSpy = spyOn(XMLHttpRequest.prototype, "open");
     const container = await renderApp();
 
-    await askChip(container, "Wer steckt hinter dieser Seite?");
+    await askQuestion(container, "Wer steckt hinter dieser Seite?");
     await wait();
     await click(element(lastReply(container), ".cite"));
     await click(buttonByText(element(container, ".pn"), "Nächste Quelle"));
@@ -773,7 +819,7 @@ describe("Datenschutz im Prototyp", () => {
 
   test("eine noch laufende Demo-Anfrage wird beim Verlassen der Seite verworfen", async () => {
     const container = await renderApp("normal", 50);
-    await askChip(container, "Wie kann ich Kontakt aufnehmen?");
+    await askQuestion(container, "Wie kann ich Kontakt aufnehmen?");
     const mounted = root;
     root = null;
     await act(async () => mounted?.unmount());

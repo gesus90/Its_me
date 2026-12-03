@@ -20,7 +20,7 @@ describe("Laden der Lebenslaufdaten", () => {
   test("ohne CV_FILE gilt die fiktive Vorlage", async () => {
     for (const env of [{}, { CV_FILE: "" }, { CV_FILE: "   " }]) {
       const result = await loadCv(env);
-      expect(result).toMatchObject({ ok: true, source: { kind: "template", reason: "nicht-gesetzt" }, cv: { profile: { displayName: "Alex Beispiel" } } });
+      expect(result).toMatchObject({ ok: true, source: { kind: "template", reason: "nicht-gesetzt" }, cv: { profile: { displayName: "Max Beispiel" } } });
     }
   });
 

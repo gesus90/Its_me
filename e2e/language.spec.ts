@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { DOCK_WIDTH, expect, expectNoHorizontalOverflow, openStartPage, tabTo, test } from "./fixtures";
+import { DOCK_WIDTH, expect, expectNoHorizontalOverflow, expectTitleBreaksBeforeName, openStartPage, tabTo, test, titleLayout } from "./fixtures";
 
 // Language selection on the built and prerendered site, with one Playwright project per target size. The expected texts
 // are written out here instead of being imported, so that the tests check the delivered page independently of the code.
@@ -12,13 +12,13 @@ const TEXTS = {
   de: {
     name: "Deutsch",
     group: "Sprache",
-    title: "Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)",
-    description: "Persönliche Website mit einem Chat als Startseite. Profil, Projekte, Erfahrungen und Kontakt stehen auf einer Seite – als Testvorschau mit Beispieldaten.",
-    heading: "Frag mich, was du wissen möchtest.",
+    title: "Its me! – Max Beispiel: Chat, Profil, Projekte und Erfahrungen (Testvorschau)",
+    description: "Persönliche Website von Max Beispiel: Chat als Startseite, dazu Profil, Projekte, Erfahrungen und Kontakt auf einer Seite – als Testvorschau mit Beispieldaten.",
+    heading: "Hallo, ich bin Max Beispiel.",
     navigation: "Hauptnavigation",
     nav: ["Chat", "Profil", "Projekte", "Erfahrungen", "Kontakt"],
-    pills: ["Antworten nur aus freigegebenen Quellen", "Demo · Beispieldaten"],
-    examples: ["Wer steckt hinter dieser Seite?", "Welche Projekte kann ich mir ansehen?", "Wie kann ich Kontakt aufnehmen?"],
+    pills: ["Antworten nur aus freigegebenen Quellen", "Beispieldaten"],
+    lead: "Frag mich nach meiner Erfahrung, meinen Projekten und meinen Fähigkeiten.",
     privacy: "Kein Tracking. Der Chatverlauf wird nicht gespeichert.",
     legal: ["Impressum", "Datenschutz"],
     field: "Frage stellen",
@@ -27,13 +27,13 @@ const TEXTS = {
   en: {
     name: "English",
     group: "Language",
-    title: "Its me! – Chat, profile, projects and experience (test preview)",
-    description: "Personal website with a chat as its start page. Profile, projects, experience and contact are on one page – as a test preview with sample data.",
-    heading: "Ask me anything you want to know.",
+    title: "Its me! – Max Beispiel: chat, profile, projects and experience (test preview)",
+    description: "Personal website of Max Beispiel: a chat as its start page, plus profile, projects, experience and contact on one page – as a test preview with sample data.",
+    heading: "Hi, I am Max Beispiel.",
     navigation: "Main navigation",
     nav: ["Chat", "Profile", "Projects", "Experience", "Contact"],
-    pills: ["Answers only from approved sources", "Demo · Sample data"],
-    examples: ["Who is behind this site?", "Which projects can I look at?", "How can I get in touch?"],
+    pills: ["Answers only from approved sources", "Sample data"],
+    lead: "Ask me about my experience, my projects and my skills.",
     privacy: "No tracking. The chat history is not saved.",
     legal: ["Legal notice", "Privacy"],
     field: "Ask a question",
@@ -53,6 +53,12 @@ function visibleSwitch(page: Page): Locator {
   return page.locator(".lang").filter({ visible: true });
 }
 
+/** Asks a question through the input field; the start page has no sample question cards. */
+async function askQuestion(page: Page, question: string) {
+  await page.getByRole("textbox", { name: TEXTS.de.field }).fill(question);
+  await page.getByRole("button", { name: "Frage senden" }).click();
+}
+
 function languageButton(page: Page, language: Language): Locator {
   return page.getByRole("button", { name: TEXTS[language].name, exact: true });
 }
@@ -66,7 +72,9 @@ async function expectLanguage(page: Page, language: Language) {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(texts.heading);
   await expect(page.getByRole("navigation", { name: texts.navigation }).getByRole("button")).toHaveText([...texts.nav]);
   await expect(page.locator(".hero .pill")).toHaveText([...texts.pills]);
-  await expect(page.locator(".hero .chip .q")).toHaveText([...texts.examples]);
+  await expect(page.locator(".hero h1 .spec")).toHaveText("Max Beispiel");
+  await expect(page.locator(".hero .lead")).toHaveText(texts.lead);
+  await expect(page.locator(".chip")).toHaveCount(0);
   await expect(page.locator(".privacy")).toHaveText(texts.privacy);
   await expect(page.locator(".legal a")).toHaveText([...texts.legal]);
   await expect(page.getByRole("textbox", { name: texts.field })).toBeVisible();
@@ -222,7 +230,7 @@ test.describe("Sprachwechsel", () => {
   test("übersetzt auch Chatverlauf, Bereiche und Lebenslauf und lässt die Adresse unverändert", async ({ page, baseURL }) => {
     await openStartPage(page);
     const historyLength = await page.evaluate(() => history.length);
-    await page.locator(".chip", { hasText: "Wer steckt hinter dieser Seite?" }).click();
+    await askQuestion(page, "Wer steckt hinter dieser Seite?");
     const reply = page.locator("article.a").last();
     await expect(reply).toHaveClass(/\banswer\b/);
 
@@ -341,7 +349,7 @@ test.describe("Darstellung des Umschalters", () => {
 
   test("steht bei geöffneter Quellenansicht über dem Chat, nicht über dem Panel", async ({ page }) => {
     await openStartPage(page);
-    await page.locator(".chip", { hasText: "Wer steckt hinter dieser Seite?" }).click();
+    await askQuestion(page, "Wer steckt hinter dieser Seite?");
     await page.locator("article.a").last().getByRole("button", { name: "Quelle 1: Its me!" }).click();
     const panel = page.locator("aside.pn");
     await expect(panel).toBeVisible();
@@ -365,7 +373,7 @@ test.describe("Darstellung des Umschalters", () => {
 
 test.describe("Textlängen", () => {
   for (const language of ["de", "en"] as const) {
-    test(`${language === "de" ? "Deutsch" : "Englisch"}: Navigation, Pillen, Beispielfragen, Umschalter und Fußzeile brechen nicht um und werden nicht abgeschnitten`, async ({ page }) => {
+    test(`${language === "de" ? "Deutsch" : "Englisch"}: Navigation, Pillen, Titelblock, Umschalter und Fußzeile brechen nicht falsch um und werden nicht abgeschnitten`, async ({ page }) => {
       await openStartPage(page);
       if (language === "en") await languageButton(page, "en").click();
       await expectLanguage(page, language);
@@ -384,7 +392,8 @@ test.describe("Textlängen", () => {
           return middles.length;
         };
         // Elements inside a hidden switch or view have no boxes and are skipped.
-        const selectors = [".nav button", ".hero .pill", ".hero .chip .cat", ".privacy", ".legal a", ".lang button"];
+        // The name in the title stays in one piece; title and subtitle themselves may wrap.
+        const selectors = [".nav button", ".hero .pill", ".hero h1 .name", ".privacy", ".legal a", ".lang button"];
         const wrapped: string[] = [];
         const clipped: string[] = [];
         for (const selector of selectors) {
@@ -393,7 +402,7 @@ test.describe("Textlängen", () => {
             if (lineCount(element) !== 1) wrapped.push(`${selector}: ${element.textContent}`);
           }
         }
-        for (const element of Array.from(document.querySelectorAll<HTMLElement>(".nav ul, .hero .pill, .hero .chip, .hero .chip .q, .legal, .lang button"))) {
+        for (const element of Array.from(document.querySelectorAll<HTMLElement>(".nav ul, .hero .pill, .hero h1, .hero .lead, .legal, .lang button"))) {
           if (element.getClientRects().length === 0) continue;
           if (element.scrollWidth > element.clientWidth + 0.5) clipped.push(element.className || element.tagName);
         }
@@ -412,12 +421,49 @@ test.describe("Textlängen", () => {
       for (const label of TEXTS[language].nav) {
         await expect(page.getByRole("navigation").getByRole("button", { name: label, exact: true })).toBeInViewport({ ratio: 1 });
       }
+      // The title breaks only before the name, never inside it.
+      expectTitleBreaksBeforeName(await titleLayout(page));
       await expectNoHorizontalOverflow(page);
     });
   }
 });
 
 test.describe("200 % Zoom", () => {
+  test("der Titelblock bleibt in beiden Sprachen lesbar und vollständig, nichts wird abgeschnitten", async ({ page }) => {
+    const viewport = page.viewportSize();
+    if (viewport === null) throw new Error("Die Ansichtsgröße fehlt.");
+    await page.setViewportSize({ width: Math.round(viewport.width / 2), height: Math.round(viewport.height / 2) });
+    await openStartPage(page);
+    await page.evaluate(() => document.fonts.ready);
+
+    for (const language of ["de", "en"] as const) {
+      if (language === "en") await languageButton(page, "en").click();
+      await expect(page.locator(".hero h1")).toHaveText(TEXTS[language].heading);
+      expectTitleBreaksBeforeName(await titleLayout(page));
+      const block = await page.evaluate(() => {
+        const column = document.querySelector(".scroll .col")?.getBoundingClientRect();
+        if (column === undefined) throw new Error("Die Spalte fehlt.");
+        return Array.from(document.querySelectorAll<HTMLElement>(".hero .pill, .hero h1, .hero .lead"), (element) => {
+          const box = element.getBoundingClientRect();
+          return {
+            element: element.className || element.tagName,
+            inside: box.left >= column.left - 0.5 && box.right <= column.right + 0.5,
+            clipped: element.scrollWidth > element.clientWidth + 0.5,
+            hidden: getComputedStyle(element).visibility !== "visible" || box.height === 0,
+          };
+        });
+      });
+      for (const part of block) expect(part).toEqual({ element: part.element, inside: true, clipped: false, hidden: false });
+      // The title block can be read completely by scrolling the view; the font size stays the same.
+      for (const selector of [".hero .pill", ".hero h1", ".hero .lead"]) {
+        const target = page.locator(selector).first();
+        await target.scrollIntoViewIfNeeded();
+        await expect(target).toBeInViewport();
+      }
+      await expectNoHorizontalOverflow(page);
+    }
+  });
+
   test("der Umschalter bleibt erreichbar und bedienbar, die Fußzeile darf umbrechen", async ({ page }) => {
     const viewport = page.viewportSize();
     if (viewport === null) throw new Error("Die Ansichtsgröße fehlt.");

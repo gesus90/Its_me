@@ -65,3 +65,61 @@ export async function tabTo(page: Page, isTarget: () => boolean, key: "Tab" | "S
   }
   throw new Error(`Ziel nach ${limit} Tab-Schritten nicht erreicht.`);
 }
+
+/**
+ * Layout of the start page title around the name: line height, top edge and width of the title, position of the unit
+ * of name and full stop (`.name`), its number of boxes, the width the unit and the whole title would need on one line,
+ * and whether the title overflows its box. `null` for the neutral title without a name. With `name`, the name in the
+ * title is replaced first.
+ */
+export function titleLayout(page: Page, name?: string) {
+  return page.evaluate((replacement) => {
+    const title = document.querySelector<HTMLElement>(".hero h1");
+    if (title === null) throw new Error("Der Titel fehlt.");
+    const unit = title.querySelector<HTMLElement>(".name");
+    if (unit === null) return null;
+    const spec = unit.querySelector(".spec");
+    if (replacement !== undefined && spec !== null) spec.textContent = replacement;
+    const style = getComputedStyle(title);
+    const box = title.getBoundingClientRect();
+    // Widths on a single line: inline content wider than its line is start-aligned, so scrollWidth covers all of it.
+    unit.style.whiteSpace = "nowrap";
+    const natural = unit.scrollWidth;
+    unit.style.whiteSpace = "";
+    title.style.whiteSpace = "nowrap";
+    const full = title.scrollWidth;
+    title.style.whiteSpace = "";
+    const { left, right, top, bottom } = unit.getBoundingClientRect();
+    return {
+      lineHeight: parseFloat(style.lineHeight),
+      title: { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width },
+      name: { left, right, top, bottom, height: bottom - top },
+      boxes: unit.getClientRects().length,
+      // Below 560px app width the name always starts a line of its own (DESIGN.md, section 4, start view).
+      ownLine: getComputedStyle(unit).display === "block",
+      natural,
+      full,
+      clipped: title.scrollWidth > title.clientWidth + 0.5,
+      ellipsis: getComputedStyle(unit).textOverflow === "ellipsis" || style.textOverflow === "ellipsis",
+    };
+  }, name);
+}
+
+/**
+ * Checks the line breaking of the title: name and full stop never break apart; a title too long for one line, and on the
+ * smartphone every title, breaks before the name; only a name wider than the column runs over several lines. Nothing is
+ * clipped or shortened.
+ */
+export function expectTitleBreaksBeforeName(layout: Awaited<ReturnType<typeof titleLayout>>) {
+  if (layout === null) throw new Error("Der Titel nennt keinen Namen.");
+  const { lineHeight, title, name, natural, full } = layout;
+  expect(layout.boxes).toBe(1);
+  expect(layout.clipped).toBe(false);
+  expect(layout.ellipsis).toBe(false);
+  expect(name.left).toBeGreaterThanOrEqual(title.left - 0.5);
+  expect(name.right).toBeLessThanOrEqual(title.right + 0.5);
+  if (natural <= title.width + 0.5) expect(name.height).toBeCloseTo(lineHeight, 0);
+  else expect(name.height).toBeGreaterThanOrEqual(2 * lineHeight - 1);
+  if (layout.ownLine || full > title.width + 0.5) expect(name.top).toBeGreaterThanOrEqual(title.top + lineHeight - 1);
+  else expect(name.top).toBeCloseTo(title.top, 0);
+}
