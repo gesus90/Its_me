@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BUILD_CASES, INTERNAL_NAME, isBuildCase } from "./buildCases";
+import { BUILD_CASES, INTERNAL_NAME, isBuildCase, PROFILE_FIELDS, PROFILE_RECORDS } from "./buildCases";
 import { portraitPng } from "./portraitImage";
 
 // Builds the site like `bun run build`, but into a temporary directory outside the working tree, with the CV file and
@@ -24,7 +24,9 @@ let cvFile = "";
 if (cv !== null) {
   cvFile = join(dir, "cv.jsonl");
   const profile = { type: "profile", id: "profil", name: INTERNAL_NAME, displayName: cv.displayName, publish: { displayName: cv.publish }, title: "Fiktives Profil", summary: "Fiktiv: nur für die Browsertests." };
-  writeFileSync(cvFile, JSON.stringify(profile) + "\n");
+  // With profile content the file also approves fields and records for the profile, and leaves others unapproved.
+  const lines = cv.profile ? [{ ...profile, ...PROFILE_FIELDS, publish: { ...profile.publish, ...PROFILE_FIELDS.publish } }, ...PROFILE_RECORDS] : [profile];
+  writeFileSync(cvFile, lines.map((line) => JSON.stringify(line)).join("\n") + "\n");
 }
 // The build reads the portrait from this directory instead of the local assets/, which stays out of the tests.
 const assets = join(dir, "assets");

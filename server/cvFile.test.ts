@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CV_TEMPLATE_PATH, MAX_CV_BYTES, loadCv } from "./cvFile";
+import { PROFILE_WITHOUT_EXTRAS, profilePublish } from "./cvFixtures.test";
 
 // Fictional files in a dedicated temporary directory outside the working tree.
 const DIR = mkdtempSync(join(tmpdir(), "its-me-cv-"));
@@ -36,7 +37,7 @@ describe("Laden der Lebenslaufdaten", () => {
       ok: true,
       source: { kind: "local" },
       cv: {
-        profile: { id: "profil", line: 1, name: "Kim Muster", displayName: "Kim Muster", publish: { displayName: true, chat: false }, title: "Testprofil", location: null, summary: "Fiktiv" },
+        profile: { id: "profil", line: 1, name: "Kim Muster", displayName: "Kim Muster", publish: profilePublish({ displayName: true }), title: "Testprofil", location: null, summary: "Fiktiv", ...PROFILE_WITHOUT_EXTRAS },
         stations: [],
         skills: [],
         projects: [],

@@ -3,16 +3,17 @@ import { renderToString } from "react-dom/server";
 import { App } from "./App";
 import { DEFAULT_LANGUAGE, LANGUAGES, languageBootScript, type Language } from "./language";
 import { PORTRAIT_ATTRIBUTE } from "./portrait";
+import { parsePublicProfile, PROFILE_ATTRIBUTE, type PublicProfile } from "./profile";
 import { documentText, START_NAME_ATTRIBUTES, type StartName } from "./startName";
 
 const ROOT = '<div id="root"></div>';
 const INLINE_FONT = /url\((["']?)data:font\/woff2;base64,([A-Za-z0-9+/=]+)\1\)/g;
 
 /** The start page in one language, with the same tree as in `src/main.tsx`. */
-function renderApp(language: Language, startName: StartName, portrait: string | null): string {
+function renderApp(language: Language, startName: StartName, portrait: string | null, profile: PublicProfile | null): string {
   return renderToString(
     <StrictMode>
-      <App demoMode="normal" language={language} startName={startName} portrait={portrait} />
+      <App demoMode="normal" language={language} startName={startName} portrait={portrait} profile={profile} />
     </StrictMode>,
   );
 }
@@ -33,6 +34,11 @@ function portraitAttribute(portrait: string | null): string {
   return portrait === null ? "" : ` ${PORTRAIT_ATTRIBUTE}="${escapeHtml(portrait)}"`;
 }
 
+/** Attribute of the root element with the public profile as JSON, which `readProfile` reads back; none for the sample profile. */
+function profileAttribute(profile: PublicProfile | null): string {
+  return profile === null ? "" : ` ${PROFILE_ATTRIBUTE}="${escapeHtml(JSON.stringify(profile))}"`;
+}
+
 /**
  * Inserts the prerendered start page into the empty root element of an HTML document so that React can hydrate it in
  * the browser without a mismatch.
@@ -49,17 +55,22 @@ function portraitAttribute(portrait: string | null): string {
  * `portrait` is the address of the portrait copied from `assets/` into the build (`portraitAddress`), or `null`. With an
  * address the image block is part of the markup in every language and the root element carries the address; without
  * one, neither appears and the HTML is the same as before there was a portrait.
+ *
+ * `profile` is the public profile of a CV file of your own (`server/profilePage.ts`), or `null` for the sample profile.
+ * It passes through `parsePublicProfile` as in the browser, is part of the markup of the "Profil" view in every language
+ * and, as JSON, of the root element, from which React reads it back. It contains only what is approved for the profile.
  */
-export function renderStaticPage(template: string, startName: StartName, portrait: string | null = null): string {
+export function renderStaticPage(template: string, startName: StartName, portrait: string | null = null, profile: unknown = null): string {
   const parts = template.split(ROOT);
   if (parts.length !== 2) {
     throw new Error("Das HTML-Dokument braucht genau einen leeren Startpunkt.");
   }
+  const data = profile === null ? null : parsePublicProfile(profile);
   const others = LANGUAGES.filter((language) => language !== DEFAULT_LANGUAGE)
-    .map((language) => `<template data-language="${language}">${renderApp(language, startName, portrait)}</template>`)
+    .map((language) => `<template data-language="${language}">${renderApp(language, startName, portrait, data)}</template>`)
     .join("");
   const documents = { de: documentText("de", startName), en: documentText("en", startName) };
-  const root = `<div id="root"${startNameAttributes(startName)}${portraitAttribute(portrait)}>${renderApp(DEFAULT_LANGUAGE, startName, portrait)}</div>`;
+  const root = `<div id="root"${startNameAttributes(startName)}${portraitAttribute(portrait)}${profileAttribute(data)}>${renderApp(DEFAULT_LANGUAGE, startName, portrait, data)}</div>`;
   const page = parts.join(`${root}${others}<script>${languageBootScript(documents)}</script>`);
   const { title, description } = documents[DEFAULT_LANGUAGE];
   // Replacement functions instead of strings: a name may contain "$&" or "$1", which a replacement string would expand.

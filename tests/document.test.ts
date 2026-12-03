@@ -307,6 +307,51 @@ test("ein Bild aus assets steht vorgerendert zwischen Untertitel und Eingabefeld
   }
 });
 
+/** Fictional public profile of a file of your own, with a character that the HTML attribute has to escape. */
+const OWN_PROFILE = {
+  role: "Projektleitung \"Software\" & Betrieb",
+  facts: { role: "Projektleitung \"Software\" & Betrieb" },
+  strengths: [{ title: "Teams führen", evidence: { title: "Musterwerk AG", chat: true } }],
+  samples: [{ title: "Umzug <Rechenzentrum>", summary: "Ohne Ausfall", role: "Leitung", chat: true }],
+};
+
+test("das öffentliche Profil steht vorgerendert in beiden Sprachen und als JSON am Wurzelelement, für das Beispielprofil gar nicht", async () => {
+  const page = renderStaticPage(await template(), APPROVED, null, { ...OWN_PROFILE, name: "GEHEIM-NAME", samples: [...OWN_PROFILE.samples, { title: "ohne Kurztext" }] });
+  const attribute = /<div id="root"[^>]* data-profile="([^"]*)">/.exec(page)?.[1] ?? "";
+  // The build passes the profile through the same reader as the browser: unknown keys and incomplete entries are gone.
+  const data: unknown = JSON.parse(attribute.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"));
+  expect(data).toEqual(OWN_PROFILE);
+  expect(page).not.toContain("GEHEIM");
+  const root = page.slice(page.indexOf('<div id="root"'), page.indexOf("<template"));
+  const german = page.slice(page.indexOf('<template data-language="de">'), page.indexOf("</template>"));
+  expect(plainText(root)).toContain("Target role Projektleitung \"Software\" & Betrieb");
+  expect(plainText(german)).toContain("Zielrolle Projektleitung \"Software\" & Betrieb");
+  expect(german).toContain("<b>Umzug &lt;Rechenzentrum&gt;</b>");
+  expect(plainText(german)).toContain("Meine Rolle Leitung");
+  expect(plainText(root)).toContain("How was this project built?");
+
+  for (const name of [EXAMPLE_START_NAME, APPROVED, NEUTRAL]) expect(renderStaticPage(await template(), name)).not.toContain("data-profile");
+});
+
+test("React übernimmt das öffentliche Profil aus dem HTML ohne Abweichung", async () => {
+  preferLocales("de-DE");
+  loadBuiltPage(renderStaticPage(await template(), NEUTRAL, null, OWN_PROFILE));
+  const prerendered = element(document, "#root > .app");
+  const errors = spyOn(console, "error");
+  const { mountStartPage } = await act(async () => import("../src/main"));
+  await act(async () => mountStartPage());
+  expect(errors).not.toHaveBeenCalled();
+  errors.mockRestore();
+  expect(element(document, "#root > .app") === prerendered).toBe(true);
+  await click(buttonByText(element(document, "nav"), "Profil"));
+  const profile = visibleView(document);
+  expect(element(profile, "h1").textContent).toBe("Profil");
+  expect(element(profile, ".profile-role").textContent).toBe('Projektleitung "Software" & Betrieb');
+  await click(element(profile, ".work-ask"));
+  expect(element<HTMLInputElement>(document, ".cm input").value).toBe("Wie wurde das Projekt „Umzug <Rechenzentrum>“ umgesetzt?");
+  expect(document.querySelector(".u")).toBeNull();
+});
+
 test("ohne leeren Startpunkt bricht das Vorrendern ab", () => {
   expect(() => renderStaticPage("<body></body>", EXAMPLE_START_NAME)).toThrow("Das HTML-Dokument braucht genau einen leeren Startpunkt.");
   expect(() => renderStaticPage('<div id="root"></div><div id="root"></div>', EXAMPLE_START_NAME)).toThrow("genau einen leeren Startpunkt");

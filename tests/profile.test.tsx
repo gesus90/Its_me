@@ -6,7 +6,7 @@ import { Journey, activeIndex, progressColor, stationLabel, stationYears, LAPSE_
 import { ProfileView } from "../src/components/ProfileView";
 import { EXAMPLE_NAME } from "../src/demoData";
 import type { Language } from "../src/language";
-import { FACT_IDS, MAX_SAMPLES, MAX_STRENGTHS, orderStations, profileFor, sampleProfile, yearOf, type JourneyStation, type ProfileContent } from "../src/profile";
+import { EMPTY_PROFILE, FACT_IDS, MAX_SAMPLES, MAX_STRENGTHS, orderStations, parsePublicProfile, PROFILE_ATTRIBUTE, profileFor, readProfile, sampleProfile, sourceHost, yearOf, type JourneyStation, type ProfileContent, type PublicProfile } from "../src/profile";
 import { EXAMPLE_START_NAME, type StartName } from "../src/startName";
 import { LanguageContext, UI_TEXTS } from "../src/texts";
 import { buttonByText, click, element, registerDom, typeInto, unregisterDom, visibleView, wait } from "./dom";
@@ -35,9 +35,9 @@ async function render(node: ReactNode, language: Language = "de") {
   return { container, rerender: show };
 }
 
-async function renderApp(startName: StartName = EXAMPLE_START_NAME, replyDelayMs = 0) {
+async function renderApp(startName: StartName = EXAMPLE_START_NAME, replyDelayMs = 0, profile: PublicProfile | null = null) {
   const { App } = await import("../src/App");
-  return (await render(<App demoMode="normal" language="de" startName={startName} replyDelayMs={replyDelayMs} />)).container;
+  return (await render(<App demoMode="normal" language="de" startName={startName} profile={profile} replyDelayMs={replyDelayMs} />)).container;
 }
 
 /** Fictional stations: one with an image, one in a single year without image and skills, one ongoing with an image. */
@@ -54,6 +54,26 @@ const PROFILE: ProfileContent = {
   strengths: [],
   samples: [],
   stations: [],
+};
+
+/**
+ * Fictional public profile of a CV file of your own, as the build delivers it: evidence and a work sample approved for
+ * the chat, evidence and a work sample without that approval, and a work sample without any details.
+ */
+const OWN: PublicProfile = {
+  role: "Projektleitung",
+  location: "Musterstadt",
+  summary: "Fiktiv: Leitung von Softwareprojekten.",
+  facts: { role: "Projektleitung", languages: "Deutsch" },
+  strengths: [
+    { title: "Teams führen", text: "Acht Personen.", evidence: { title: "Musterwerk AG", chat: true } },
+    { title: "Planung", evidence: { title: "Umzug", chat: false } },
+    { title: "Prüfung" },
+  ],
+  samples: [
+    { title: "Umzug", summary: "Rechenzentrum", year: 2023, role: "Projektleitung", contribution: "Plan aufgestellt.", result: "Kein Ausfall.", source: "https://example.org/umzug", chat: true },
+    { title: "Werkzeug", summary: "Planung", contribution: "Gebaut.", chat: false },
+  ],
 };
 
 function stationsOf(container: ParentNode) {
@@ -111,8 +131,8 @@ describe("Profildaten", () => {
   test("das Beispielprofil hat in beiden Sprachen dieselben Einträge, Arten und Zeiten, nur die Texte unterscheiden sich", () => {
     const shape = (profile: ProfileContent) => ({
       facts: Object.keys(profile.facts),
-      strengths: profile.strengths.map((strength) => [strength.id, strength.evidence]),
-      samples: profile.samples.map((sample) => [sample.id, sample.title]),
+      strengths: profile.strengths.map((strength) => [strength.evidence?.title, strength.evidence?.chat]),
+      samples: profile.samples.map((sample) => [sample.title, sample.year, sample.chat, Object.keys(sample)]),
       stations: profile.stations.map((station) => [station.id, station.kind, station.from, station.to, station.skills.length, station.image]),
     });
     expect(shape(sampleProfile("en"))).toEqual(shape(sampleProfile("de")));
@@ -126,10 +146,55 @@ describe("Profildaten", () => {
     expect(orderStations(german.stations)).toEqual(german.stations);
   });
 
-  test("eine eigene Datei veröffentlicht bisher nur den freigegebenen Namen: Fakten, Belege und Reise entfallen", () => {
+  test("eine eigene Datei zeigt nur ihr öffentliches Profil, ohne Reise; ohne eigene Datei erscheint das Beispielprofil", () => {
     expect(profileFor("de", EXAMPLE_START_NAME)).toEqual(sampleProfile("de"));
+    // Even data handed in by mistake never replaces the marked sample profile.
+    expect(profileFor("de", EXAMPLE_START_NAME, OWN)).toEqual(sampleProfile("de"));
     expect(profileFor("en", { kind: "approved", displayName: "Anna Muster" })).toEqual({ ...PROFILE });
     expect(profileFor("de", { kind: "neutral" })).toEqual({ ...PROFILE, name: null });
+    expect(profileFor("de", { kind: "approved", displayName: "Anna Muster" }, OWN)).toEqual({ ...PROFILE, ...OWN });
+    expect(profileFor("en", { kind: "neutral" }, EMPTY_PROFILE)).toEqual({ ...PROFILE, name: null });
+  });
+
+  test("öffentliche Profildaten behalten nur bekannte, gültige Felder, höchstens drei Stärken und zwei Arbeitsproben", () => {
+    expect(parsePublicProfile(OWN)).toEqual(OWN);
+    expect(parsePublicProfile(JSON.parse(JSON.stringify(OWN)))).toEqual(OWN);
+    for (const broken of [null, "Profil", 3, [OWN], {}]) expect(parsePublicProfile(broken)).toEqual(EMPTY_PROFILE);
+    const parsed = parsePublicProfile({
+      role: "  ",
+      location: 7,
+      summary: "Text",
+      name: "GEHEIM-NAME",
+      facts: { role: "Rolle", available: "", workMode: ["GEHEIM"], languages: "Deutsch", salary: "GEHEIM" },
+      strengths: [{ title: "A", text: 1, evidence: { title: "" } }, { text: "ohne Titel" }, "GEHEIM", { title: "B", evidence: { title: "Beleg", chat: "ja" } }, { title: "C" }, { title: "D" }],
+      samples: [
+        { title: "Ohne Text" },
+        { title: "P", summary: "S", year: 2023.5, role: "", source: "javascript:alert(1)", chat: 1, id: "GEHEIM-ID" },
+        { title: "Q", summary: "S", year: 2020, source: "http://example.org/" },
+        { title: "R", summary: "S" },
+      ],
+    });
+    expect(parsed).toEqual({
+      summary: "Text",
+      facts: { role: "Rolle", languages: "Deutsch" },
+      strengths: [{ title: "A" }, { title: "B", evidence: { title: "Beleg", chat: false } }, { title: "C" }],
+      samples: [
+        { title: "P", summary: "S", chat: false },
+        { title: "Q", summary: "S", year: 2020, chat: false },
+      ],
+    });
+    expect(JSON.stringify(parsed)).not.toContain("GEHEIM");
+    expect([sourceHost("https://example.org/umzug"), sourceHost("kein Link")]).toEqual(["example.org", "kein Link"]);
+  });
+
+  test("das öffentliche Profil steht als JSON am Wurzelelement; fehlt es oder ist es kaputt, gilt keines", () => {
+    const root = document.createElement("div");
+    expect(readProfile(root)).toBeNull();
+    root.setAttribute(PROFILE_ATTRIBUTE, "{kaputt");
+    expect(readProfile(root)).toBeNull();
+    root.setAttribute(PROFILE_ATTRIBUTE, JSON.stringify(OWN));
+    expect(readProfile(root)).toEqual(OWN);
+    expect(PROFILE_ATTRIBUTE).toBe("data-profile");
   });
 
   test("die Reise folgt dem Beginn: Schule, dann Ausbildung oder Studium, dann alle weiteren Stationen", () => {
@@ -176,6 +241,9 @@ describe("Profildaten", () => {
       "Portrait of Anna Muster at the station Abitur",
     ]);
     expect([de.journey.since("2022"), en.journey.since("2022")]).toEqual(["seit 2022", "since 2022"]);
+    expect([de.profile.source("example.org"), en.profile.source("example.org")]).toEqual(["Quelle: example.org", "Source: example.org"]);
+    expect([de.profile.sampleAsk, en.profile.sampleAsk]).toEqual(["Wie wurde dieses Projekt umgesetzt?", "How was this project built?"]);
+    expect(Object.keys(en.profile.details)).toEqual(Object.keys(de.profile.details));
     // Both languages name the same fields and kinds.
     expect(Object.keys(en.profile.facts)).toEqual(Object.keys(de.profile.facts));
     expect(Object.keys(en.journey.kinds)).toEqual(Object.keys(de.journey.kinds));
@@ -222,7 +290,15 @@ describe("Hauptprofil", () => {
       ["Atlas", "Kartenwerkzeug · 2024"],
       ["Notizfluss", "Kommandozeile · 2023"],
     ]);
-    expect(element(container, ".work-ask").getAttribute("aria-label")).toBe("Atlas – Frage im Chat vorbereiten");
+    // Every work sample opens its details with role, contribution and result from its row, the summary of a <details>.
+    const atlas = element(container, ".work");
+    expect(element(atlas, "details > summary.work-row b").textContent).toBe("Atlas");
+    expect(element(atlas, "details").hasAttribute("open")).toBe(false);
+    expect(Array.from(atlas.querySelectorAll(".work-details dt"), (label) => label.textContent)).toEqual(["Meine Rolle", "Mein Beitrag", "Ergebnis"]);
+    expect(element(atlas, ".work-details dd").textContent).toBe("Projektleitung und Entwicklung");
+    expect(element(atlas, ".work-ask").textContent).toBe("Wie wurde dieses Projekt umgesetzt? → – Atlas");
+    // The sample profile names no external address.
+    expect(container.querySelector(".work-source")).toBeNull();
     // No cards: the profile uses neither the card classes of the other areas nor their surfaces.
     expect(container.querySelector(".sc, .sample, .note, .cards")).toBeNull();
     // Heading levels: name, the labels of strengths and work samples and the journey, then strengths and stations.
@@ -236,7 +312,7 @@ describe("Hauptprofil", () => {
       ...PROFILE,
       location: "Beispielstadt",
       facts: { languages: "Deutsch", role: "Projektleitung" },
-      strengths: [{ id: "s", title: "Ohne Beleg", text: "Text" }],
+      strengths: [{ title: "Ohne Beleg", text: "Text" }],
     };
     const { container, rerender } = await render(<ProfileView profile={partial} portrait={null} approvedName="Anna Muster" visible onPrefill={() => {}} />);
     expect(container.querySelector(".pill")).toBeNull();
@@ -249,11 +325,14 @@ describe("Hauptprofil", () => {
     const many: ProfileContent = {
       ...PROFILE,
       strengths: [],
-      samples: [1, 2, 3].map((number) => ({ id: `p${number}`, title: `Probe ${number}`, subtitle: "Untertitel" })),
+      samples: [1, 2, 3].map((number) => ({ title: `Probe ${number}`, summary: "Untertitel", chat: false })),
     };
     await rerender(<ProfileView profile={many} portrait={null} approvedName={null} visible onPrefill={() => {}} />);
     expect(container.querySelector(".profile-role, .facts, .strengths")).toBeNull();
     expect(Array.from(container.querySelectorAll(".work b"), (title) => title.textContent)).toEqual(["Probe 1", "Probe 2"]);
+    // Without year, details and chat approval a work sample is a plain row: no details, no empty block, no question.
+    expect(Array.from(container.querySelectorAll(".work-sub"), (subtitle) => subtitle.textContent)).toEqual(["Untertitel", "Untertitel"]);
+    expect(container.querySelector(".work details, .work-ask, .work-toggle")).toBeNull();
 
     await rerender(<ProfileView profile={{ ...PROFILE, name: null }} portrait={null} approvedName={null} visible onPrefill={() => {}} />);
     expect(element(container, "h1").textContent).toBe("Profil");
@@ -285,6 +364,64 @@ describe("Hauptprofil", () => {
       "How was the project “Notizfluss” built?",
       "Tell me more about your station “A levels (Abitur)”.",
     ]);
+  });
+});
+
+describe("Profil aus einer eigenen Datei", () => {
+  test("zeigt Zielrolle, Stärken mit Beleg und Arbeitsproben mit Rolle, Beitrag und Ergebnis ohne leere Blöcke", async () => {
+    const prefill = mock((question: string) => question);
+    const { container } = await render(<ProfileView profile={{ ...PROFILE, ...OWN }} portrait={null} approvedName="Anna Muster" visible onPrefill={prefill} />);
+    expect(container.querySelector(".pill, .journey")).toBeNull();
+    expect(element(container, ".profile-role").textContent).toBe("Projektleitung · Musterstadt");
+    expect(Array.from(container.querySelectorAll(".fact dt"), (label) => label.textContent)).toEqual(["Zielrolle", "Sprachen"]);
+    expect(Array.from(container.querySelectorAll(".proof-label"), (label) => label.textContent)).toEqual(["Drei Stärken, belegt", "Zwei Arbeitsproben"]);
+
+    // Strengths: text and evidence only where present; a question only for evidence approved for the chat.
+    const [lead, plan, check] = Array.from(container.querySelectorAll<HTMLElement>(".strength"));
+    expect(element(lead, ".evidence").textContent).toBe("Beleg: Musterwerk AG → – Frage im Chat vorbereiten");
+    expect(plan.querySelector("p, .evidence")).toBeNull();
+    expect(element(plan, ".evidence-text").className).toBe("evidence-text");
+    expect(element(plan, ".evidence-text").textContent).toBe("Beleg: Umzug");
+    expect(check.querySelector("p, .evidence, .evidence-text")).toBeNull();
+
+    // Work samples: details with role, contribution, result and source; the question only with the chat approval.
+    const [move, tool] = Array.from(container.querySelectorAll<HTMLElement>(".work"));
+    expect(element(move, ".work-sub").textContent).toBe("Rechenzentrum · 2023");
+    expect(Array.from(move.querySelectorAll(".work-details dt"), (label) => label.textContent)).toEqual(["Meine Rolle", "Mein Beitrag", "Ergebnis"]);
+    expect(Array.from(move.querySelectorAll(".work-details dd"), (value) => value.textContent)).toEqual(["Projektleitung", "Plan aufgestellt.", "Kein Ausfall."]);
+    const source = element<HTMLAnchorElement>(move, ".work-source");
+    expect([source.getAttribute("href"), source.target, source.rel, source.textContent]).toEqual(["https://example.org/umzug", "_blank", "noopener noreferrer", "Quelle: example.org ↗ (öffnet in einem neuen Tab)"]);
+    expect(element(tool, ".work-sub").textContent).toBe("Planung");
+    expect(Array.from(tool.querySelectorAll(".work-details dt"), (label) => label.textContent)).toEqual(["Mein Beitrag"]);
+    expect(tool.querySelector(".work-source, .work-ask")).toBeNull();
+
+    await click(element(container, ".evidence"));
+    await click(element(move, ".work-ask"));
+    expect(prefill.mock.calls.map(([question]) => question)).toEqual(["Wie zeigt sich „Teams führen“ bei Musterwerk AG?", "Wie wurde das Projekt „Umzug“ umgesetzt?"]);
+  });
+
+  test("eine Arbeitsprobe ohne Details, aber mit Chat-Freigabe bietet die Frage direkt unter ihrer Zeile an", async () => {
+    const profile: ProfileContent = { ...PROFILE, samples: [{ title: "Kurz", summary: "Nur Chat", chat: true }] };
+    const { container } = await render(<ProfileView profile={profile} portrait={null} approvedName={null} visible onPrefill={() => {}} />, "en");
+    const work = element(container, ".work");
+    expect(work.querySelector("details")).toBeNull();
+    expect(Array.from(work.children, (child) => child.className)).toEqual(["work-row", "work-ask"]);
+    expect(element(work, ".work-ask").textContent).toBe("How was this project built? → – Kurz");
+  });
+
+  test("in der Seite öffnet „Wie wurde dieses Projekt umgesetzt?“ den Chat mit editierbarer Frage, ohne zu senden", async () => {
+    const container = await renderApp({ kind: "approved", displayName: "Anna Muster" }, 0, OWN);
+    await click(buttonByText(element(container, "nav"), "Profil"));
+    const profile = visibleView(container);
+    expect(element(profile, "h1").textContent).toBe("Anna Muster");
+    expect(profile.textContent).not.toContain(EXAMPLE_NAME);
+    await click(element(profile, ".work-ask"));
+    expect(visibleView(container).getAttribute("data-view")).toBe("chat");
+    const input = element<HTMLInputElement>(container, ".cm input");
+    expect(input.value).toBe("Wie wurde das Projekt „Umzug“ umgesetzt?");
+    expect(document.activeElement === input).toBe(true);
+    await wait(30);
+    expect(container.querySelector(".u, article.a")).toBeNull();
   });
 });
 

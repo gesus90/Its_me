@@ -1,23 +1,24 @@
 import { describe, expect, test } from "bun:test";
 import type { Cv } from "./cv";
+import { PROFILE_WITHOUT_EXTRAS, PROJECT_WITHOUT_EXTRAS, SKILL_WITHOUT_EXTRAS, profilePublish, recordPublish } from "./cvFixtures.test";
 import { chatEntries, payloadFor, pointIdFor, sha256, sourceIdFor } from "./ragEntries";
 
 // Texts of the approved entries. All values are fictional; "GEHEIM" marks values that must never be embedded.
 const CV: Cv = {
-  profile: { id: "profil", line: 1, name: "Kim Muster GEHEIM-NAME", displayName: "Kim M.", publish: { displayName: true, chat: true }, title: "Projektleitung", location: "Musterstadt", summary: "Fiktives Profil." },
+  profile: { id: "profil", line: 1, name: "Kim Muster GEHEIM-NAME", displayName: "Kim M.", publish: profilePublish({ displayName: true, chat: true }), title: "Projektleitung", location: "Musterstadt", summary: "Fiktives Profil.", ...PROFILE_WITHOUT_EXTRAS },
   stations: [
-    { id: "station-a", line: 2, publish: { chat: true }, title: "Projektleitung", organization: "Musterwerk AG", location: "Musterstadt", from: "2020-02", to: null, description: "Fiktive Leitung." },
-    { id: "station-b", line: 3, publish: { chat: true }, title: "Ausbildung", organization: "Musterschule", location: null, from: "2016-08", to: "2019-07", description: "Fiktive Ausbildung." },
-    { id: "station-geheim", line: 4, publish: { chat: false }, title: "GEHEIM", organization: "GEHEIM", location: null, from: "2010-01", to: null, description: "GEHEIM" },
+    { id: "station-a", line: 2, publish: recordPublish(true), title: "Projektleitung", organization: "Musterwerk AG", location: "Musterstadt", from: "2020-02", to: null, description: "Fiktive Leitung." },
+    { id: "station-b", line: 3, publish: recordPublish(true), title: "Ausbildung", organization: "Musterschule", location: null, from: "2016-08", to: "2019-07", description: "Fiktive Ausbildung." },
+    { id: "station-geheim", line: 4, publish: recordPublish(false), title: "GEHEIM", organization: "GEHEIM", location: null, from: "2010-01", to: null, description: "GEHEIM" },
   ],
   skills: [
-    { id: "planung", line: 5, publish: { chat: true }, name: "Projektplanung", category: "Methoden" },
-    { id: "intern", line: 6, publish: { chat: false }, name: "GEHEIM-FÄHIGKEIT", category: null },
-    { id: "pruefung", line: 7, publish: { chat: true }, name: "Prüfung", category: null },
+    { id: "planung", line: 5, publish: recordPublish(true), name: "Projektplanung", category: "Methoden", ...SKILL_WITHOUT_EXTRAS },
+    { id: "intern", line: 6, publish: recordPublish(false), name: "GEHEIM-FÄHIGKEIT", category: null, ...SKILL_WITHOUT_EXTRAS },
+    { id: "pruefung", line: 7, publish: recordPublish(true), name: "Prüfung", category: null, ...SKILL_WITHOUT_EXTRAS },
   ],
   projects: [
-    { id: "umzug", line: 8, publish: { chat: true }, title: "Umzug", summary: "Fiktiver Umzug.", role: "Leitung", year: 2023, skills: ["planung", "intern"] },
-    { id: "klein", line: 9, publish: { chat: true }, title: "Kleinprojekt", summary: "Fiktiv.", role: null, year: null, skills: ["intern"] },
+    { id: "umzug", line: 8, publish: recordPublish(true), title: "Umzug", summary: "Fiktiver Umzug.", role: "Leitung", year: 2023, skills: ["planung", "intern"], ...PROJECT_WITHOUT_EXTRAS },
+    { id: "klein", line: 9, publish: recordPublish(true), title: "Kleinprojekt", summary: "Fiktiv.", role: null, year: null, skills: ["intern"], ...PROJECT_WITHOUT_EXTRAS },
   ],
   faq: [{ id: "faq-a", line: 10, publish: { chat: true }, question: "Wie groß waren deine Teams?", answer: "Fiktiv: bis zu zwölf Personen." }],
 };
@@ -53,13 +54,13 @@ describe("Einträge für den öffentlichen Chat", () => {
   });
 
   test("der Anzeigename erscheint nur mit Freigabe für die Startseite, der volle Name nie", () => {
-    for (const profile of [{ ...CV.profile, publish: { displayName: false, chat: true } }, { ...CV.profile, displayName: null }]) {
+    for (const profile of [{ ...CV.profile, publish: profilePublish({ chat: true }) }, { ...CV.profile, displayName: null }]) {
       const [entry] = chatEntries({ ...CV, profile }, "cv.jsonl", "modell");
       expect(entry.text).toBe("Profil: Projektleitung\nOrt: Musterstadt\nFiktives Profil.");
     }
     const withoutPlace = chatEntries({ ...CV, profile: { ...CV.profile, location: null } }, "cv.jsonl", "modell")[0];
     expect(withoutPlace.text).toBe("Profil: Projektleitung\nName: Kim M.\nFiktives Profil.");
-    const unapproved = chatEntries({ ...CV, profile: { ...CV.profile, publish: { displayName: true, chat: false } } }, "cv.jsonl", "modell");
+    const unapproved = chatEntries({ ...CV, profile: { ...CV.profile, publish: profilePublish({ displayName: true }) } }, "cv.jsonl", "modell");
     expect(unapproved.map((entry) => entry.type)).not.toContain("profile");
   });
 

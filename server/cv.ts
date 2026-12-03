@@ -15,14 +15,34 @@ export interface ChatPublish {
   chat: boolean;
 }
 
-/** Approvals of the profile. Without an explicit `true` a field stays internal. */
-export interface Publish extends ChatPublish {
+/**
+ * Fields of the profile record that the "Profil" view may show, each with an approval of its own in `publish` under the
+ * same name. The order is the order of the documentation.
+ */
+export const PROFILE_FIELDS = ["targetRole", "location", "summary", "availability", "workMode", "languages"] as const;
+export type ProfileField = (typeof PROFILE_FIELDS)[number];
+
+/**
+ * Approvals of the profile: the display name for the start page title, every field from `PROFILE_FIELDS` for the
+ * "Profil" view and the record for the public chat. Without an explicit `true` a field stays internal.
+ */
+export interface Publish extends ChatPublish, Record<ProfileField, boolean> {
   displayName: boolean;
 }
 
 /**
- * The single profile of the file. Only `displayName` can become public on the start page, and only with
- * `publish.displayName: true`. `line` is the line number in the file, used only in messages of the import.
+ * Approvals of a station, skill or project: `profile` for the "Profil" view and `chat` for the public chat, independent
+ * of each other. Without an explicit `true` the record stays internal.
+ */
+export interface RecordPublish extends ChatPublish {
+  profile: boolean;
+}
+
+/**
+ * The single profile of the file. Only approved fields can become public: `displayName` on the start page with
+ * `publish.displayName: true`, every field from `PROFILE_FIELDS` in the "Profil" view with its own approval. `strengths`
+ * and `workSamples` choose skills and projects for the view by their IDs, in this order. `line` is the line number in
+ * the file, used only in messages of the import.
  */
 export interface Profile {
   id: string;
@@ -31,15 +51,21 @@ export interface Profile {
   displayName: string | null;
   publish: Publish;
   title: string;
+  targetRole: string | null;
   location: string | null;
   summary: string;
+  availability: string | null;
+  workMode: string | null;
+  languages: string | null;
+  strengths: string[];
+  workSamples: string[];
 }
 
 /** Career station; without `to` it is ongoing. Months in the format `YYYY-MM`. */
 export interface Station {
   id: string;
   line: number;
-  publish: ChatPublish;
+  publish: RecordPublish;
   title: string;
   organization: string;
   location: string | null;
@@ -48,24 +74,36 @@ export interface Station {
   description: string;
 }
 
+/**
+ * Skill. As a strength in the profile, `summary` says briefly what it stands for and `evidence` lists the IDs of the
+ * projects and stations that demonstrate it; one project can demonstrate several strengths.
+ */
 export interface Skill {
   id: string;
   line: number;
-  publish: ChatPublish;
+  publish: RecordPublish;
   name: string;
   category: string | null;
+  summary: string | null;
+  evidence: string[];
 }
 
-/** Project; `skills` lists IDs of skills from the same file. */
+/**
+ * Project; `skills` lists IDs of skills from the same file. As a work sample, `role`, `contribution` and `result` name
+ * your own responsibility, what you did and what came of it; `sourceUrl` is a publishable https address about it.
+ */
 export interface Project {
   id: string;
   line: number;
-  publish: ChatPublish;
+  publish: RecordPublish;
   title: string;
   summary: string;
   role: string | null;
   year: number | null;
   skills: string[];
+  contribution: string | null;
+  result: string | null;
+  sourceUrl: string | null;
 }
 
 export interface Faq {
@@ -101,10 +139,13 @@ export type CvResult = { ok: true; cv: Cv } | { ok: false; problems: Problem[]; 
 /** Maximum number of reported errors, so that a completely wrong file does not flood the log. */
 export const MAX_PROBLEMS = 20;
 
-/** Maximum length of the display name. It is the only public value and sits on a single line of the title and the log. */
+/** Maximum length of the display name. It sits on a single line of the title and the log. */
 export const MAX_LINE_LENGTH = 80;
 
-type Kind = "id" | "text" | "line" | "month" | "year" | "skillIds" | "publish";
+/** Maximum length of a source address, so that a link stays a reference and not a container for content. */
+export const MAX_URL_LENGTH = 2000;
+
+type Kind = "id" | "text" | "line" | "month" | "year" | "ids" | "url" | "publish";
 type FieldSpec = { kind: Kind; required: boolean };
 
 const required = (kind: Kind): FieldSpec => ({ kind, required: true });
@@ -118,8 +159,14 @@ const SCHEMA: Record<RecordType, Record<string, FieldSpec>> = {
     displayName: optional("line"),
     publish: optional("publish"),
     title: required("text"),
+    targetRole: optional("text"),
     location: optional("text"),
     summary: required("text"),
+    availability: optional("text"),
+    workMode: optional("text"),
+    languages: optional("text"),
+    strengths: optional("ids"),
+    workSamples: optional("ids"),
   },
   station: {
     id: required("id"),
@@ -131,27 +178,48 @@ const SCHEMA: Record<RecordType, Record<string, FieldSpec>> = {
     description: required("text"),
     publish: optional("publish"),
   },
-  skill: { id: required("id"), name: required("text"), category: optional("text"), publish: optional("publish") },
+  skill: {
+    id: required("id"),
+    name: required("text"),
+    category: optional("text"),
+    summary: optional("text"),
+    evidence: optional("ids"),
+    publish: optional("publish"),
+  },
   project: {
     id: required("id"),
     title: required("text"),
     summary: required("text"),
     role: optional("text"),
     year: optional("year"),
-    skills: optional("skillIds"),
+    skills: optional("ids"),
+    contribution: optional("text"),
+    result: optional("text"),
+    sourceUrl: optional("url"),
     publish: optional("publish"),
   },
   faq: { id: required("id"), question: required("text"), answer: required("text"), publish: optional("publish") },
 };
 
-/** Approvals per type inside `publish`: the display name exists only in the profile, the chat approval in every type. */
+/**
+ * Approvals per type inside `publish`: the profile approves its display name and each of its profile fields, station,
+ * skill and project approve the whole record for the "Profil" view, and every type approves the record for the chat.
+ */
 const PUBLISH_KEYS: Record<RecordType, readonly string[]> = {
-  profile: ["displayName", "chat"],
-  station: ["chat"],
-  skill: ["chat"],
-  project: ["chat"],
+  profile: ["displayName", "chat", ...PROFILE_FIELDS],
+  station: ["chat", "profile"],
+  skill: ["chat", "profile"],
+  project: ["chat", "profile"],
   faq: ["chat"],
 };
+
+/** Lists of IDs and the types their entries must refer to, with the message for a reference that leads nowhere. */
+const REFERENCES: { type: RecordType; field: string; targets: readonly RecordType[]; message: string; unique: boolean }[] = [
+  { type: "project", field: "skills", targets: ["skill"], message: "verweist auf keine Fähigkeit in dieser Datei.", unique: false },
+  { type: "profile", field: "strengths", targets: ["skill"], message: "verweist auf keine Fähigkeit in dieser Datei.", unique: true },
+  { type: "profile", field: "workSamples", targets: ["project"], message: "verweist auf kein Projekt in dieser Datei.", unique: true },
+  { type: "skill", field: "evidence", targets: ["project", "station"], message: "verweist auf kein Projekt und keine Station in dieser Datei.", unique: true },
+];
 
 const MESSAGES: Record<Kind, string> = {
   id: "muss eine ID aus Kleinbuchstaben, Ziffern und einzelnen Bindestrichen sein.",
@@ -159,7 +227,8 @@ const MESSAGES: Record<Kind, string> = {
   line: `muss ein nicht leerer, einzeiliger Text mit höchstens ${MAX_LINE_LENGTH} Zeichen sein.`,
   month: "muss ein Monat im Format JJJJ-MM sein.",
   year: "muss eine ganze Jahreszahl von 1900 bis 2100 sein.",
-  skillIds: "muss eine Liste von IDs sein.",
+  ids: "muss eine Liste von IDs sein.",
+  url: `muss eine https-Adresse ohne Zugangsdaten und Leerzeichen mit höchstens ${MAX_URL_LENGTH} Zeichen sein.`,
   publish: "muss ein Objekt sein, zum Beispiel {\"chat\": true}.",
 };
 
@@ -310,12 +379,15 @@ function checkValue(value: unknown, kind: Kind, line: number, field: string, pro
     case "year":
       if (!Number.isInteger(value) || (value as number) < 1900 || (value as number) > 2100) problems.push({ line, field, message: MESSAGES.year });
       return;
-    case "skillIds":
+    case "ids":
       if (!Array.isArray(value)) {
-        problems.push({ line, field, message: MESSAGES.skillIds });
+        problems.push({ line, field, message: MESSAGES.ids });
         return;
       }
       value.forEach((entry, index) => checkValue(entry, "id", line, `${field}[${index}]`, problems, type));
+      return;
+    case "url":
+      if (!isSourceUrl(value)) problems.push({ line, field, message: MESSAGES.url });
       return;
     case "publish":
       checkPublish(value, line, field, problems, PUBLISH_KEYS[type]);
@@ -339,18 +411,27 @@ function unknownField(line: number, key: string, where: string, parent?: string)
   return { line, field: parent === undefined ? key : `${parent}.${key}`, message: `ist kein bekanntes Feld ${where}.` };
 }
 
-/** Exactly one profile, and every skill of a project exists as a `skill` record in the file. */
+/**
+ * Exactly one profile, and every ID in a list refers to a record of the expected type in the same file: skills of a
+ * project and strengths of the profile to skills, work samples to projects, evidence of a skill to projects or stations.
+ * Strengths, work samples and evidence name every record only once.
+ */
 function checkReferences(records: Parsed[], profileLine: number | null, problems: Problem[]): void {
   if (profileLine === null) {
     problems.push({ line: null, field: null, message: "enthält kein Profil. Genau ein Datensatz muss den Typ „profile“ haben." });
   }
-  const skills = new Set(records.filter((record) => record.type === "skill").map((record) => record.fields.id));
+  const types = new Map(records.map((record) => [record.fields.id as string, record.type]));
   for (const record of records) {
-    if (record.type !== "project") continue;
-    const refs = (record.fields.skills ?? []) as string[];
-    refs.forEach((ref, index) => {
-      if (!skills.has(ref)) problems.push({ line: record.line, field: `skills[${index}]`, message: "verweist auf keine Fähigkeit in dieser Datei." });
-    });
+    for (const { type, field, targets, message, unique } of REFERENCES) {
+      if (record.type !== type) continue;
+      const seen = new Set<string>();
+      ((record.fields[field] ?? []) as string[]).forEach((ref, index) => {
+        const target = types.get(ref);
+        if (target === undefined || !targets.includes(target)) problems.push({ line: record.line, field: `${field}[${index}]`, message });
+        else if (unique && seen.has(ref)) problems.push({ line: record.line, field: `${field}[${index}]`, message: "kommt in dieser Liste schon vor." });
+        seen.add(ref);
+      });
+    }
   }
 }
 
@@ -364,15 +445,25 @@ function build(records: Parsed[]): Cv {
       line: profile.line,
       name: text(profile.name),
       displayName: optionalText(profile.displayName),
-      publish: { displayName: approved(profile.publish, "displayName"), chat: approved(profile.publish, "chat") },
+      publish: {
+        displayName: approved(profile.publish, "displayName"),
+        chat: approved(profile.publish, "chat"),
+        ...(Object.fromEntries(PROFILE_FIELDS.map((field) => [field, approved(profile.publish, field)])) as Record<ProfileField, boolean>),
+      },
       title: text(profile.title),
+      targetRole: optionalText(profile.targetRole),
       location: optionalText(profile.location),
       summary: text(profile.summary),
+      availability: optionalText(profile.availability),
+      workMode: optionalText(profile.workMode),
+      languages: optionalText(profile.languages),
+      strengths: ids(profile.strengths),
+      workSamples: ids(profile.workSamples),
     },
     stations: of("station").map((fields) => ({
       id: fields.id as string,
       line: fields.line,
-      publish: { chat: approved(fields.publish, "chat") },
+      publish: recordPublish(fields.publish),
       title: text(fields.title),
       organization: text(fields.organization),
       location: optionalText(fields.location),
@@ -383,19 +474,24 @@ function build(records: Parsed[]): Cv {
     skills: of("skill").map((fields) => ({
       id: fields.id as string,
       line: fields.line,
-      publish: { chat: approved(fields.publish, "chat") },
+      publish: recordPublish(fields.publish),
       name: text(fields.name),
       category: optionalText(fields.category),
+      summary: optionalText(fields.summary),
+      evidence: ids(fields.evidence),
     })),
     projects: of("project").map((fields) => ({
       id: fields.id as string,
       line: fields.line,
-      publish: { chat: approved(fields.publish, "chat") },
+      publish: recordPublish(fields.publish),
       title: text(fields.title),
       summary: text(fields.summary),
       role: optionalText(fields.role),
       year: (fields.year as number | undefined) ?? null,
-      skills: (fields.skills as string[] | undefined) ?? [],
+      skills: ids(fields.skills),
+      contribution: optionalText(fields.contribution),
+      result: optionalText(fields.result),
+      sourceUrl: optionalText(fields.sourceUrl),
     })),
     faq: of("faq").map((fields) => ({
       id: fields.id as string,
@@ -410,6 +506,24 @@ function build(records: Parsed[]): Cv {
 /** An approval counts only as an explicit `true`; a missing `publish` object or a missing key approves nothing. */
 function approved(publish: unknown, key: string): boolean {
   return isFields(publish) && publish[key] === true;
+}
+
+function recordPublish(publish: unknown): RecordPublish {
+  return { chat: approved(publish, "chat"), profile: approved(publish, "profile") };
+}
+
+function ids(value: unknown): string[] {
+  return (value as string[] | undefined) ?? [];
+}
+
+/**
+ * A publishable source address: https only, without user name or password, without whitespace or control characters
+ * and at most `MAX_URL_LENGTH` characters long, so that the link names a public page and carries no access data.
+ */
+function isSourceUrl(value: unknown): boolean {
+  if (typeof value !== "string" || value.length > MAX_URL_LENGTH || /\s/.test(value) || CONTROL.test(value)) return false;
+  const url = URL.parse(value);
+  return url !== null && url.protocol === "https:" && url.username === "" && url.password === "";
 }
 
 function text(value: unknown): string {

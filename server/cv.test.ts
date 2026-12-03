@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { MAX_PROBLEMS, RECORD_TYPES, formatProblem, parseCv, type CvResult, type Problem } from "./cv";
+import { MAX_PROBLEMS, MAX_URL_LENGTH, PROFILE_FIELDS, RECORD_TYPES, formatProblem, parseCv, type CvResult, type Problem } from "./cv";
 import { CV_TEMPLATE_PATH } from "./cvFile";
+import { PROFILE_WITHOUT_EXTRAS, PROJECT_WITHOUT_EXTRAS, SKILL_WITHOUT_EXTRAS, profilePublish, recordPublish } from "./cvFixtures.test";
 
 // All values are fictional. Values marked "GEHEIM" stand for content that must not appear in any message.
 type Line = Record<string, unknown>;
@@ -45,14 +46,15 @@ describe("Gültige Lebenslaufdaten", () => {
           line: 1,
           name: "Kim Muster GEHEIM-NAME",
           displayName: "Kim Muster",
-          publish: { displayName: true, chat: false },
+          publish: profilePublish({ displayName: true }),
           title: "Testprofil GEHEIM-TITEL",
           location: "Teststadt GEHEIM-ORT",
           summary: "Fiktive Zusammenfassung GEHEIM-TEXT",
+          ...PROFILE_WITHOUT_EXTRAS,
         },
-        stations: [{ id: "station-a", line: 2, publish: { chat: false }, title: "Rolle", organization: "Test AG GEHEIM-FIRMA", location: null, from: "2020-01", to: "2021-12", description: "Beschreibung" }],
-        skills: [{ id: "skill-a", line: 3, publish: { chat: false }, name: "Fähigkeit A", category: "Kategorie" }],
-        projects: [{ id: "projekt-a", line: 4, publish: { chat: false }, title: "Projekt", summary: "Zusammenfassung", role: "Rolle", year: 2024, skills: ["skill-a"] }],
+        stations: [{ id: "station-a", line: 2, publish: recordPublish(false), title: "Rolle", organization: "Test AG GEHEIM-FIRMA", location: null, from: "2020-01", to: "2021-12", description: "Beschreibung" }],
+        skills: [{ id: "skill-a", line: 3, publish: recordPublish(false), name: "Fähigkeit A", category: "Kategorie", ...SKILL_WITHOUT_EXTRAS }],
+        projects: [{ id: "projekt-a", line: 4, publish: recordPublish(false), title: "Projekt", summary: "Zusammenfassung", role: "Rolle", year: 2024, skills: ["skill-a"], ...PROJECT_WITHOUT_EXTRAS }],
         faq: [{ id: "faq-a", line: 5, publish: { chat: false }, question: "Frage?", answer: "Antwort GEHEIM-ANTWORT" }],
       },
     });
@@ -61,7 +63,7 @@ describe("Gültige Lebenslaufdaten", () => {
   test("optionale Felder dürfen fehlen, Texte werden an den Rändern gekürzt", () => {
     const profile = { type: "profile", id: "p", name: "  Kim  ", title: "Titel", summary: "Text" };
     const result = parseCv(jsonl(profile, { type: "station", id: "s", title: "Rolle", organization: "Org", location: "Ort", from: "2023-05", description: "Text" }, { type: "skill", id: "k", name: "Name" }, { type: "project", id: "x", title: "T", summary: "S" }));
-    expect(result.ok && result.cv.profile).toEqual({ id: "p", line: 1, name: "Kim", displayName: null, publish: { displayName: false, chat: false }, title: "Titel", location: null, summary: "Text" });
+    expect(result.ok && result.cv.profile).toEqual({ id: "p", line: 1, name: "Kim", displayName: null, publish: profilePublish(), title: "Titel", location: null, summary: "Text", ...PROFILE_WITHOUT_EXTRAS });
     expect(result.ok && result.cv.stations[0]).toMatchObject({ location: "Ort", to: null });
     expect(result.ok && result.cv.skills[0].category).toBeNull();
     expect(result.ok && result.cv.projects[0]).toMatchObject({ role: null, year: null, skills: [] });
@@ -91,6 +93,58 @@ describe("Gültige Lebenslaufdaten", () => {
     }
   });
 
+  test("liest Zielrolle, Profilfelder, Stärken, Arbeitsproben und Belege mit ihren eigenen Freigaben", () => {
+    const result = parseCv(
+      jsonl(
+        {
+          ...PROFILE,
+          targetRole: " Projektleitung ",
+          availability: "ab sofort",
+          workMode: "Hybrid",
+          languages: "Deutsch, Englisch",
+          strengths: ["skill-a"],
+          workSamples: ["projekt-a"],
+          publish: { displayName: true, targetRole: true, summary: true, languages: false },
+        },
+        { ...STATION, publish: { profile: true } },
+        { ...SKILL, summary: " Stärke mit Beleg ", evidence: ["projekt-a", "station-a"], publish: { profile: true, chat: false } },
+        { ...PROJECT, contribution: "Beitrag", result: "Ergebnis", sourceUrl: "https://example.org/projekt-a?teil=1#kopf", publish: { profile: true, chat: true } },
+      ),
+    );
+    if (!result.ok) throw new Error(result.problems.map(formatProblem).join("\n"));
+    const { profile, stations, skills, projects } = result.cv;
+    expect(profile).toMatchObject({ targetRole: "Projektleitung", availability: "ab sofort", workMode: "Hybrid", languages: "Deutsch, Englisch", strengths: ["skill-a"], workSamples: ["projekt-a"] });
+    expect(profile.publish).toEqual({ displayName: true, chat: false, targetRole: true, location: false, summary: true, availability: false, workMode: false, languages: false });
+    expect(stations[0].publish).toEqual({ chat: false, profile: true });
+    expect(skills[0]).toMatchObject({ summary: "Stärke mit Beleg", evidence: ["projekt-a", "station-a"], publish: { chat: false, profile: true } });
+    expect(projects[0]).toMatchObject({ contribution: "Beitrag", result: "Ergebnis", sourceUrl: "https://example.org/projekt-a?teil=1#kopf", publish: { chat: true, profile: true } });
+  });
+
+  test("nur publish.profile: true gibt Station, Fähigkeit und Projekt für das Profil frei, unabhängig von der Chat-Freigabe", () => {
+    for (const [publish, approved] of [[undefined, false], [{}, false], [{ profile: false }, false], [{ chat: true }, false], [{ profile: true }, true]] as const) {
+      const result = parseCv(jsonl(PROFILE, { ...STATION, publish }, { ...SKILL, publish }, { ...PROJECT, publish }));
+      if (!result.ok) throw new Error(result.problems.map(formatProblem).join("\n"));
+      const { stations, skills, projects } = result.cv;
+      expect({ publish, approved: [stations[0], skills[0], projects[0]].map((record) => record.publish.profile) }).toEqual({ publish, approved: Array(3).fill(approved) });
+    }
+  });
+
+  test("jedes Profilfeld braucht seine eigene Freigabe; sie gibt weder den Anzeigenamen noch den Chat frei", () => {
+    for (const field of PROFILE_FIELDS) {
+      const result = parseCv(jsonl({ ...PROFILE, publish: { [field]: true } }));
+      if (!result.ok) throw new Error(result.problems.map(formatProblem).join("\n"));
+      const { publish } = result.cv.profile;
+      expect({ field, approved: PROFILE_FIELDS.filter((name) => publish[name]), displayName: publish.displayName, chat: publish.chat }).toEqual({ field, approved: [field], displayName: false, chat: false });
+    }
+  });
+
+  test("ältere Dateien ohne die neuen Felder bleiben gültig, auch mit einer doppelt genannten Fähigkeit im Projekt", () => {
+    const result = parseCv(jsonl(PROFILE, STATION, SKILL, { ...PROJECT, skills: ["skill-a", "skill-a"] }, FAQ));
+    expect(result.ok && result.cv.profile).toMatchObject({ targetRole: null, strengths: [], workSamples: [] });
+    expect(result.ok && result.cv.skills[0]).toMatchObject({ summary: null, evidence: [], publish: { chat: false, profile: false } });
+    expect(result.ok && result.cv.projects[0]).toMatchObject({ contribution: null, result: null, sourceUrl: null });
+  });
+
   test("jeder Datensatz kennt seine Zeile in der Datei, auch nach Leerzeilen", () => {
     const result = parseCv(new TextEncoder().encode([JSON.stringify(PROFILE), "", JSON.stringify(SKILL), JSON.stringify(FAQ)].join("\n")));
     expect(result.ok && [result.cv.profile.line, result.cv.skills[0].line, result.cv.faq[0].line]).toEqual([1, 3, 4]);
@@ -111,6 +165,19 @@ describe("Gültige Lebenslaufdaten", () => {
     // The template approves nothing for the public chat, so even a copy in the data directory adds no entry by itself.
     const records = [result.cv.profile, ...result.cv.stations, ...result.cv.skills, ...result.cv.projects, ...result.cv.faq];
     expect(records.filter((record) => record.publish.chat)).toEqual([]);
+    // It shows the whole relationship of the profile, but approves nothing for it either, so a copy publishes nothing.
+    const { profile, skills, projects, stations } = result.cv;
+    expect(PROFILE_FIELDS.filter((field) => profile[field] === null)).toEqual([]);
+    expect(PROFILE_FIELDS.filter((field) => profile.publish[field])).toEqual([]);
+    expect([...stations, ...skills, ...projects].filter((record) => record.publish.profile)).toEqual([]);
+    expect(profile.strengths).toEqual(skills.map((skill) => skill.id));
+    expect(profile.workSamples).toEqual(projects.map((project) => project.id));
+    expect(skills.every((skill) => skill.summary !== null && skill.evidence.length > 0)).toBe(true);
+    // One project demonstrates several strengths, and a station demonstrates one as well.
+    expect(skills.filter((skill) => skill.evidence.includes(projects[0].id))).toHaveLength(2);
+    expect(skills.some((skill) => skill.evidence.includes(stations[0].id))).toBe(true);
+    expect(projects[0]).toMatchObject({ role: "Entwicklung", sourceUrl: "https://example.org/beispielprojekt-web" });
+    expect(projects.every((project) => project.contribution !== null && project.result !== null)).toBe(true);
   });
 });
 
@@ -165,6 +232,28 @@ describe("Ungültige Lebenslaufdaten", () => {
     ["mit Freigabe als Text", { ...PROFILE, id: "zwei", publish: { displayName: "ja" } }, "Zeile 2, Feld „publish.displayName“: muss true oder false sein."],
     ["mit unbekannter Freigabe", { ...PROFILE, id: "zwei", publish: { name: true } }, "Zeile 2, Feld „publish.name“: ist kein bekanntes Feld in „publish“."],
     ["mit unbekannter Freigabe, deren Name Inhalt tragen könnte", { ...PROFILE, id: "zwei", publish: { "GEHEIM Name": true } }, "Zeile 2, Feld „publish“: enthält ein unbekanntes Feld in „publish“."],
+    ["mit Zielrolle als Zahl", { ...PROFILE, id: "zwei", targetRole: 3 }, "Zeile 2, Feld „targetRole“: muss ein nicht leerer Text sein."],
+    ["mit leerer Verfügbarkeit", { ...PROFILE, id: "zwei", availability: " " }, "Zeile 2, Feld „availability“: muss ein nicht leerer Text sein."],
+    ["mit Stärken als Text", { ...PROFILE, id: "zwei", strengths: "skill-a" }, "Zeile 2, Feld „strengths“: muss eine Liste von IDs sein."],
+    ["mit ungültiger ID einer Arbeitsprobe", { ...PROFILE, id: "zwei", workSamples: ["GEHEIM ID"] }, "Zeile 2, Feld „workSamples[0]“: muss eine ID aus Kleinbuchstaben, Ziffern und einzelnen Bindestrichen sein."],
+    ["mit Belegen als Objekt", { ...SKILL, evidence: { id: "GEHEIM" } }, "Zeile 2, Feld „evidence“: muss eine Liste von IDs sein."],
+    ["mit leerem Text einer Stärke", { ...SKILL, summary: "" }, "Zeile 2, Feld „summary“: muss ein nicht leerer Text sein."],
+    ["mit leerem Beitrag", { ...PROJECT, contribution: " " }, "Zeile 2, Feld „contribution“: muss ein nicht leerer Text sein."],
+    ["mit Ergebnis als Liste", { ...PROJECT, result: ["GEHEIM"] }, "Zeile 2, Feld „result“: muss ein nicht leerer Text sein."],
+    ["mit Quelle über http", { ...PROJECT, sourceUrl: "http://example.org/GEHEIM" }, "Zeile 2, Feld „sourceUrl“: muss eine https-Adresse ohne Zugangsdaten und Leerzeichen mit höchstens 2000 Zeichen sein."],
+    ["mit Quelle als javascript-Adresse", { ...PROJECT, sourceUrl: "javascript:alert('GEHEIM')" }, "Zeile 2, Feld „sourceUrl“: muss eine https-Adresse ohne Zugangsdaten und Leerzeichen mit höchstens 2000 Zeichen sein."],
+    ["mit Quelle mit Benutzername", { ...PROJECT, sourceUrl: "https://GEHEIM@example.org/" }, "Zeile 2, Feld „sourceUrl“: muss eine https-Adresse ohne Zugangsdaten und Leerzeichen mit höchstens 2000 Zeichen sein."],
+    ["mit Quelle mit Passwort", { ...PROJECT, sourceUrl: "https://:GEHEIM@example.org/" }, "Zeile 2, Feld „sourceUrl“: muss eine https-Adresse ohne Zugangsdaten und Leerzeichen mit höchstens 2000 Zeichen sein."],
+    ["mit Quelle mit Leerzeichen", { ...PROJECT, sourceUrl: "https://example.org/GEHEIM text" }, "Zeile 2, Feld „sourceUrl“: muss eine https-Adresse ohne Zugangsdaten und Leerzeichen mit höchstens 2000 Zeichen sein."],
+    ["mit Quelle mit Steuerzeichen", { ...PROJECT, sourceUrl: "https://example.org/GEHEIM\u0001" }, "Zeile 2, Feld „sourceUrl“: muss eine https-Adresse ohne Zugangsdaten und Leerzeichen mit höchstens 2000 Zeichen sein."],
+    ["mit zu langer Quelle", { ...PROJECT, sourceUrl: `https://example.org/${"GEHEIM".repeat(400)}` }, "Zeile 2, Feld „sourceUrl“: muss eine https-Adresse ohne Zugangsdaten und Leerzeichen mit höchstens 2000 Zeichen sein."],
+    ["mit Quelle ohne Adresse", { ...PROJECT, sourceUrl: "GEHEIM-QUELLE" }, "Zeile 2, Feld „sourceUrl“: muss eine https-Adresse ohne Zugangsdaten und Leerzeichen mit höchstens 2000 Zeichen sein."],
+    ["mit Quelle als Zahl", { ...PROJECT, sourceUrl: 42 }, "Zeile 2, Feld „sourceUrl“: muss eine https-Adresse ohne Zugangsdaten und Leerzeichen mit höchstens 2000 Zeichen sein."],
+    ["mit Profil-Freigabe als Text", { ...PROJECT, publish: { profile: "ja" } }, "Zeile 2, Feld „publish.profile“: muss true oder false sein."],
+    ["mit Profil-Freigabe in einer FAQ", { ...FAQ, publish: { profile: true } }, "Zeile 2, Feld „publish.profile“: ist kein bekanntes Feld in „publish“."],
+    ["mit Profil-Freigabe im Profil statt Freigaben je Feld", { ...PROFILE, id: "zwei", publish: { profile: true } }, "Zeile 2, Feld „publish.profile“: ist kein bekanntes Feld in „publish“."],
+    ["mit Freigabe eines Profilfelds außerhalb des Profils", { ...SKILL, publish: { summary: true } }, "Zeile 2, Feld „publish.summary“: ist kein bekanntes Feld in „publish“."],
+    ["mit Freigabe eines Profilfelds als Text", { ...PROFILE, id: "zwei", publish: { targetRole: "ja" } }, "Zeile 2, Feld „publish.targetRole“: muss true oder false sein."],
   ])("erkennt eine Zeile %s", (_name, line, message) => {
     const result = parseCv(jsonl(PROFILE, line as Line | string, SKILL));
     expect(messages(result)).toEqual([message]);
@@ -188,6 +277,38 @@ describe("Ungültige Lebenslaufdaten", () => {
     expect(messages(parseCv(jsonl(SKILL, FAQ)))).toEqual(["Datei: enthält kein Profil. Genau ein Datensatz muss den Typ „profile“ haben."]);
     expect(messages(parseCv(new Uint8Array()))).toEqual(["Datei: enthält kein Profil. Genau ein Datensatz muss den Typ „profile“ haben."]);
     expect(messages(parseCv(jsonl(PROFILE, { ...PROJECT, skills: ["skill-a", "fehlt"] }, SKILL)))).toEqual(["Zeile 2, Feld „skills[1]“: verweist auf keine Fähigkeit in dieser Datei."]);
+  });
+
+  test("Stärken verweisen auf Fähigkeiten, Arbeitsproben auf Projekte und Belege auf Projekte oder Stationen, jede nur einmal", () => {
+    const result = parseCv(
+      jsonl(
+        { ...PROFILE, strengths: ["skill-a", "projekt-a", "skill-a", "fehlt"], workSamples: ["projekt-a", "skill-a", "projekt-a"] },
+        STATION,
+        { ...SKILL, evidence: ["projekt-a", "station-a", "faq-a", "fehlt", "station-a"] },
+        PROJECT,
+        FAQ,
+      ),
+    );
+    expect(messages(result)).toEqual([
+      "Zeile 1, Feld „strengths[1]“: verweist auf keine Fähigkeit in dieser Datei.",
+      "Zeile 1, Feld „strengths[2]“: kommt in dieser Liste schon vor.",
+      "Zeile 1, Feld „strengths[3]“: verweist auf keine Fähigkeit in dieser Datei.",
+      "Zeile 1, Feld „workSamples[1]“: verweist auf kein Projekt in dieser Datei.",
+      "Zeile 1, Feld „workSamples[2]“: kommt in dieser Liste schon vor.",
+      "Zeile 3, Feld „evidence[2]“: verweist auf kein Projekt und keine Station in dieser Datei.",
+      "Zeile 3, Feld „evidence[3]“: verweist auf kein Projekt und keine Station in dieser Datei.",
+      "Zeile 3, Feld „evidence[4]“: kommt in dieser Liste schon vor.",
+    ]);
+    // One project can be a work sample and demonstrate several strengths at once.
+    const shared = parseCv(jsonl({ ...PROFILE, strengths: ["skill-a", "skill-b"], workSamples: ["projekt-a"] }, SKILL, { ...SKILL, id: "skill-b", evidence: ["projekt-a"] }, { ...PROJECT }, { ...SKILL, id: "skill-c", evidence: ["projekt-a"] }));
+    expect(shared.ok).toBe(true);
+  });
+
+  test("eine Quelle mit genau 2000 Zeichen ist erlaubt", () => {
+    const address = `https://example.org/${"a".repeat(MAX_URL_LENGTH - 20)}`;
+    expect(address).toHaveLength(MAX_URL_LENGTH);
+    const result = parseCv(jsonl(PROFILE, SKILL, { ...PROJECT, sourceUrl: address }));
+    expect(result.ok && result.cv.projects[0].sourceUrl).toBe(address);
   });
 
   test("prüft Querbezüge erst, wenn alle Zeilen gültig sind", () => {

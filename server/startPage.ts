@@ -1,5 +1,6 @@
 import type { Environment } from "./config";
 import { cvFailureLines, loadCv, type CvLoad } from "./cvFile";
+import { publicProfile, type PublicProfile } from "./profilePage";
 
 /** Fictional name from the template. The start page shows it, marked as sample data, as long as there is no file of your own. */
 export const EXAMPLE_DISPLAY_NAME = "Max Beispiel";
@@ -12,13 +13,16 @@ export const EXAMPLE_DISPLAY_NAME = "Max Beispiel";
  */
 export type StartPageName = { kind: "example"; displayName: string } | { kind: "approved"; displayName: string } | { kind: "neutral" };
 
-/** Result for the build: the name, or the message why your own file was not taken over. */
-export type StartPageNameResult = { ok: true; name: StartPageName } | { ok: false; message: string };
+/**
+ * Result for the build: the name for the title, the public profile of your own file (`null` for the template, whose
+ * fictional sample profile the site shows instead), or the message why your own file was not taken over.
+ */
+export type StartPageResult = { ok: true; name: StartPageName; profile: PublicProfile | null } | { ok: false; message: string };
 
 /**
- * The only public value from the CV data: the name for the title of the start page. From your own file it comes only
- * with `publish.displayName: true` and a display name; otherwise the title stays neutral, so that a real page never
- * appears with the fictional name. Name, stations, skills, projects and FAQ stay internal.
+ * The name for the title of the start page. From your own file it comes only with `publish.displayName: true` and a
+ * display name; otherwise the title stays neutral, so that a real page never appears with the fictional name. The full
+ * name stays internal.
  */
 export function startPageName(load: Extract<CvLoad, { ok: true }>): StartPageName {
   if (load.source.kind === "template") return { kind: "example", displayName: EXAMPLE_DISPLAY_NAME };
@@ -34,14 +38,23 @@ export function describeStartPageName(name: StartPageName): string {
 }
 
 /**
- * Name for the delivered HTML. The build (`scripts/prerender.mjs`) calls this on the server and writes only the result
- * into `dist/index.html`; the CV file itself never reaches the build. `CV_FILE` comes from the server configuration as
- * for the backend start. Without it the example name applies without reading the template, so the static build does
- * not need the template, which deployments do not receive (`.vercelignore`). An invalid file of your own stops the
- * build with the same messages as the backend start instead of delivering a page with a wrong name.
+ * The profile for the "Profil" view: only the fields and records of your own file approved for the profile
+ * (`publicProfile`). The template yields `null`, because the site then shows its marked fictional sample profile.
  */
-export async function loadStartPageName(env: Environment = process.env, templatePath?: string): Promise<StartPageNameResult> {
-  if ((env.CV_FILE?.trim() ?? "") === "") return { ok: true, name: { kind: "example", displayName: EXAMPLE_DISPLAY_NAME } };
+export function startPageProfile(load: Extract<CvLoad, { ok: true }>): PublicProfile | null {
+  return load.source.kind === "template" ? null : publicProfile(load.cv);
+}
+
+/**
+ * Name and profile for the delivered HTML. The build (`scripts/prerender.mjs`) calls this on the server and writes only
+ * the result into `dist/index.html`; the CV file itself never reaches the build. `CV_FILE` comes from the server
+ * configuration as for the backend start. Without it the example name and the sample profile apply without reading the
+ * template, so the static build does not need the template, which deployments do not receive (`.vercelignore`). An
+ * invalid file of your own stops the build with the same messages as the backend start instead of delivering a page
+ * with wrong data.
+ */
+export async function loadStartPage(env: Environment = process.env, templatePath?: string): Promise<StartPageResult> {
+  if ((env.CV_FILE?.trim() ?? "") === "") return { ok: true, name: { kind: "example", displayName: EXAMPLE_DISPLAY_NAME }, profile: null };
   const load = await loadCv(env, templatePath);
-  return load.ok ? { ok: true, name: startPageName(load) } : { ok: false, message: cvFailureLines(load).join("\n") };
+  return load.ok ? { ok: true, name: startPageName(load), profile: startPageProfile(load) } : { ok: false, message: cvFailureLines(load).join("\n") };
 }

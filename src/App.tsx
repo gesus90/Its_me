@@ -11,7 +11,7 @@ import { SectionView } from "./components/SectionView";
 import { SourcePanel } from "./components/SourcePanel";
 import { NAV_ITEMS, SECTIONS, type ViewId } from "./demoData";
 import { browserStorage, storeLanguage, type Language } from "./language";
-import { profileFor } from "./profile";
+import { profileFor, type PublicProfile } from "./profile";
 import { documentText, type StartName } from "./startName";
 import { LanguageContext, UI_TEXTS } from "./texts";
 
@@ -33,6 +33,12 @@ export interface AppProps {
    * prerendered markup (`readPortrait`); without an image, and on the development server, there is none.
    */
   portrait?: string | null;
+  /**
+   * Public profile of a CV file of your own for the "Profil" view. In the build it comes from the backend and is part of
+   * the prerendered markup (`readProfile`); without a file of your own, and on the development server, there is none and
+   * the view shows the marked sample profile.
+   */
+  profile?: PublicProfile | null;
   /** Simulated demo response time in milliseconds. */
   replyDelayMs?: number;
 }
@@ -61,7 +67,7 @@ function scrollToLatestQuestion(element: HTMLElement) {
   element.scrollTop = latest === null ? 0 : latest.offsetTop - 12;
 }
 
-export function App({ demoMode, language: initial, startName, portrait = null, replyDelayMs = 900 }: AppProps) {
+export function App({ demoMode, language: initial, startName, portrait = null, profile = null, replyDelayMs = 900 }: AppProps) {
   const [language, setLanguage] = useState<Language>(initial);
   // Confirms a manual switch to screen readers; empty on load, so nothing is announced then.
   const [announcement, setAnnouncement] = useState("");
@@ -195,7 +201,7 @@ export function App({ demoMode, language: initial, startName, portrait = null, r
                         <ExperienceView busy={pending !== undefined} onAsk={ask} />
                       ) : item.id === "profil" ? (
                         <ProfileView
-                          profile={profileFor(language, startName)}
+                          profile={profileFor(language, startName, profile)}
                           portrait={portrait}
                           approvedName={startName.kind === "approved" ? startName.displayName : null}
                           visible={view === "profil"}

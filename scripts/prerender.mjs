@@ -1,4 +1,5 @@
-import { describeStartPageName, loadStartPageName } from "../server/startPage.ts";
+import { describePublicProfile } from "../server/profilePage.ts";
+import { describeStartPageName, loadStartPage } from "../server/startPage.ts";
 import { checkPortrait, PORTRAIT_FILES, portraitAddress } from "../src/portrait.ts";
 import { linkFontFiles, renderStaticPage } from "../src/staticPage.tsx";
 
@@ -8,11 +9,13 @@ import { linkFontFiles, renderStaticPage } from "../src/staticPage.tsx";
 const DIR = process.argv[2] ?? "dist";
 const ASSETS = process.argv[3] ?? "assets";
 
-// The name for the start page title comes from the backend: the approved display name from the CV file in CV_FILE,
-// the example name without a file of your own, or the neutral title. Only this value reaches the HTML, never the file.
-const startName = await loadStartPageName();
-if (!startName.ok) throw new Error(`Der Name für den Titel der Startseite fehlt. ${startName.message}`);
-console.log(`Vorrendern: Titel der Startseite: ${describeStartPageName(startName.name)}.`);
+// Name for the start page title and profile come from the backend: the approved display name from the CV file in
+// CV_FILE, the example name without a file of your own, or the neutral title, and only the fields and records of your
+// own file approved for the profile. Only these values reach the HTML, never the file.
+const startPage = await loadStartPage();
+if (!startPage.ok) throw new Error(`Name und Profil der Startseite fehlen. ${startPage.message}`);
+console.log(`Vorrendern: Titel der Startseite: ${describeStartPageName(startPage.name)}.`);
+console.log(`Vorrendern: Profil: ${describePublicProfile(startPage.profile)}.`);
 
 // The portrait between subtitle and input field: the first file from PORTRAIT_FILES in the assets directory. It is
 // copied unchanged under a name with a content hash; without a file the start page has no image block. A file that does
@@ -34,7 +37,7 @@ for (const { name, type } of PORTRAIT_FILES) {
 if (portrait === null) console.log(`Vorrendern: Bild der Startseite: keines, ${ASSETS}/ enthält weder ${PORTRAIT_FILES.map((file) => file.name).join(" noch ")}.`);
 
 const page = Bun.file(`${DIR}/index.html`);
-await Bun.write(page, renderStaticPage(await page.text(), startName.name, portrait));
+await Bun.write(page, renderStaticPage(await page.text(), startPage.name, portrait, startPage.profile));
 
 // Bun emits the fonts requested via preload as separate files but additionally inlines them in the stylesheet as
 // data: URLs. The stylesheet should reference the files so that each font is loaded only once.

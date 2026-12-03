@@ -166,8 +166,9 @@ describe("Typografie", () => {
     const mono = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
       .filter((match) => match[2].includes("var(--font-mono)"))
       .map((match) => match[1].replace(/\/\*[\s\S]*?\*\//g, "").trim());
-    // In the profile: role and location, labels of facts and proof, numbers, evidence, subtitles of work samples, the label
-    // and the meta line of the journey, the labels and the skills of the stations.
+    // In the profile: role and location, labels of facts and proof, numbers, evidence, subtitles, detail labels, source
+    // link and chat entry of work samples, the label and the meta line of the journey, the labels and the skills of the
+    // stations.
     expect(mono).toEqual([
       ".lang button",
       ".pill",
@@ -181,6 +182,8 @@ describe("Typografie", () => {
       ".strength-number",
       ".evidence,\n.evidence-text",
       ".work-sub",
+      ".work-details dt",
+      ".work-source,\n.work-ask",
       ".journey-eyebrow",
       ".journey-meta",
       ".station-kind",

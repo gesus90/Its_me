@@ -85,7 +85,15 @@ export interface ProfileTexts {
   evidence: (project: string) => string;
   evidenceQuestion: (strength: string, project: string) => string;
   sampleQuestion: (title: string) => string;
-  /** Invisible addition to evidence links and work samples that names what they do. */
+  /** Button in the details of a work sample that prepares `sampleQuestion`. */
+  sampleAsk: string;
+  /** Labels of the details of a work sample. */
+  details: { role: string; contribution: string; result: string };
+  /** Visible text of the source link of a work sample, with the host of its address. */
+  source: (host: string) => string;
+  /** Invisible addition to links that open in a new tab. */
+  newTab: string;
+  /** Invisible addition to evidence links that names what they do. */
   prepare: string;
 }
 
@@ -189,6 +197,10 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
       evidence: (project) => `Beleg: ${project}`,
       evidenceQuestion: (strength, project) => `Wie zeigt sich „${strength}“ bei ${project}?`,
       sampleQuestion: (title) => `Wie wurde das Projekt „${title}“ umgesetzt?`,
+      sampleAsk: "Wie wurde dieses Projekt umgesetzt?",
+      details: { role: "Meine Rolle", contribution: "Mein Beitrag", result: "Ergebnis" },
+      source: (host) => `Quelle: ${host}`,
+      newTab: "öffnet in einem neuen Tab",
       prepare: "Frage im Chat vorbereiten",
     },
     journey: {
@@ -270,6 +282,10 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
       evidence: (project) => `Evidence: ${project}`,
       evidenceQuestion: (strength, project) => `How does “${strength}” show at ${project}?`,
       sampleQuestion: (title) => `How was the project “${title}” built?`,
+      sampleAsk: "How was this project built?",
+      details: { role: "My role", contribution: "My contribution", result: "Result" },
+      source: (host) => `Source: ${host}`,
+      newTab: "opens in a new tab",
       prepare: "Prepare a question in the chat",
     },
     journey: {

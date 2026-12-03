@@ -2,6 +2,9 @@ import type { Page } from "@playwright/test";
 import { expect, expectNoHorizontalOverflow, expectTitleBreaksBeforeName, openStartPage, test, titleLayout } from "./fixtures";
 import { buildCaseUrl, INTERNAL_NAME } from "./buildCases";
 
+/** Root attribute with the public profile of a file that approves nothing for the profile. */
+const EMPTY_PROFILE_ATTRIBUTE = 'data-profile="{&quot;facts&quot;:{},&quot;strengths&quot;:[],&quot;samples&quot;:[]}"';
+
 // The start page title for a CV file of your own, on builds with fictional files (e2e/serve-build-case.ts), with one
 // Playwright project per target size. The build without a file of your own (example name) is covered by
 // e2e/nutzerwege.spec.ts and e2e/language.spec.ts.
@@ -59,7 +62,8 @@ test.describe("Eigene JSONL mit freigegebenem Namen", () => {
 
   test("der Name steht schon im ausgelieferten HTML, der Titel springt beim Laden nicht", async ({ page, request }) => {
     const html = await (await request.get("/")).text();
-    expect(html).toContain('<div id="root" data-start-name="approved" data-display-name="Anna Muster">');
+    // The file approves nothing for the profile, so the public data of the "Profil" view is empty.
+    expect(html).toContain(`<div id="root" data-start-name="approved" data-display-name="Anna Muster" ${EMPTY_PROFILE_ATTRIBUTE}>`);
     expect(html).toContain('<span class="name"><span class="spec">Anna Muster</span>.</span>');
     expect(html).toContain("<title>Its me! – Anna Muster: chat, profile, projects and experience (test preview)</title>");
     expect(html).not.toContain(INTERNAL_NAME);
@@ -91,7 +95,7 @@ test.describe("Eigene JSONL ohne freigegebenen Namen", () => {
 
   test("der neutrale Titel erscheint ohne Verlauf und ohne Lücke, nie der Beispielname", async ({ page, request }) => {
     const html = await (await request.get("/")).text();
-    expect(html).toContain('<div id="root" data-start-name="neutral">');
+    expect(html).toContain(`<div id="root" data-start-name="neutral" ${EMPTY_PROFILE_ATTRIBUTE}>`);
     for (const hidden of ["Max Beispiel", "Anna Muster", INTERNAL_NAME, "dot dot-sample"]) expect(html).not.toContain(hidden);
 
     await openStartPage(page);

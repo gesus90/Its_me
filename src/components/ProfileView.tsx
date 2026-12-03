@@ -1,4 +1,4 @@
-import { FACT_IDS, MAX_SAMPLES, MAX_STRENGTHS, orderStations, type ProfileContent, type Strength, type WorkSample } from "../profile";
+import { FACT_IDS, MAX_SAMPLES, MAX_STRENGTHS, orderStations, sourceHost, type ProfileContent, type Strength, type WorkSample } from "../profile";
 import { useTexts } from "../texts";
 import { ArrowIcon, ChatIcon } from "./Icons";
 import { Journey } from "./Journey";
@@ -18,7 +18,8 @@ interface ProfileViewProps {
 /**
  * The "Profil" view: the main profile at the top (name, target role, short profile, facts, strengths and work samples)
  * and below it the journey "Von der Schule bis heute". Whatever the profile does not contain is omitted without a gap;
- * there are no cards, frames or background surfaces.
+ * there are no cards, frames or background surfaces. Only evidence and work samples approved for the public chat offer a
+ * prepared question.
  */
 export function ProfileView({ profile, portrait, approvedName, visible, onPrefill }: ProfileViewProps) {
   const texts = useTexts();
@@ -74,7 +75,7 @@ export function ProfileView({ profile, portrait, approvedName, visible, onPrefil
               <h2 className="proof-label">{labels.strengths(strengths.length)}</h2>
               <ol>
                 {strengths.map((strength, index) => (
-                  <StrengthItem key={strength.id} strength={strength} number={index + 1} onPrefill={onPrefill} />
+                  <StrengthItem key={index} strength={strength} number={index + 1} onPrefill={onPrefill} />
                 ))}
               </ol>
             </div>
@@ -83,8 +84,8 @@ export function ProfileView({ profile, portrait, approvedName, visible, onPrefil
             <div className="works">
               <h2 className="proof-label">{labels.samples(samples.length)}</h2>
               <ul>
-                {samples.map((sample) => (
-                  <WorkItem key={sample.id} sample={sample} onPrefill={onPrefill} />
+                {samples.map((sample, index) => (
+                  <WorkItem key={index} sample={sample} onPrefill={onPrefill} />
                 ))}
               </ul>
             </div>
@@ -107,33 +108,91 @@ function StrengthItem({ strength, number, onPrefill }: { strength: Strength; num
         {String(number).padStart(2, "0")}
       </span>
       <h3>{strength.title}</h3>
-      <p>{strength.text}</p>
-      {evidence !== undefined && (
-        <>
-          <button type="button" className="evidence" onClick={() => onPrefill(labels.evidenceQuestion(strength.title, evidence))}>
-            {labels.evidence(evidence)}
-            <span aria-hidden="true"> →</span>
-            <span className="sr-only"> – {labels.prepare}</span>
-          </button>
-          {/* Without JavaScript the button cannot prepare a question; the evidence then stays readable as text. */}
-          <span className="nojs evidence-text">{labels.evidence(evidence)}</span>
-        </>
-      )}
+      {strength.text !== undefined && <p>{strength.text}</p>}
+      {evidence !== undefined &&
+        (evidence.chat ? (
+          <>
+            <button type="button" className="evidence" onClick={() => onPrefill(labels.evidenceQuestion(strength.title, evidence.title))}>
+              {labels.evidence(evidence.title)}
+              <span aria-hidden="true"> →</span>
+              <span className="sr-only"> – {labels.prepare}</span>
+            </button>
+            {/* Without JavaScript the button cannot prepare a question; the evidence then stays readable as text. */}
+            <span className="nojs evidence-text">{labels.evidence(evidence.title)}</span>
+          </>
+        ) : (
+          // Evidence that is not approved for the chat names the project or station without offering a question.
+          <span className="evidence-text">{labels.evidence(evidence.title)}</span>
+        ))}
     </li>
   );
 }
 
+/**
+ * A work sample: the row with title, short description and year opens the details with your own role, contribution,
+ * result and the source address. `<details>` keeps them reachable by keyboard and without JavaScript. Without any of
+ * them the row stays plain text. Only a work sample approved for the chat offers "Wie wurde dieses Projekt umgesetzt?".
+ */
 function WorkItem({ sample, onPrefill }: { sample: WorkSample; onPrefill: (question: string) => void }) {
   const labels = useTexts().profile;
+  const subtitle = [sample.summary, sample.year === undefined ? undefined : String(sample.year)].filter((part) => part !== undefined).join(" · ");
+  const details = (["role", "contribution", "result"] as const).flatMap((id) => {
+    const value = sample[id];
+    return value === undefined ? [] : [{ id, value }];
+  });
+  const { source } = sample;
+  const head = (
+    <>
+      <b>{sample.title}</b>
+      <span className="work-sub">{subtitle}</span>
+    </>
+  );
+  const ask = sample.chat && (
+    <button type="button" className="work-ask" onClick={() => onPrefill(labels.sampleQuestion(sample.title))}>
+      {labels.sampleAsk}
+      <span aria-hidden="true"> →</span>
+      <span className="sr-only"> – {sample.title}</span>
+    </button>
+  );
 
+  if (details.length === 0 && source === undefined) {
+    return (
+      <li className="work">
+        <div className="work-row">{head}</div>
+        {ask}
+      </li>
+    );
+  }
   return (
     <li className="work">
-      <b>{sample.title}</b>
-      <span className="work-sub">{sample.subtitle}</span>
-      {/* The button covers the whole row; without JavaScript it is omitted and title and subtitle stay as text. */}
-      <button type="button" className="work-ask" aria-label={`${sample.title} – ${labels.prepare}`} onClick={() => onPrefill(labels.sampleQuestion(sample.title))}>
-        <ArrowIcon />
-      </button>
+      <details>
+        <summary className="work-row">
+          {head}
+          <span className="work-toggle">
+            <ArrowIcon />
+          </span>
+        </summary>
+        <div className="work-details">
+          {details.length > 0 && (
+            <dl>
+              {details.map(({ id, value }) => (
+                <div key={id}>
+                  <dt>{labels.details[id]}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {source !== undefined && (
+            <a className="work-source" href={source} target="_blank" rel="noopener noreferrer">
+              {labels.source(sourceHost(source))}
+              <span aria-hidden="true"> ↗</span>
+              <span className="sr-only"> ({labels.newTab})</span>
+            </a>
+          )}
+          {ask}
+        </div>
+      </details>
     </li>
   );
 }

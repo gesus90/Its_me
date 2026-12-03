@@ -52,8 +52,9 @@ describe("Vorlage der Lebenslaufdaten", () => {
     // The backend constant for the build is compared with the same template in server/startPage.test.ts.
     expect(EXAMPLE_NAME).toBe("Max Beispiel");
     for (const line of templateLines()) {
-      const text = JSON.stringify(line);
-      expect(text).not.toMatch(/@|https?:\/\/|\+?\d[\d ()/-]{7,}\d/);
+      // Source addresses of work samples point only to the reserved example domain; no other address, mail or phone number.
+      const text = JSON.stringify(line).replace(/"sourceUrl":"https:\/\/example\.org\/[a-z0-9-]+"/g, "");
+      expect(text).not.toMatch(/@|https?:\/\/|example\.|\+?\d[\d ()/-]{7,}\d/);
     }
   });
 
@@ -90,7 +91,10 @@ describe("Lebenslaufdaten bleiben außerhalb von Git und Build", () => {
   const copy = join(TEMP, "abbild");
   const outside = join(TEMP, "ausserhalb", "cv.jsonl");
   const unapproved = join(TEMP, "ausserhalb", "ohne-freigabe.jsonl");
-  const MARKERS = ["FIKTIV-LOKAL-7f3a", "FIKTIV-AUSSERHALB-91c2", "FIKTIV-OHNE-FREIGABE-5d0e"];
+  const withProfile = join(TEMP, "ausserhalb", "mit-profil.jsonl");
+  const MARKERS = ["FIKTIV-LOKAL-7f3a", "FIKTIV-AUSSERHALB-91c2", "FIKTIV-OHNE-FREIGABE-5d0e", "FIKTIV-NICHT-FUER-DAS-PROFIL-3b8a"];
+  // Approved for the profile, so these values have to reach the HTML of the third build.
+  const PROFILE_VALUES = ["Zielrolle-Probe", "Kurzprofil-Probe", "Stärke-Probe", "Stärketext-Probe", "Projekt-Probe", "Beitrag-Probe", "Ergebnis-Probe", "Projekttext-Probe"];
   const APPROVED_NAME = "Anna Muster-Probe";
 
   test(
@@ -112,6 +116,16 @@ describe("Lebenslaufdaten bleiben außerhalb von Git und Build", () => {
       mkdirSync(dirname(outside));
       writeFileSync(outside, profile(MARKERS[1], APPROVED_NAME, true));
       writeFileSync(unapproved, profile(MARKERS[2], MARKERS[2], false));
+      // A file with approved and unapproved profile content; records approved only for the chat stay out of the profile.
+      const hidden = MARKERS[3];
+      const lines = [
+        { type: "profile", id: "profil", name: hidden, displayName: APPROVED_NAME, title: hidden, targetRole: PROFILE_VALUES[0], location: hidden, summary: PROFILE_VALUES[1], availability: hidden, strengths: ["staerke-intern", "staerke-frei"], workSamples: ["projekt-intern", "projekt-frei"], publish: { displayName: true, targetRole: true, summary: true, chat: true } },
+        { type: "skill", id: "staerke-frei", name: PROFILE_VALUES[2], summary: PROFILE_VALUES[3], evidence: ["projekt-intern", "projekt-frei"], publish: { profile: true } },
+        { type: "skill", id: "staerke-intern", name: hidden, summary: hidden, publish: { chat: true } },
+        { type: "project", id: "projekt-frei", title: PROFILE_VALUES[4], summary: PROFILE_VALUES[7], contribution: PROFILE_VALUES[5], result: PROFILE_VALUES[6], publish: { profile: true } },
+        { type: "project", id: "projekt-intern", title: hidden, summary: hidden, contribution: hidden, result: hidden, sourceUrl: `https://example.org/${hidden.toLowerCase()}`, publish: { chat: true } },
+      ];
+      writeFileSync(withProfile, lines.map((line) => JSON.stringify(line)).join("\n") + "\n");
 
       // Git picks up the template, but not your own file under data/.
       run(["git", "init", "--quiet"], copy);
@@ -131,6 +145,7 @@ describe("Lebenslaufdaten bleiben außerhalb von Git und Build", () => {
         for (const path of built) {
           const content = readFileSync(path, "utf8");
           for (const marker of MARKERS) expect({ path, marker, found: content.includes(marker) }).toEqual({ path, marker, found: false });
+          for (const id of ["staerke-intern", "projekt-intern", "staerke-frei", "projekt-frei"]) expect({ path, id, found: content.includes(id) }).toEqual({ path, id, found: false });
           for (const text of templateOnly) expect({ path, text, found: content.includes(text) }).toEqual({ path, text, found: false });
         }
         return readFileSync(join(copy, "dist", "index.html"), "utf8");
@@ -150,6 +165,14 @@ describe("Lebenslaufdaten bleiben außerhalb von Git und Build", () => {
       expect(neutralPage).toContain('<h1 id="hero-title">Ask me anything.</h1>');
       expect(neutralPage).not.toContain(EXAMPLE_NAME);
       expect(neutralPage).not.toContain(APPROVED_NAME);
+      expect(neutralPage).toContain('data-profile="{&quot;facts&quot;:{},&quot;strengths&quot;:[],&quot;samples&quot;:[]}"');
+
+      // Only the content approved for the profile reaches the HTML, in the markup and in the public data of the view.
+      const profilePage = build(withProfile);
+      for (const value of PROFILE_VALUES) expect({ value, found: profilePage.includes(value) }).toEqual({ value, found: true });
+      expect(profilePage).toContain("data-profile=");
+      expect(profilePage).not.toContain(EXAMPLE_NAME);
+      expect(profilePage).not.toContain(MARKERS[3].toLowerCase());
     },
     120_000,
   );

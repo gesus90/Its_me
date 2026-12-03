@@ -1041,6 +1041,11 @@ h2 {
   font: 500 12px/18px var(--font-mono);
 }
 
+/* Evidence without a chat approval is text on a line of its own; the copy for rendering without JavaScript stays hidden. */
+.evidence-text:not(.nojs) {
+  display: block;
+}
+
 .evidence,
 .station-ask {
   padding: 0;
@@ -1055,15 +1060,32 @@ h2 {
   text-decoration: underline;
 }
 
-/* A work sample is a row with a line below it. The arrow button stretches over the whole row, so the row is the hit
-   area; the focus ring is drawn around the row. */
+/* A work sample is a row with a line below it: title, short description and year. With details the whole row is the
+   summary of a <details> element, so the row is the hit area, gets the focus ring and opens by keyboard and without
+   JavaScript; the arrow on the right turns down while the details are open. */
 .work {
-  position: relative;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.work-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
+}
+
+summary.work-row {
+  cursor: pointer;
+  list-style: none;
+}
+
+summary.work-row::-webkit-details-marker {
+  display: none;
+}
+
+summary.work-row:focus-visible {
+  outline: 2px solid var(--ph);
+  outline-offset: 2px;
 }
 
 .work b {
@@ -1076,7 +1098,7 @@ h2 {
   font: 500 12px/18px var(--font-mono);
 }
 
-.work-ask {
+.work-toggle {
   display: grid;
   grid-column: 2;
   grid-row: 1 / span 2;
@@ -1084,30 +1106,66 @@ h2 {
   align-self: center;
   width: 32px;
   height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: none;
   color: var(--mfg);
+  transition: transform 160ms ease;
 }
 
-.work-ask::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-
-.work:hover .work-ask {
+summary.work-row:hover .work-toggle {
   color: var(--fg);
 }
 
-.work-ask:focus-visible {
-  outline: none;
+details[open] > summary .work-toggle {
+  transform: rotate(90deg);
 }
 
-.work:has(.work-ask:focus-visible) {
-  outline: 2px solid var(--ph);
-  outline-offset: 2px;
+.work-details dl {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+}
+
+.work-details dt {
+  color: var(--mfg);
+  font: 500 11px/16px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.work-details dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.work-source,
+.work-ask {
+  display: block;
+  margin-top: 10px;
+  color: var(--ph);
+  font: 500 12px/18px var(--font-mono);
+  text-underline-offset: 3px;
+}
+
+.work-source {
+  text-decoration: none;
+}
+
+.work-ask {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.work-source:hover,
+.work-ask:hover {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-toggle {
+    transition: none;
+  }
 }
 
 /* Journey "Von der Schule bis heute" */

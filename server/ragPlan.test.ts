@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Cv } from "./cv";
+import { PROFILE_WITHOUT_EXTRAS, profilePublish } from "./cvFixtures.test";
 import { chatEntries, sha256 } from "./ragEntries";
 import type { IndexState } from "./ragIndex";
 import { buildPlan, describePlan, planId, type PlanInput } from "./ragPlan";
@@ -8,7 +9,7 @@ import type { Source } from "./ragSources";
 // Comparison of approved entries with the index. All values are fictional; "GEHEIM" marks source data that must not
 // appear in the description of the plan.
 const CV: Cv = {
-  profile: { id: "profil", line: 1, name: "GEHEIM", displayName: null, publish: { displayName: false, chat: true }, title: "GEHEIM-TITEL", location: null, summary: "GEHEIM" },
+  profile: { id: "profil", line: 1, name: "GEHEIM", displayName: null, publish: profilePublish({ chat: true }), title: "GEHEIM-TITEL", location: null, summary: "GEHEIM", ...PROFILE_WITHOUT_EXTRAS },
   stations: [],
   skills: [],
   projects: [],

@@ -1,5 +1,5 @@
-import type { Page } from "@playwright/test";
-import { buildCaseUrl } from "./buildCases";
+import type { Page, TestInfo } from "@playwright/test";
+import { buildCaseUrl, HIDDEN, INTERNAL_NAME } from "./buildCases";
 import { expect, expectNoHorizontalOverflow, openStartPage, tabTo, test, visibleView } from "./fixtures";
 
 // The "Profil" view on the built site: the main profile at the top and the journey "Von der Schule bis heute" below it,
@@ -338,6 +338,115 @@ test.describe("Profil mit eigener Datei", () => {
       });
     });
   }
+});
+
+/** Taps on touch devices (smartphone and tablets) and clicks with the mouse on the desktop. */
+async function press(target: ReturnType<Page["locator"]>, testInfo: TestInfo) {
+  if (testInfo.project.use.hasTouch === true) await target.tap();
+  else await target.click();
+}
+
+test.describe("Profil mit eigener Datei und Freigaben", () => {
+  test.use({ baseURL: buildCaseUrl("profile") });
+
+  test("zeigt auf Anhieb die Zielrolle, darunter die belegten Stärken und Arbeitsproben; Nicht-Freigegebenes fehlt in Ansicht und HTML", async ({ page }) => {
+    await openProfile(page);
+    const view = visibleView(page);
+    await expect(view.getByRole("heading", { level: 1, name: "Anna Muster", exact: true })).toBeVisible();
+    await expect(view.locator(".profile-role")).toHaveText("Projektleitung Software · Musterstadt");
+    await expect(view.locator(".profile-role")).toBeInViewport();
+    await expect(view.locator(".fact dt")).toHaveText(["Zielrolle", "Verfügbar", "Arbeitsweise"]);
+    await expect(view.locator(".proof-label")).toHaveText(["Drei Stärken, belegt", "Zwei Arbeitsproben"]);
+    await expect(view.locator(".strength h3")).toHaveText(["Teams führen", "Planung", "Prüfung"]);
+    await expect(view.locator(".work b")).toHaveText(["Umzug des Rechenzentrums", "Planungswerkzeug"]);
+    await expect(view.locator(".work-sub")).toHaveText(["Rechenzentrum · 2023", "Werkzeug"]);
+    // Without a journey and without the sample data pill; the details stay closed until opened.
+    await expect(view.locator(".pill, .journey")).toHaveCount(0);
+    await expect(view.locator(".work-details").first()).toBeHidden();
+    await expectNoHorizontalOverflow(page);
+
+    // Neither the view nor the delivered HTML with its public data contains unapproved values or the internal name.
+    expect(await page.content()).not.toContain(HIDDEN);
+    const html = await (await page.request.get("/")).text();
+    for (const hidden of [HIDDEN, INTERNAL_NAME, "Max Beispiel", "intern-projekt"]) expect({ hidden, found: html.includes(hidden) }).toEqual({ hidden, found: false });
+    expect(html).toContain("data-profile=");
+    expect(html).toContain("Umzug des Rechenzentrums");
+  });
+
+  test("Details und Chat-Einstieg sind per Tastatur erreichbar; die Frage landet editierbar im Chat und wird nicht gesendet", async ({ page, baseURL }) => {
+    await openProfile(page);
+    const entries = await page.evaluate(() => history.length);
+    const view = visibleView(page);
+    const move = view.locator(".work").first();
+
+    await page.getByRole("button", { name: "Im Chat fragen" }).focus();
+    await tabTo(page, () => document.activeElement?.matches(".view:not(.off) .work summary") === true);
+    await expect(move.locator("summary")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(move.locator("details")).toHaveAttribute("open", "");
+    await expect(move.locator(".work-details dt")).toHaveText(["Meine Rolle", "Mein Beitrag", "Ergebnis"]);
+    await expect(move.locator(".work-details dd")).toHaveText(["Projektleitung", "Fiktiv: Plan, Team und Probeläufe aufgestellt.", "Fiktiv: Umzug ohne eine Minute Ausfall."]);
+    await expect(move.locator(".work-source")).toHaveAttribute("href", "https://example.org/umzug");
+    await expect(move.locator(".work-source")).toHaveAttribute("target", "_blank");
+    await page.keyboard.press("Tab");
+    await expect(move.locator(".work-source")).toBeFocused();
+    await page.keyboard.press("Tab");
+    const ask = move.getByRole("button", { name: "Wie wurde dieses Projekt umgesetzt? – Umzug des Rechenzentrums" });
+    await expect(ask).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    const input = page.getByRole("textbox", { name: "Frage stellen" });
+    await expect(visibleView(page)).toHaveAttribute("data-view", "chat");
+    await expect(input).toHaveValue("Wie wurde das Projekt „Umzug des Rechenzentrums“ umgesetzt?");
+    await expect(input).toBeFocused();
+    await page.waitForTimeout(1500);
+    await expect(page.locator(".u, article.a")).toHaveCount(0);
+    await page.keyboard.type(" Wer war beteiligt?");
+    await expect(input).toHaveValue("Wie wurde das Projekt „Umzug des Rechenzentrums“ umgesetzt? Wer war beteiligt?");
+    await expect(page.locator(".u")).toHaveCount(0);
+    expect(page.url()).toBe(`${baseURL}/`);
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+  });
+
+  test("nur für den Chat freigegebene Belege und Arbeitsproben bieten eine Frage an; ein Tipp oder Klick wechselt in den Chat", async ({ page }, testInfo) => {
+    await openProfile(page);
+    const view = visibleView(page);
+    const [lead, plan, check] = await view.locator(".strength").all();
+    await expect(lead.locator(".evidence")).toBeVisible();
+    await expect(plan.locator(".evidence")).toHaveText("Beleg: Umzug des Rechenzentrums → – Frage im Chat vorbereiten");
+    // The evidence of "Prüfung" is not approved for the chat: it names the work sample as text, without a question.
+    await expect(check.locator(".evidence")).toHaveCount(0);
+    await expect(check.locator(".evidence-text")).toHaveText("Beleg: Planungswerkzeug");
+    await expect(check.locator(".evidence-text")).toBeVisible();
+
+    const tool = view.locator(".work").nth(1);
+    await press(tool.locator("summary"), testInfo);
+    await expect(tool.locator(".work-details dd")).toHaveText(["Fiktiv: Pläne in Minuten statt Tagen."]);
+    await expect(tool.locator(".work-ask, .work-source")).toHaveCount(0);
+
+    await press(lead.locator(".evidence"), testInfo);
+    await expect(visibleView(page)).toHaveAttribute("data-view", "chat");
+    await expect(page.getByRole("textbox", { name: "Frage stellen" })).toHaveValue("Wie zeigt sich „Teams führen“ bei Musterwerk AG?");
+    await expect(page.locator(".u")).toHaveCount(0);
+  });
+
+  test.describe("ohne JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("bleiben Profil und Details lesbar und aufklappbar, nur die Fragen entfallen", async ({ page }) => {
+      await page.goto("/");
+      const profile = page.locator('[data-view="profil"]');
+      await expect(profile.locator(".profile-role")).toHaveText("Projektleitung Software · Musterstadt");
+      const move = profile.locator(".work").first();
+      await move.locator("summary").click();
+      await expect(move.locator(".work-details dd").first()).toBeVisible();
+      await expect(move.locator(".work-ask")).toBeHidden();
+      // Without JavaScript the page stays in the default language English.
+      await expect(profile.locator(".evidence-text").first()).toHaveText("Evidence: Musterwerk AG");
+      await expect(profile.locator(".evidence-text").first()).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+    });
+  });
 });
 
 test.describe("Profil ohne JavaScript", () => {
