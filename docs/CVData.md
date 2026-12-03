@@ -1,6 +1,6 @@
 # CV data (JSONL)
 
-The backend reads general information for the interactive CV from a locally customisable JSONL file: profile, career stations, skills, projects and FAQ. At this stage it loads and validates the data at start and derives only the approved display name for the start page title from it (section 4). The build writes this one value into the delivered HTML. There are no embeddings, no indexing in Qdrant, no model connection and no public output of other fields. Apart from the name, the site is still static and shows the marked sample data from `src/demoData.ts` ([Configuration.md](./Configuration.md), section 2).
+The backend reads general information for the interactive CV from a locally customisable JSONL file: profile, career stations, skills, projects and FAQ. At this stage it loads and validates the data at start and derives only the approved display name for the start page title from it (section 4). The build writes this one value into the delivered HTML. In addition, the manually started RAG import embeds records that are approved for the public chat with a local model and stores them in Qdrant (section 8). It reads files in the same format from its own data directory, never the file from `CV_FILE` or the template on its own. There is no answer model yet and no public output of other fields. Apart from the name, the site is still static and shows the marked sample data from `src/demoData.ts` ([Configuration.md](./Configuration.md), section 2).
 
 ## 1. Files and storage
 
@@ -47,7 +47,7 @@ The server configuration names the path of your own file in `CV_FILE`. The path 
 | `id` | yes | ID | Unique ID |
 | `name` | yes | Text | Full name. Stays internal |
 | `displayName` | no | Single-line text, at most 80 characters, no control characters | Display name for the start page title. Public only when approved |
-| `publish` | no | Object | Approvals for publication. So far only `displayName` (`true` or `false`). If missing, nothing is approved |
+| `publish` | no | Object | Approvals for publication: `displayName` (`true` or `false`) for the start page title and `chat` (`true` or `false`) for the public chat (section 8). If missing, nothing is approved |
 | `title` | yes | Text | Job title or heading of the profile |
 | `location` | no | Text | Location |
 | `summary` | yes | Text | Short profile |
@@ -64,6 +64,7 @@ The server configuration names the path of your own file in `CV_FILE`. The path 
 | `from` | yes | Month `YYYY-MM` | Start |
 | `to` | no | Month `YYYY-MM` | End, not before `from`. If missing, the station is ongoing |
 | `description` | yes | Text | Tasks and results |
+| `publish` | no | Object | Approval for the public chat: `chat` (`true` or `false`, section 8). If missing, the record stays internal |
 
 ### 3.3 `skill`
 
@@ -73,6 +74,7 @@ The server configuration names the path of your own file in `CV_FILE`. The path 
 | `id` | yes | ID | Unique ID that projects refer to |
 | `name` | yes | Text | Name of the skill |
 | `category` | no | Text | Group, for example "Programmierung" |
+| `publish` | no | Object | Approval for the public chat: `chat` (`true` or `false`, section 8). If missing, the record stays internal |
 
 ### 3.4 `project`
 
@@ -85,6 +87,7 @@ The server configuration names the path of your own file in `CV_FILE`. The path 
 | `role` | no | Text | Your own role |
 | `year` | no | Integer from `1900` to `2100` | Year |
 | `skills` | no | List of IDs | Skills from the same file, each present as a `skill` record |
+| `publish` | no | Object | Approval for the public chat: `chat` (`true` or `false`, section 8). If missing, the record stays internal |
 
 ### 3.5 `faq`
 
@@ -94,6 +97,7 @@ The server configuration names the path of your own file in `CV_FILE`. The path 
 | `id` | yes | ID | Unique ID |
 | `question` | yes | Text | Question |
 | `answer` | yes | Text | Answer |
+| `publish` | no | Object | Approval for the public chat: `chat` (`true` or `false`, section 8). If missing, the record stays internal |
 
 ## 4. Display name for the start page title
 
@@ -112,14 +116,14 @@ Only in case A does the "Profil" view name the fictional name with the note "fik
 
 ## 5. Example to adapt
 
-A small file of your own with fictional values. The display name is approved, the full name is not:
+A small file of your own with fictional values. The display name is approved, the full name is not. The station, the project and the FAQ entry are approved for the public chat (section 8), the profile and the skill are not:
 
 ```jsonl
 {"type":"profile","id":"profil","name":"Kim Muster","displayName":"Kim M.","publish":{"displayName":true},"title":"Projektleitung","summary":"Fiktives Profil: zehn Jahre Erfahrung in der Leitung von Softwareprojekten."}
-{"type":"station","id":"station-musterwerk","title":"Projektleitung","organization":"Musterwerk AG","from":"2020-02","description":"Fiktiv: Leitung eines Teams von acht Personen."}
+{"type":"station","id":"station-musterwerk","title":"Projektleitung","organization":"Musterwerk AG","from":"2020-02","description":"Fiktiv: Leitung eines Teams von acht Personen.","publish":{"chat":true}}
 {"type":"skill","id":"planung","name":"Projektplanung","category":"Methoden"}
-{"type":"project","id":"umzug-rechenzentrum","title":"Umzug des Rechenzentrums","summary":"Fiktiv: Umzug ohne Ausfallzeit geplant und begleitet.","year":2023,"skills":["planung"]}
-{"type":"faq","id":"faq-teamgroesse","question":"Wie groß waren deine Teams?","answer":"Fiktiv: zwischen drei und zwölf Personen."}
+{"type":"project","id":"umzug-rechenzentrum","title":"Umzug des Rechenzentrums","summary":"Fiktiv: Umzug ohne Ausfallzeit geplant und begleitet.","year":2023,"skills":["planung"],"publish":{"chat":true}}
+{"type":"faq","id":"faq-teamgroesse","question":"Wie groß waren deine Teams?","answer":"Fiktiv: zwischen drei und zwölf Personen.","publish":{"chat":true}}
 ```
 
 The sample values are German like the site. At start the backend then reports (backend messages are German):
@@ -159,6 +163,24 @@ Further messages are for example `Zeile 2, Feld „to“: liegt vor dem Monat in
 - **Logs:** The backend output names the origin, the number of records per type and the name for the start page title, so from a file of your own at most the approved display name. The build prints only the title message. Paths and values of other fields appear neither in messages nor in errors.
 - **CI:** The tests use only fictional files in temporary directories outside the working tree. No job uploads artefacts ([Configuration.md](./Configuration.md), section 7).
 - **Container:** The backend container sees only `./server` and the directory from `CV_DIR`, both read-only.
-- **Qdrant and future index data:** The Qdrant data store and snapshots live in Docker volumes. Future index or embedding files belong in `data/` or outside the working tree; `embeddings/`, `*.npy` and `*.faiss` are ignored in addition ([Configuration.md](./Configuration.md), section 10.4).
+- **Qdrant and index data:** The Qdrant data store and snapshots live in Docker volumes. The texts and embeddings of entries approved for the chat exist only there; the RAG import writes no embedding files. Future index or embedding files belong in `data/` or outside the working tree; `embeddings/`, `*.npy` and `*.faiss` are ignored in addition ([Configuration.md](./Configuration.md), section 10.4).
 
 The related tests are described in [Tests.md](./Tests.md), section 5.2.
+
+## 8. Approval for the public chat (RAG import)
+
+The RAG import ([Configuration.md](./Configuration.md), section 11) reads every `*.jsonl` file in its data directory (`RAG_DATA_DIR`, by default `~/.local/share/its-me/data`, outside the working tree). Each file follows the format of sections 3.1 to 3.5 and is validated the same way; a single invalid file stops preview and apply without changing anything.
+
+- **Only approved records:** A record is embedded and stored in Qdrant only with `"publish": {"chat": true}`. Without `publish`, with `"publish": {}` or with `"chat": false` it stays internal. The approval for the chat does not approve the display name for the start page, and the other way round.
+- **Text per record:** The import stores one text per approved record, built only from fields of that record: the profile with title, location and summary, and with its display name only if `publish.displayName` is also `true`, never with `name`; a station with title, organisation, location, period and description; a skill with name and category; a project with title, role, year, summary and the names of the skills it refers to that are approved for the chat themselves; an FAQ entry with question and answer.
+- **Source reference:** Every entry carries the path of the file in the data directory, the record ID and the type, so that a later answer can name its source.
+- **Changes:** Changing an approved record updates its entry with the next approved plan; withdrawing the approval (`"chat": false`) or deleting the record removes it. Renaming the file or the record ID replaces the entry with a new one.
+- **Template:** The fictional template approves nothing for the chat. The import never reads it on its own, and even a copy in the data directory adds no entry.
+
+Example of an approved FAQ entry:
+
+```jsonl
+{"type":"faq","id":"faq-arbeitsweise","question":"Wie arbeitest du am liebsten?","answer":"Fiktiv: in kleinen, geprüften Schritten.","publish":{"chat":true}}
+```
+
+Errors are reported with the technical source ID (`q-` and twelve hex digits), line and field, without the file name and without values, for example `Quelle q-bb183bbc58ee, Zeile 3, Feld „publish.chat“: muss true oder false sein.`

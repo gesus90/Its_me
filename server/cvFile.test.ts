@@ -36,7 +36,7 @@ describe("Laden der Lebenslaufdaten", () => {
       ok: true,
       source: { kind: "local" },
       cv: {
-        profile: { id: "profil", name: "Kim Muster", displayName: "Kim Muster", publish: { displayName: true }, title: "Testprofil", location: null, summary: "Fiktiv" },
+        profile: { id: "profil", line: 1, name: "Kim Muster", displayName: "Kim Muster", publish: { displayName: true, chat: false }, title: "Testprofil", location: null, summary: "Fiktiv" },
         stations: [],
         skills: [],
         projects: [],

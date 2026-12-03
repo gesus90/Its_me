@@ -98,7 +98,8 @@ describe("Neutrale Vorlage", () => {
 
     const rules: [string, RegExp][] = [
       ["früherer Projektname", /home-?page/i],
-      ["Repository-Adresse mit festem Besitzer statt <owner>", /(?<!<owner>)\/its[-_]me\b/i],
+      // The default data directory of the RAG import (~/.local/share/its-me/data) is an application path, not a repository address.
+      ["Repository-Adresse mit festem Besitzer statt <owner>", /(?<!<owner>|\.local\/share)\/its[-_]me\b/i],
       ["Pfad eines bestimmten Rechners", /(?:^|[\s"'`(=])\/(?:home|Users)\/[\w.-]+/m],
       ["Windows-Benutzerpfad", /\b[A-Za-z]:\\Users\\/],
     ];

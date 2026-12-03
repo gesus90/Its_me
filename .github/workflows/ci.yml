@@ -42,7 +42,9 @@ jobs:
     # Bun image, Qdrant as a service container in the same job network without "ports": Qdrant publishes no port on the
     # runner, only the job container reaches it by its service name. The instance is empty and discarded with the job.
     # The key is a fictional value for this instance only. CV data exists only as the fictional template from the
-    # checkout and as fictional test files in temporary directories; CV_FILE is not set.
+    # checkout and as fictional test files in temporary directories; CV_FILE is not set. The RAG import test writes
+    # fictional entries into its own collection, removes it afterwards and uses a simulated embedding model on
+    # 127.0.0.1 inside the job container, so no model is downloaded and EMBEDDING_URL is not set.
     container:
       image: oven/bun:1.4.5-slim
     services:

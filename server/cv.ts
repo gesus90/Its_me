@@ -7,14 +7,26 @@
 export const RECORD_TYPES = ["profile", "station", "skill", "project", "faq"] as const;
 export type RecordType = (typeof RECORD_TYPES)[number];
 
-/** Approvals for publication. Without an explicit `true` a field stays internal. */
-export interface Publish {
+/**
+ * Approval of a record for the public chat. Only with `publish.chat: true` does the RAG import embed the record and store
+ * it in Qdrant; without an explicit `true` it stays internal.
+ */
+export interface ChatPublish {
+  chat: boolean;
+}
+
+/** Approvals of the profile. Without an explicit `true` a field stays internal. */
+export interface Publish extends ChatPublish {
   displayName: boolean;
 }
 
-/** The single profile of the file. Only `displayName` can become public, and only with `publish.displayName: true`. */
+/**
+ * The single profile of the file. Only `displayName` can become public on the start page, and only with
+ * `publish.displayName: true`. `line` is the line number in the file, used only in messages of the import.
+ */
 export interface Profile {
   id: string;
+  line: number;
   name: string;
   displayName: string | null;
   publish: Publish;
@@ -26,6 +38,8 @@ export interface Profile {
 /** Career station; without `to` it is ongoing. Months in the format `YYYY-MM`. */
 export interface Station {
   id: string;
+  line: number;
+  publish: ChatPublish;
   title: string;
   organization: string;
   location: string | null;
@@ -36,6 +50,8 @@ export interface Station {
 
 export interface Skill {
   id: string;
+  line: number;
+  publish: ChatPublish;
   name: string;
   category: string | null;
 }
@@ -43,6 +59,8 @@ export interface Skill {
 /** Project; `skills` lists IDs of skills from the same file. */
 export interface Project {
   id: string;
+  line: number;
+  publish: ChatPublish;
   title: string;
   summary: string;
   role: string | null;
@@ -52,6 +70,8 @@ export interface Project {
 
 export interface Faq {
   id: string;
+  line: number;
+  publish: ChatPublish;
   question: string;
   answer: string;
 }
@@ -109,8 +129,9 @@ const SCHEMA: Record<RecordType, Record<string, FieldSpec>> = {
     from: required("month"),
     to: optional("month"),
     description: required("text"),
+    publish: optional("publish"),
   },
-  skill: { id: required("id"), name: required("text"), category: optional("text") },
+  skill: { id: required("id"), name: required("text"), category: optional("text"), publish: optional("publish") },
   project: {
     id: required("id"),
     title: required("text"),
@@ -118,8 +139,18 @@ const SCHEMA: Record<RecordType, Record<string, FieldSpec>> = {
     role: optional("text"),
     year: optional("year"),
     skills: optional("skillIds"),
+    publish: optional("publish"),
   },
-  faq: { id: required("id"), question: required("text"), answer: required("text") },
+  faq: { id: required("id"), question: required("text"), answer: required("text"), publish: optional("publish") },
+};
+
+/** Approvals per type inside `publish`: the display name exists only in the profile, the chat approval in every type. */
+const PUBLISH_KEYS: Record<RecordType, readonly string[]> = {
+  profile: ["displayName", "chat"],
+  station: ["chat"],
+  skill: ["chat"],
+  project: ["chat"],
+  faq: ["chat"],
 };
 
 const MESSAGES: Record<Kind, string> = {
@@ -129,7 +160,7 @@ const MESSAGES: Record<Kind, string> = {
   month: "muss ein Monat im Format JJJJ-MM sein.",
   year: "muss eine ganze Jahreszahl von 1900 bis 2100 sein.",
   skillIds: "muss eine Liste von IDs sein.",
-  publish: "muss ein Objekt sein, zum Beispiel {\"displayName\": true}.",
+  publish: "muss ein Objekt sein, zum Beispiel {\"chat\": true}.",
 };
 
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -251,7 +282,7 @@ function checkRecord(fields: Fields, line: number, problems: Problem[]): RecordT
       if (spec.required) problems.push({ line, field: key, message: "fehlt." });
       continue;
     }
-    checkValue(fields[key], spec.kind, line, key, problems);
+    checkValue(fields[key], spec.kind, line, key, problems, type);
   }
   if (type === "station" && problems.length === before && typeof fields.to === "string" && fields.to < (fields.from as string)) {
     problems.push({ line, field: "to", message: "liegt vor dem Monat in „from“." });
@@ -259,7 +290,7 @@ function checkRecord(fields: Fields, line: number, problems: Problem[]): RecordT
   return problems.length === before ? type : null;
 }
 
-function checkValue(value: unknown, kind: Kind, line: number, field: string, problems: Problem[]): void {
+function checkValue(value: unknown, kind: Kind, line: number, field: string, problems: Problem[], type: RecordType): void {
   switch (kind) {
     case "id":
       if (typeof value !== "string" || !ID.test(value)) problems.push({ line, field, message: MESSAGES.id });
@@ -284,22 +315,22 @@ function checkValue(value: unknown, kind: Kind, line: number, field: string, pro
         problems.push({ line, field, message: MESSAGES.skillIds });
         return;
       }
-      value.forEach((entry, index) => checkValue(entry, "id", line, `${field}[${index}]`, problems));
+      value.forEach((entry, index) => checkValue(entry, "id", line, `${field}[${index}]`, problems, type));
       return;
     case "publish":
-      checkPublish(value, line, field, problems);
+      checkPublish(value, line, field, problems, PUBLISH_KEYS[type]);
       return;
   }
 }
 
-function checkPublish(value: unknown, line: number, field: string, problems: Problem[]): void {
+function checkPublish(value: unknown, line: number, field: string, problems: Problem[], allowed: readonly string[]): void {
   if (!isFields(value)) {
     problems.push({ line, field, message: MESSAGES.publish });
     return;
   }
   for (const [key, entry] of Object.entries(value)) {
-    if (key !== "displayName") problems.push(unknownField(line, key, `in „${field}“`, field));
-    else if (typeof entry !== "boolean") problems.push({ line, field: `${field}.displayName`, message: "muss true oder false sein." });
+    if (!allowed.includes(key)) problems.push(unknownField(line, key, `in „${field}“`, field));
+    else if (typeof entry !== "boolean") problems.push({ line, field: `${field}.${key}`, message: "muss true oder false sein." });
   }
 }
 
@@ -324,21 +355,24 @@ function checkReferences(records: Parsed[], profileLine: number | null, problems
 }
 
 function build(records: Parsed[]): Cv {
-  const of = (type: RecordType) => records.filter((record) => record.type === type).map((record) => record.fields);
+  const of = (type: RecordType) => records.filter((record) => record.type === type).map((record): Fields & { line: number } => ({ ...record.fields, line: record.line }));
   // checkReferences has ensured that there is exactly one profile.
   const [profile] = of("profile");
   return {
     profile: {
       id: profile.id as string,
+      line: profile.line,
       name: text(profile.name),
       displayName: optionalText(profile.displayName),
-      publish: { displayName: isFields(profile.publish) && profile.publish.displayName === true },
+      publish: { displayName: approved(profile.publish, "displayName"), chat: approved(profile.publish, "chat") },
       title: text(profile.title),
       location: optionalText(profile.location),
       summary: text(profile.summary),
     },
     stations: of("station").map((fields) => ({
       id: fields.id as string,
+      line: fields.line,
+      publish: { chat: approved(fields.publish, "chat") },
       title: text(fields.title),
       organization: text(fields.organization),
       location: optionalText(fields.location),
@@ -346,17 +380,36 @@ function build(records: Parsed[]): Cv {
       to: (fields.to as string | undefined) ?? null,
       description: text(fields.description),
     })),
-    skills: of("skill").map((fields) => ({ id: fields.id as string, name: text(fields.name), category: optionalText(fields.category) })),
+    skills: of("skill").map((fields) => ({
+      id: fields.id as string,
+      line: fields.line,
+      publish: { chat: approved(fields.publish, "chat") },
+      name: text(fields.name),
+      category: optionalText(fields.category),
+    })),
     projects: of("project").map((fields) => ({
       id: fields.id as string,
+      line: fields.line,
+      publish: { chat: approved(fields.publish, "chat") },
       title: text(fields.title),
       summary: text(fields.summary),
       role: optionalText(fields.role),
       year: (fields.year as number | undefined) ?? null,
       skills: (fields.skills as string[] | undefined) ?? [],
     })),
-    faq: of("faq").map((fields) => ({ id: fields.id as string, question: text(fields.question), answer: text(fields.answer) })),
+    faq: of("faq").map((fields) => ({
+      id: fields.id as string,
+      line: fields.line,
+      publish: { chat: approved(fields.publish, "chat") },
+      question: text(fields.question),
+      answer: text(fields.answer),
+    })),
   };
+}
+
+/** An approval counts only as an explicit `true`; a missing `publish` object or a missing key approves nothing. */
+function approved(publish: unknown, key: string): boolean {
+  return isFields(publish) && publish[key] === true;
 }
 
 function text(value: unknown): string {

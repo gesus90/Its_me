@@ -2,19 +2,25 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-// Qdrant is an internal service without a published port that only the backend can reach. Local data and the server
-// configuration stay out of Git, build and deployment. These tests hold compose.yaml, CI and the ignore rules to that.
-// Whether Qdrant is actually reachable is checked by the integration test under server/.
+// Qdrant is an internal service without a published port that only the backend services can reach. The local embedding
+// model runs in its own internal network, the import starts only by hand. Local data and the server configuration stay
+// out of Git, build and deployment. These tests hold compose.yaml, CI and the ignore rules to that. Whether Qdrant and
+// the model are actually reachable is checked by the integration tests under server/.
 const ROOT = resolve(import.meta.dir, "..");
 
 type Service = {
   image: string;
+  profiles?: string[];
+  entrypoint?: string[];
   command?: string[];
+  restart?: string;
   ports?: unknown;
   expose?: string[];
   environment?: Record<string, string>;
-  volumes?: (string | { type: string; source: string; target: string; read_only?: boolean })[];
+  volumes?: (string | { type: string; source: string; target: string; read_only?: boolean; bind?: { create_host_path?: boolean } })[];
   networks?: string[];
+  security_opt?: string[];
+  depends_on?: Record<string, { condition: string }>;
 };
 type Compose = {
   services: Record<string, Service>;
@@ -46,21 +52,30 @@ const LOCAL_DATA_PATTERNS = [".env", ".env.*", "!.env.example", "/data/", "*.jso
 /** Number words the documentation uses to state the number of CI jobs. */
 const COUNT_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5 };
 
+const ISOLATED = {
+  internal: true,
+  driver_opts: { "com.docker.network.bridge.gateway_mode_ipv4": "isolated", "com.docker.network.bridge.gateway_mode_ipv6": "isolated" },
+};
+
+function membersOf(network: string): string[] {
+  return Object.entries(compose.services)
+    .filter(([, service]) => service.networks?.includes(network))
+    .map(([name]) => name)
+    .sort();
+}
+
 describe("Qdrant als interner Dienst (compose.yaml)", () => {
-  test("es gibt genau Qdrant und das Backend, und kein Dienst veröffentlicht einen Port", () => {
-    expect(Object.keys(compose.services).sort()).toEqual(["backend", "qdrant"]);
+  test("es gibt Qdrant, das Backend und die Dienste des Imports, und kein Dienst veröffentlicht einen Port", () => {
+    expect(Object.keys(compose.services).sort()).toEqual(["backend", "embedding", "embedding-model", "qdrant", "rag-import"]);
     for (const service of Object.values(compose.services)) expect(service.ports).toBeUndefined();
     expect(compose.services.qdrant.expose).toEqual(["6333"]);
+    for (const service of Object.values(compose.services)) expect(service.security_opt).toEqual(["no-new-privileges:true"]);
   });
 
-  test("Qdrant hängt nur im internen, vom Rechner isolierten Netz, das er allein mit dem Backend teilt", () => {
+  test("Qdrant hängt nur im internen, vom Rechner isolierten Netz, das er allein mit den Backend-Diensten teilt", () => {
     expect(compose.services.qdrant.networks).toEqual(["qdrant-intern"]);
-    expect(compose.networks["qdrant-intern"]).toEqual({
-      internal: true,
-      driver_opts: { "com.docker.network.bridge.gateway_mode_ipv4": "isolated", "com.docker.network.bridge.gateway_mode_ipv6": "isolated" },
-    });
-    const members = Object.entries(compose.services).filter(([, service]) => service.networks?.includes("qdrant-intern"));
-    expect(members.map(([name]) => name).sort()).toEqual(["backend", "qdrant"]);
+    expect(compose.networks["qdrant-intern"]).toEqual(ISOLATED);
+    expect(membersOf("qdrant-intern")).toEqual(["backend", "qdrant", "rag-import"]);
   });
 
   test("Qdrant verlangt einen Schlüssel aus der lokalen Konfiguration und sendet keine Telemetrie", () => {
@@ -88,6 +103,76 @@ describe("Qdrant als interner Dienst (compose.yaml)", () => {
   });
 });
 
+describe("RAG-Import mit lokalem Embedding-Modell (compose.yaml)", () => {
+  const { embedding, "embedding-model": download, "rag-import": importer, backend } = compose.services;
+
+  test("das Embedding-Modell läuft im eigenen internen Netz, das es nur mit dem Import teilt, und lädt nichts nach", () => {
+    expect(embedding.image).toMatch(/^ghcr\.io\/huggingface\/text-embeddings-inference:cpu-\d+\.\d+$/);
+    expect(embedding.networks).toEqual(["embedding-intern"]);
+    expect(compose.networks["embedding-intern"]).toEqual(ISOLATED);
+    expect(membersOf("embedding-intern")).toEqual(["embedding", "rag-import"]);
+    expect(embedding.expose).toEqual(["80"]);
+    // A local path instead of a model name: the service reads only the files in the read-only volume.
+    expect(embedding.command?.slice(0, 2)).toEqual(["--model-id", "/models/bge-m3"]);
+    expect(embedding.volumes).toEqual(["embedding-models:/models:ro"]);
+    expect(embedding.environment?.HF_HUB_OFFLINE).toBe("1");
+    expect(Object.keys(compose.volumes)).toContain("embedding-models");
+  });
+
+  test("nur der einmalige Modell-Download hat Internet und sieht weder Qdrant noch eigene Daten", () => {
+    expect(download.networks).toEqual(["model-download"]);
+    expect(compose.networks["model-download"]?.internal).toBeUndefined();
+    expect(membersOf("model-download")).toEqual(["embedding-model"]);
+    expect(download.command).toEqual(["bun", "scripts/download-embedding-model.mjs", "/models"]);
+    expect(download.volumes).toEqual([
+      "./scripts/download-embedding-model.mjs:/app/scripts/download-embedding-model.mjs:ro",
+      "./scripts/embedding-model.json:/app/scripts/embedding-model.json:ro",
+      "embedding-models:/models",
+    ]);
+    expect(download.environment).toBeUndefined();
+  });
+
+  test("der Import liest den Datenordner nur lesend, verlangt, dass er existiert, und spricht nur lokale Dienste an", () => {
+    const bunVersion = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { packageManager: string }).packageManager.replace("bun@", "");
+    expect(importer.image).toBe(`oven/bun:${bunVersion}-slim`);
+    expect(download.image).toBe(importer.image);
+    expect(importer.entrypoint).toEqual(["bun", "server/rag.ts"]);
+    // Without arguments the service only previews; writing needs the ID of a previewed plan.
+    expect(importer.command).toEqual(["preview"]);
+    expect(importer.environment).toMatchObject({ QDRANT_URL: "http://qdrant:6333", EMBEDDING_URL: "http://embedding:80", EMBEDDING_MODEL: "BAAI/bge-m3", RAG_DATA_DIR: "/data" });
+    expect(importer.environment?.QDRANT_API_KEY).toStartWith("${QDRANT_API_KEY:?");
+    expect(Object.keys(importer.environment ?? {}).filter((key) => /OPENROUTER|OPENAI|API_KEY/.test(key))).toEqual(["QDRANT_API_KEY"]);
+    expect(importer.volumes).toEqual([
+      "./server:/app/server:ro",
+      { type: "bind", source: "${RAG_DATA_DIR:-~/.local/share/its-me/data}", target: "/data", read_only: true, bind: { create_host_path: false } },
+    ]);
+    expect(importer.depends_on).toEqual({ qdrant: { condition: "service_healthy" }, embedding: { condition: "service_healthy" } });
+  });
+
+  test("nichts startet den Import von selbst: Profile, kein Neustart, der Backend-Start bleibt unverändert", () => {
+    expect(embedding.profiles).toEqual(["rag"]);
+    expect(importer.profiles).toEqual(["rag"]);
+    expect(download.profiles).toEqual(["rag-setup"]);
+    for (const service of Object.values(compose.services)) expect(service.restart).toBeUndefined();
+    expect(backend.profiles).toBeUndefined();
+    expect(compose.services.qdrant.profiles).toBeUndefined();
+    expect(backend.command).toEqual(["bun", "server/main.ts"]);
+  });
+
+  test("das Modell ist auf Revision, Größe und SHA-256 jeder Datei festgelegt und passt zu compose.yaml", () => {
+    const manifest = JSON.parse(readFileSync(join(ROOT, "scripts/embedding-model.json"), "utf8")) as { model: string; revision: string; directory: string; files: { path: string; size: number; sha256: string }[] };
+    expect(manifest.model).toBe(importer.environment?.EMBEDDING_MODEL ?? "");
+    expect(embedding.command?.[1]).toBe(`/models/${manifest.directory}`);
+    expect(manifest.revision).toMatch(/^[0-9a-f]{40}$/);
+    expect(manifest.files.length).toBeGreaterThan(0);
+    for (const file of manifest.files) {
+      expect(file.sha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(Number.isInteger(file.size) && file.size > 0).toBe(true);
+      expect(file.path).not.toMatch(/^\/|\.\./);
+    }
+  });
+});
+
 describe("Integration in der CI (.github/workflows/ci.yml)", () => {
   const job = workflow.jobs.integration;
 
@@ -104,6 +189,9 @@ describe("Integration in der CI (.github/workflows/ci.yml)", () => {
     expect(job.steps.map((step) => step.run).filter(Boolean)).toEqual(["bun server/main.ts", "bun test ./server"]);
     // Without CV_FILE the start loads the fictional template; the import tests create their own fictional files.
     expect(job.env?.CV_FILE).toBeUndefined();
+    // The RAG import test uses a simulated model on 127.0.0.1 in CI; there is no model download and no data directory.
+    expect(job.env?.EMBEDDING_URL).toBeUndefined();
+    expect(job.env?.RAG_DATA_DIR).toBeUndefined();
   });
 
   test("kein Job veröffentlicht Ports von Service-Containern", () => {
@@ -201,6 +289,9 @@ describe("Lokale Daten bleiben außerhalb von Git, Build und Deployment", () => 
       ["QDRANT_API_KEY", "beispiel-schluessel-bitte-ersetzen"],
       ["QDRANT_TIMEOUT_MS", "2000"],
     ]);
+    // The settings of the import are documented as comments; without them the defaults of compose.yaml apply.
+    const template = readFileSync(join(ROOT, ".env.example"), "utf8");
+    for (const key of ["RAG_DATA_DIR", "RAG_COLLECTION", "EMBEDDING_TIMEOUT_MS"]) expect(template).toMatch(new RegExp(`^# ${key}=`, "m"));
   });
 
   test("der Anwendungscode der Seite bindet weder Backend noch lokale Daten ein", () => {

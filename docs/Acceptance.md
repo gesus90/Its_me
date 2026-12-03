@@ -143,7 +143,21 @@ Checks for the optional portrait between subtitle and input field ([DESIGN.md](.
 
 `bun run test:e2e` checks steps 2 to 6 on all four target sizes with the placeholder (`e2e/portrait.spec.ts`, [Tests.md](./Tests.md), section 4.2), and `bun run test:frontend` checks the file requirements and the build (step 7 and 8). The visual impression of a real photo remains a manual task.
 
-## 12. Limits of the manual acceptance
+## 12. RAG import with OpenCode
+
+Checks for the manually started import of approved entries into Qdrant ([Configuration.md](./Configuration.md), section 11). Use fictional data only and an isolated environment, for example a separate Compose project with `COMPOSE_PROJECT_NAME=its-me-abnahme`, its own key and a data directory outside the working tree in `RAG_DATA_DIR`. Requires the installation from [Configuration.md](./Configuration.md), section 11.3, and OpenCode with a configured model.
+
+1. **Empty installation:** `bun server/rag.ts init` creates the empty data directory. `docker compose run --rm backend` reports `0 Collections`, and `docker compose run --rm --no-TTY rag-import preview` reports `0 JSONL-Dateien` and no changes. Running `init` again with a file in the directory keeps the file byte for byte (compare `sha256sum`).
+2. **Placing a file starts nothing:** Put a fictional file in the CV data format with some records approved by `"publish": {"chat": true}` and one without approval into the data directory. `docker compose run --rm backend` still reports `0 Collections`.
+3. **Start the skill:** In OpenCode in the repository root, `opencode debug skill` lists `rag-import`. Ask "Bitte die RAG-Import-Vorschau erstellen": OpenCode loads the skill, runs only the preview command and asks for approval of the named plan ID. The output contains counts, types, lines and technical IDs, but no file name, record ID, text or vector, and Qdrant still has no collection.
+4. **Approved import:** Answer "Ja, Plan `<plan-id>` anwenden": OpenCode runs `apply` with that ID and reports the new entries. Without such an answer it runs nothing.
+5. **Repetition, update and withdrawal:** A new preview reports everything as unchanged. Change one approved answer: one update. Set `"chat": false` on one record: one removal, which happens only after the plan is approved. Change the file between preview and apply: `apply` ends with exit code `4`.
+6. **Test question:** `docker compose run --rm --no-TTY rag-import query "<question about an approved FAQ entry>"` lists the point ID of that entry first, with its source ID.
+7. **Errors:** An incomplete line ends the preview with exit code `3`, source ID, line and field. Moving the file away keeps its entries (listed as kept) until `--remove-missing` is approved. `docker compose stop embedding` followed by `docker compose run --rm --no-TTY --no-deps rag-import preview` reports `Embedding-Modell nicht verfügbar` with exit code `1`; the same with `qdrant` reports `Index nicht lesbar`. Afterwards the preview reports the index unchanged.
+8. **Isolation:** `docker port` prints nothing for `embedding` and `qdrant`. `docker exec <embedding container> curl -m 5 https://huggingface.co` fails, and the import container cannot write into `/data`.
+9. **No external provider:** OpenCode needs no OpenRouter key for the import. Search the OpenCode session (`opencode export`) and `docker compose logs embedding qdrant` for a unique marker from the fictional file: no match.
+
+## 13. Limits of the manual acceptance
 
 - Smartphone and tablet sizes are emulated in Chrome. A spot check on real devices (Safari on iOS and iPadOS, Chrome on Android), with real iPadOS split-screen sizes and with screen readers complements the emulation.
 - The browser E2E tests run in Chromium only; Firefox and Safari need a manual check.

@@ -9,9 +9,10 @@ import { describeStartPageName, EXAMPLE_DISPLAY_NAME, loadStartPageName, startPa
 // Fictional records. Values marked "GEHEIM" must never appear in the public value.
 const PROFILE: Profile = {
   id: "profil",
+  line: 1,
   name: "Kim Muster GEHEIM-NAME",
   displayName: "Kim Muster",
-  publish: { displayName: true },
+  publish: { displayName: true, chat: true },
   title: "GEHEIM-TITEL",
   location: "GEHEIM-ORT",
   summary: "GEHEIM-TEXT",
@@ -21,10 +22,10 @@ const DIR = mkdtempSync(join(tmpdir(), "its-me-startname-"));
 function loaded(profile: Partial<Profile>, source: CvSource = { kind: "local" }): Extract<CvLoad, { ok: true }> {
   const cv: Cv = {
     profile: { ...PROFILE, ...profile },
-    stations: [{ id: "s", title: "GEHEIM", organization: "GEHEIM", location: null, from: "2020-01", to: null, description: "GEHEIM" }],
-    skills: [{ id: "k", name: "GEHEIM", category: null }],
+    stations: [{ id: "s", line: 2, publish: { chat: true }, title: "GEHEIM", organization: "GEHEIM", location: null, from: "2020-01", to: null, description: "GEHEIM" }],
+    skills: [{ id: "k", line: 3, publish: { chat: true }, name: "GEHEIM", category: null }],
     projects: [],
-    faq: [{ id: "f", question: "GEHEIM", answer: "GEHEIM" }],
+    faq: [{ id: "f", line: 4, publish: { chat: true }, question: "GEHEIM", answer: "GEHEIM" }],
   };
   return { ok: true, cv, source };
 }
@@ -49,7 +50,7 @@ describe("Name für den Titel der Startseite", () => {
   });
 
   test("eine eigene Datei ohne Freigabe oder ohne Anzeigenamen ergibt den neutralen Titel, nie den Beispielnamen", () => {
-    for (const profile of [{ publish: { displayName: false } }, { displayName: null }, { displayName: null, publish: { displayName: false } }]) {
+    for (const profile of [{ publish: { displayName: false, chat: true } }, { displayName: null }, { displayName: null, publish: { displayName: false, chat: true } }]) {
       const name = startPageName(loaded(profile));
       expect(name).toEqual({ kind: "neutral" });
       expect(JSON.stringify(name)).not.toContain(EXAMPLE_DISPLAY_NAME);

@@ -42,17 +42,18 @@ describe("Gültige Lebenslaufdaten", () => {
       cv: {
         profile: {
           id: "profil",
+          line: 1,
           name: "Kim Muster GEHEIM-NAME",
           displayName: "Kim Muster",
-          publish: { displayName: true },
+          publish: { displayName: true, chat: false },
           title: "Testprofil GEHEIM-TITEL",
           location: "Teststadt GEHEIM-ORT",
           summary: "Fiktive Zusammenfassung GEHEIM-TEXT",
         },
-        stations: [{ id: "station-a", title: "Rolle", organization: "Test AG GEHEIM-FIRMA", location: null, from: "2020-01", to: "2021-12", description: "Beschreibung" }],
-        skills: [{ id: "skill-a", name: "Fähigkeit A", category: "Kategorie" }],
-        projects: [{ id: "projekt-a", title: "Projekt", summary: "Zusammenfassung", role: "Rolle", year: 2024, skills: ["skill-a"] }],
-        faq: [{ id: "faq-a", question: "Frage?", answer: "Antwort GEHEIM-ANTWORT" }],
+        stations: [{ id: "station-a", line: 2, publish: { chat: false }, title: "Rolle", organization: "Test AG GEHEIM-FIRMA", location: null, from: "2020-01", to: "2021-12", description: "Beschreibung" }],
+        skills: [{ id: "skill-a", line: 3, publish: { chat: false }, name: "Fähigkeit A", category: "Kategorie" }],
+        projects: [{ id: "projekt-a", line: 4, publish: { chat: false }, title: "Projekt", summary: "Zusammenfassung", role: "Rolle", year: 2024, skills: ["skill-a"] }],
+        faq: [{ id: "faq-a", line: 5, publish: { chat: false }, question: "Frage?", answer: "Antwort GEHEIM-ANTWORT" }],
       },
     });
   });
@@ -60,7 +61,7 @@ describe("Gültige Lebenslaufdaten", () => {
   test("optionale Felder dürfen fehlen, Texte werden an den Rändern gekürzt", () => {
     const profile = { type: "profile", id: "p", name: "  Kim  ", title: "Titel", summary: "Text" };
     const result = parseCv(jsonl(profile, { type: "station", id: "s", title: "Rolle", organization: "Org", location: "Ort", from: "2023-05", description: "Text" }, { type: "skill", id: "k", name: "Name" }, { type: "project", id: "x", title: "T", summary: "S" }));
-    expect(result.ok && result.cv.profile).toEqual({ id: "p", name: "Kim", displayName: null, publish: { displayName: false }, title: "Titel", location: null, summary: "Text" });
+    expect(result.ok && result.cv.profile).toEqual({ id: "p", line: 1, name: "Kim", displayName: null, publish: { displayName: false, chat: false }, title: "Titel", location: null, summary: "Text" });
     expect(result.ok && result.cv.stations[0]).toMatchObject({ location: "Ort", to: null });
     expect(result.ok && result.cv.skills[0].category).toBeNull();
     expect(result.ok && result.cv.projects[0]).toMatchObject({ role: null, year: null, skills: [] });
@@ -79,6 +80,22 @@ describe("Gültige Lebenslaufdaten", () => {
     }
   });
 
+  test("nur publish.chat: true gibt einen Datensatz jedes Typs für den öffentlichen Chat frei", () => {
+    for (const [publish, approved] of [[undefined, false], [{}, false], [{ chat: false }, false], [{ chat: true }, true]] as const) {
+      const result = parseCv(jsonl({ ...PROFILE, publish: { displayName: false, ...publish } }, { ...STATION, publish }, { ...SKILL, publish }, { ...PROJECT, publish }, { ...FAQ, publish }));
+      if (!result.ok) throw new Error(result.problems.map(formatProblem).join("\n"));
+      const { profile, stations, skills, projects, faq } = result.cv;
+      expect([profile, stations[0], skills[0], projects[0], faq[0]].map((record) => record.publish.chat)).toEqual(Array(5).fill(approved));
+      // The chat approval does not approve the display name for the start page.
+      expect(profile.publish.displayName).toBe(false);
+    }
+  });
+
+  test("jeder Datensatz kennt seine Zeile in der Datei, auch nach Leerzeilen", () => {
+    const result = parseCv(new TextEncoder().encode([JSON.stringify(PROFILE), "", JSON.stringify(SKILL), JSON.stringify(FAQ)].join("\n")));
+    expect(result.ok && [result.cv.profile.line, result.cv.skills[0].line, result.cv.faq[0].line]).toEqual([1, 3, 4]);
+  });
+
   test("akzeptiert UTF-8 mit Byte-Order-Mark, Windows-Zeilenenden, Leerzeilen und fehlenden Zeilenumbruch am Ende", () => {
     const text = "﻿" + JSON.stringify(PROFILE) + "\r\n\r\n   \n" + JSON.stringify({ ...SKILL, name: "Überprüfung äöü ß" });
     const result = parseCv(new TextEncoder().encode(text));
@@ -91,6 +108,9 @@ describe("Gültige Lebenslaufdaten", () => {
     expect(result.cv.profile.displayName).toBe("Max Beispiel");
     expect(result.cv.profile.publish.displayName).toBe(false);
     for (const list of [result.cv.stations, result.cv.skills, result.cv.projects, result.cv.faq]) expect(list.length).toBeGreaterThan(0);
+    // The template approves nothing for the public chat, so even a copy in the data directory adds no entry by itself.
+    const records = [result.cv.profile, ...result.cv.stations, ...result.cv.skills, ...result.cv.projects, ...result.cv.faq];
+    expect(records.filter((record) => record.publish.chat)).toEqual([]);
   });
 });
 
@@ -137,8 +157,11 @@ describe("Ungültige Lebenslaufdaten", () => {
     ["mit unbekanntem Feld", { ...SKILL, level: "GEHEIM" }, "Zeile 2, Feld „level“: ist kein bekanntes Feld für den Typ „skill“."],
     ["mit unbekanntem Feld, dessen Name Inhalt tragen könnte", { ...SKILL, "GEHEIM Name": 1 }, "Zeile 2: enthält ein unbekanntes Feld für den Typ „skill“."],
     ["mit Feld __proto__", '{"type":"skill","id":"x","name":"n","__proto__":{"GEHEIM":1}}', "Zeile 2: enthält ein unbekanntes Feld für den Typ „skill“."],
-    ["mit Freigabe als Wert", { ...PROFILE, id: "zwei", publish: true }, 'Zeile 2, Feld „publish“: muss ein Objekt sein, zum Beispiel {"displayName": true}.'],
-    ["mit Freigabe als Liste", { ...PROFILE, id: "zwei", publish: ["displayName"] }, 'Zeile 2, Feld „publish“: muss ein Objekt sein, zum Beispiel {"displayName": true}.'],
+    ["mit Freigabe als Wert", { ...PROFILE, id: "zwei", publish: true }, 'Zeile 2, Feld „publish“: muss ein Objekt sein, zum Beispiel {"chat": true}.'],
+    ["mit Freigabe als Liste", { ...PROFILE, id: "zwei", publish: ["displayName"] }, 'Zeile 2, Feld „publish“: muss ein Objekt sein, zum Beispiel {"chat": true}.'],
+    ["mit Chat-Freigabe als Text", { ...FAQ, publish: { chat: "ja" } }, "Zeile 2, Feld „publish.chat“: muss true oder false sein."],
+    ["mit Chat-Freigabe als Wert", { ...STATION, publish: true }, 'Zeile 2, Feld „publish“: muss ein Objekt sein, zum Beispiel {"chat": true}.'],
+    ["mit Anzeigenamen-Freigabe außerhalb des Profils", { ...SKILL, publish: { displayName: true } }, "Zeile 2, Feld „publish.displayName“: ist kein bekanntes Feld in „publish“."],
     ["mit Freigabe als Text", { ...PROFILE, id: "zwei", publish: { displayName: "ja" } }, "Zeile 2, Feld „publish.displayName“: muss true oder false sein."],
     ["mit unbekannter Freigabe", { ...PROFILE, id: "zwei", publish: { name: true } }, "Zeile 2, Feld „publish.name“: ist kein bekanntes Feld in „publish“."],
     ["mit unbekannter Freigabe, deren Name Inhalt tragen könnte", { ...PROFILE, id: "zwei", publish: { "GEHEIM Name": true } }, "Zeile 2, Feld „publish“: enthält ein unbekanntes Feld in „publish“."],

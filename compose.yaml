@@ -1,8 +1,12 @@
 # Local infrastructure for the backend. Qdrant runs as an internal service without a published port: no service has
-# a "ports" entry, and the "qdrant-intern" network is internal and isolated from the host. Only the "backend" service
-# is attached to the same network and reaches Qdrant at http://qdrant:6333; Qdrant additionally requires an API key.
-# The knowledge base stays empty, no collections are created. On startup the backend loads the CV data.
-# Startup and checks: docs/Configuration.md, section 10.
+# a "ports" entry, and the "qdrant-intern" network is internal and isolated from the host. Only the backend services
+# ("backend" and "rag-import") are attached to the same network and reach Qdrant at http://qdrant:6333; Qdrant
+# additionally requires an API key. On startup the backend loads the CV data; it creates nothing in Qdrant.
+# The services of the "rag" profile import approved entries from your own data directory into Qdrant, but only when the
+# import is started by hand with a preview and an approved plan. The embedding model runs locally in its own internal
+# network ("embedding-intern") without a route to the outside; only the one-off download "embedding-model" uses the
+# internet, to load the pinned model files into the model volume.
+# Startup and checks: docs/Configuration.md, sections 10 and 11.
 name: its-me
 
 services:
@@ -58,6 +62,85 @@ services:
       qdrant:
         condition: service_healthy
 
+  # Local embedding model (Text Embeddings Inference on the CPU) for the import. It reads only the model files from the
+  # read-only volume, downloads nothing (local path instead of a model name) and is reachable only in "embedding-intern".
+  embedding:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8
+    profiles: ["rag"]
+    # Batches of at most 2048 tokens keep the memory need of the CPU model moderate; longer texts are truncated.
+    command: ["--model-id", "/models/bge-m3", "--max-batch-tokens", "2048", "--max-client-batch-size", "16", "--auto-truncate"]
+    environment:
+      HF_HUB_OFFLINE: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+    expose:
+      - "80"
+    volumes:
+      - embedding-models:/models:ro
+    networks:
+      - embedding-intern
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1:80/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 10s
+
+  # One-off download of the pinned model files into the model volume (scripts/embedding-model.json). The only service
+  # with internet access; it sees neither Qdrant nor your own data.
+  embedding-model:
+    image: oven/bun:1.4.5-slim
+    profiles: ["rag-setup"]
+    working_dir: /app
+    command: ["bun", "scripts/download-embedding-model.mjs", "/models"]
+    volumes:
+      - ./scripts/download-embedding-model.mjs:/app/scripts/download-embedding-model.mjs:ro
+      - ./scripts/embedding-model.json:/app/scripts/embedding-model.json:ro
+      - embedding-models:/models
+    networks:
+      - model-download
+    security_opt:
+      - no-new-privileges:true
+
+  # Import of approved entries (bun server/rag.ts). It starts only by hand, never on its own: "preview" reads sources and
+  # index without writing, "apply <plan>" writes the previewed plan. It reads your own data directory read-only.
+  rag-import:
+    image: oven/bun:1.4.5-slim
+    profiles: ["rag"]
+    working_dir: /app
+    entrypoint: ["bun", "server/rag.ts"]
+    command: ["preview"]
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY fehlt. .env.example nach .env kopieren und einen eigenen Schlüssel eintragen.}
+      QDRANT_TIMEOUT_MS: ${QDRANT_TIMEOUT_MS:-2000}
+      EMBEDDING_URL: http://embedding:80
+      EMBEDDING_MODEL: BAAI/bge-m3
+      EMBEDDING_TIMEOUT_MS: ${EMBEDDING_TIMEOUT_MS:-60000}
+      RAG_COLLECTION: ${RAG_COLLECTION:-its-me-knowledge}
+      RAG_DATA_DIR: /data
+    # The backend code and your own data directory, both read-only. The directory must exist (bun server/rag.ts init);
+    # Docker does not create it, so a missing directory stops the start instead of an empty one appearing unnoticed.
+    volumes:
+      - ./server:/app/server:ro
+      - type: bind
+        source: ${RAG_DATA_DIR:-~/.local/share/its-me/data}
+        target: /data
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - qdrant-intern
+      - embedding-intern
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      embedding:
+        condition: service_healthy
+
 networks:
   qdrant-intern:
     # Internal: no route to the outside. Isolated (Docker Engine 28 or later): the bridge has no address on the host, so
@@ -66,7 +149,16 @@ networks:
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
       com.docker.network.bridge.gateway_mode_ipv6: isolated
+  embedding-intern:
+    # Internal and isolated like qdrant-intern: texts and embeddings never leave the machine.
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+  # Normal network with internet access, used only by the one-off model download.
+  model-download: {}
 
 volumes:
   qdrant-storage:
   qdrant-snapshots:
+  embedding-models:
