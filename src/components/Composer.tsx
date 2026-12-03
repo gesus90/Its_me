@@ -1,5 +1,6 @@
-import { useId, useState, type FormEvent, type RefObject } from "react";
-import { DEMO_MODE_LABELS, type DemoMode } from "../chat";
+import { useId, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import type { DemoMode } from "../chat";
+import { useTexts } from "../texts";
 import { LockIcon, SendIcon } from "./Icons";
 
 interface ComposerProps {
@@ -13,6 +14,8 @@ interface ComposerProps {
   onSubmit: (question: string) => void;
   /** Reference to the input so the app can move focus there. */
   inputRef: RefObject<HTMLInputElement | null>;
+  /** Language switch next to the footer links; the stylesheet shows it there only below 700px app width. */
+  languageSwitch: ReactNode;
 }
 
 /** Position of the custom text caret: character index in the field and horizontal scroll of the field in pixels. */
@@ -31,7 +34,8 @@ function caretOf(field: HTMLInputElement): CaretPosition | null {
   return { index: selectionStart, scroll: field.scrollLeft };
 }
 
-export function Composer({ busy, ready, demoMode, onSubmit, inputRef }: ComposerProps) {
+export function Composer({ busy, ready, demoMode, onSubmit, inputRef, languageSwitch }: ComposerProps) {
+  const texts = useTexts();
   const [value, setValue] = useState("");
   const [caret, setCaret] = useState<CaretPosition | null>(null);
   const inputId = useId();
@@ -48,7 +52,7 @@ export function Composer({ busy, ready, demoMode, onSubmit, inputRef }: Composer
     <div className="composer">
       <form className={busy ? "cm busy" : "cm"} onSubmit={submit}>
         <label htmlFor={inputId} className="sr-only">
-          Frage stellen
+          {texts.questionLabel}
         </label>
         <div className="field">
           <input
@@ -57,7 +61,7 @@ export function Composer({ busy, ready, demoMode, onSubmit, inputRef }: Composer
             type="text"
             autoComplete="off"
             disabled={!ready}
-            placeholder="Stell eine Frage zur Demo …"
+            placeholder={texts.placeholder}
             value={value}
             onChange={(event) => {
               setValue(event.target.value);
@@ -80,20 +84,21 @@ export function Composer({ busy, ready, demoMode, onSubmit, inputRef }: Composer
             </span>
           )}
         </div>
-        <button type="submit" className="send" aria-label="Frage senden" disabled={busy || value.trim() === ""}>
+        <button type="submit" className="send" aria-label={texts.send} disabled={busy || value.trim() === ""}>
           <SendIcon />
         </button>
       </form>
       <div className="foot">
         <p className="privacy">
           <LockIcon />
-          Kein Tracking. Der Chatverlauf wird nicht gespeichert.
+          {texts.privacy}
         </p>
-        <p className="legal">
-          <a href="#impressum">Impressum</a>
-          <a href="#datenschutz">Datenschutz</a>
-          {ready && demoMode !== "normal" && <span className="mode">Demo-Zustand: {DEMO_MODE_LABELS[demoMode]}</span>}
-        </p>
+        <div className="legal">
+          <a href="#impressum">{texts.legalNotice}</a>
+          <a href="#datenschutz">{texts.privacyLink}</a>
+          {languageSwitch}
+          {ready && demoMode !== "normal" && <span className="mode">{texts.demoState(demoMode)}</span>}
+        </div>
       </div>
     </div>
   );

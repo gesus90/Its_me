@@ -1,4 +1,5 @@
 import type { SectionContent } from "../demoData";
+import { useTexts } from "../texts";
 
 interface SectionViewProps {
   section: SectionContent;
@@ -7,6 +8,7 @@ interface SectionViewProps {
 }
 
 export function SectionView({ section, busy, onAsk }: SectionViewProps) {
+  const texts = useTexts();
   const headingId = `${section.id}-title`;
 
   return (
@@ -23,7 +25,7 @@ export function SectionView({ section, busy, onAsk }: SectionViewProps) {
         ))}
       </ul>
       <button type="button" className="btn2 ask" disabled={busy} onClick={() => onAsk(section.question)}>
-        Im Chat fragen: {section.question}
+        {texts.askInChat(section.question)}
       </button>
     </section>
   );

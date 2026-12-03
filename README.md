@@ -2,7 +2,7 @@
 
 ![Bun 1.4.5](./docs/badges/bun.svg) ![React 19.3.1](./docs/badges/react.svg) ![TypeScript 6.0.3](./docs/badges/typescript.svg) ![Qdrant 1.20.3 · RAG planned](./docs/badges/qdrant.svg)
 
-A neutral, cloneable template for your own personal website with an interactive CV, for job applications and presentations. The site is called "Its me!" and opens with a chat interface. The current stage is a static, clickable prototype that uses fictional sample data only: a single-page application whose one page URL is `/`, pre-rendered at build time. A backend with Qdrant is prepared as an internal service with an empty knowledge base and a CV import. Answers from approved sources (RAG) are planned.
+A neutral, cloneable template for your own personal website with an interactive CV, for job applications and presentations. The site is called "Its me!" and opens with a chat interface. The current stage is a static, clickable prototype that uses fictional sample data only: a single-page application whose one page URL is `/`, pre-rendered at build time. The site is available in German and English; the first visit follows the region of the browser locale (DE, AT and CH German, everything else English), and the switch "DE | EN" changes the language and remembers the choice in the browser only. A backend with Qdrant is prepared as an internal service with an empty knowledge base and a CV import. Answers from approved sources (RAG) are planned.
 
 The template contains no personal data. Every profile, project and contact entry is fictional, including the sample name "Alex Beispiel". Real data stays outside Git.
 
@@ -49,16 +49,16 @@ docker compose run --rm backend bun test ./server
 ## Set up your own clone
 
 1. Create your own private repository from the template (for example `<owner>/its-me`) and clone it as shown in the quick start.
-2. Change the package name in `package.json` (default `its-me`) and the document title and description in `index.html` (default "Its me! – …").
-3. Replace the sample questions, demo answers, sources, profile, projects and contact in `src/demoData.ts` and the career stations, skills and work samples in `src/experience.ts` with your own approved content. With real content, set `USES_DEMO_DATA` in `src/demoData.ts` to `false` to remove the "Demo · Beispieldaten" pill.
-4. Adapt the tests in `tests/` and `e2e/` to your content, especially `tests/document.test.ts`, `tests/template.test.ts`, `tests/app.test.tsx`, `tests/chat.test.ts` and `e2e/nutzerwege.spec.ts`, then run all checks.
+2. Change the package name in `package.json` (default `its-me`) and the document title and description for both languages in `src/texts.ts` (default "Its me! – …"). `index.html` carries the English ones as the default language; the build takes them from `src/texts.ts`.
+3. Replace the sample questions, demo answers, sources, profile, projects and contact in `src/demoData.ts` and the career stations, skills and work samples in `src/experience.ts` with your own approved content, in German and English with the same IDs. With real content, set `USES_DEMO_DATA` in `src/demoData.ts` to `false` to remove the "Demo · Beispieldaten" pill.
+4. Adapt the tests in `tests/` and `e2e/` to your content, especially `tests/document.test.ts`, `tests/template.test.ts`, `tests/app.test.tsx`, `tests/chat.test.ts`, `e2e/nutzerwege.spec.ts` and `e2e/language.spec.ts`, then run all checks.
 5. Never commit credentials, private raw data or machine-specific paths. The Qdrant key belongs in `.env`; real source files, exports and snapshots belong in `data/`. Create your own CV file as a copy of `server/examples/cv.example.jsonl` outside the working tree and set its directory as `CV_DIR` in `.env` ([docs/CVData.md](./docs/CVData.md)).
 
 ## Documentation
 
 - [AGENTS.md](./AGENTS.md) – Project context, directory boundaries and working rules for agents
 - [GUIDELINES.md](./GUIDELINES.md) – Development, style and content guidelines
-- [DESIGN.md](./DESIGN.md) – Colour tokens, typography, layout, chat states, experience section and rendering without JavaScript
+- [DESIGN.md](./DESIGN.md) – Colour tokens, typography, layout, chat states, experience section, rendering without JavaScript and language selection
 - [docs/Configuration.md](./docs/Configuration.md) – Bun scripts, pre-rendering, indexing, TypeScript, CI, protected Vercel preview, backend and Qdrant
 - [docs/Tests.md](./docs/Tests.md) – Test levels, coverage per area, browser E2E, integration, measurement limits and missing tests
 - [docs/CVData.md](./docs/CVData.md) – JSONL format of the CV data, storage of your own file, display name approval and error messages

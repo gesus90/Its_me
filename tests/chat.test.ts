@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  demoAnswer,
   findDemoAnswer,
   readDemoMode,
   remainingSuggestions,
@@ -9,10 +10,23 @@ import {
   type ChatMessage,
 } from "../src/chat";
 import { DEMO_ANSWERS, NAV_ITEMS, SECTIONS } from "../src/demoData";
-import { SKILLS, STATIONS, WORK_SAMPLES, WORK_STATUS_LABELS, blocksForSkill, skillLabel } from "../src/experience";
+import { EXPERIENCE_TEXTS, SKILLS, STATIONS, WORK_SAMPLES, WORK_STATUS_LABELS, blocksForSkill, skillLabel } from "../src/experience";
+import { LANGUAGES } from "../src/language";
 
 function pendingReply(question: string, attempt = 1): AssistantMessage {
-  return { id: "antwort-1", role: "assistant", question, status: "loading", attempt, answer: null };
+  return { id: "antwort-1", role: "assistant", question, status: "loading", attempt, answerId: null };
+}
+
+/** IDs, order and structure of content that has to be identical in every language; only the texts may differ. */
+function shape(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(shape);
+  if (value !== null && typeof value === "object") {
+    // Keywords belong to their language and may differ in number; IDs, states and skills must be identical.
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, key === "keywords" ? "keywords" : ["id", "status", "skills"].includes(key) ? entry : shape(entry)]),
+    );
+  }
+  return typeof value;
 }
 
 describe("Demo-Zustand aus der URL", () => {
@@ -30,18 +44,29 @@ describe("Demo-Zustand aus der URL", () => {
 });
 
 describe("Demo-Antworten", () => {
-  test("finden Antworten über den Fragetext und über Stichwörter", () => {
-    expect(findDemoAnswer("  Wie kann ich Kontakt aufnehmen?  ")?.id).toBe("kontakt");
-    expect(findDemoAnswer("Hast du ein Portfolio?")?.id).toBe("projekte");
-    expect(findDemoAnswer("Was machst du aktuell?")?.id).toBe("aktuell");
+  test("finden Antworten über den Fragetext und über Stichwörter in jeder Sprache", () => {
+    expect(findDemoAnswer("  Wie kann ich Kontakt aufnehmen?  ")).toBe("kontakt");
+    expect(findDemoAnswer("Hast du ein Portfolio?")).toBe("projekte");
+    expect(findDemoAnswer("Was machst du aktuell?")).toBe("aktuell");
     expect(findDemoAnswer("Wie wird das Wetter morgen?")).toBeNull();
+    expect(findDemoAnswer("How can I get in touch?")).toBe("kontakt");
+    expect(findDemoAnswer("Can I see your projects?")).toBe("projekte");
+    expect(findDemoAnswer("What are you doing currently?")).toBe("aktuell");
+    expect(findDemoAnswer("What will the weather be like tomorrow?")).toBeNull();
+  });
+
+  test("liefern eine Antwort in der gewünschten Sprache und brechen bei unbekannter ID ab", () => {
+    expect(demoAnswer("de", "kontakt").question).toBe("Wie kann ich Kontakt aufnehmen?");
+    expect(demoAnswer("en", "kontakt").question).toBe("How can I get in touch?");
+    expect(() => demoAnswer("en", "unbekannt")).toThrow("Unbekannte Demo-Antwort: unbekannt");
   });
 
   test("schließen Anfragen je nach Demo-Zustand ab", () => {
-    expect(resolveReply(pendingReply("Wer steckt hinter dieser Seite?"), "normal")).toMatchObject({ status: "answer", answer: { id: "profil" } });
-    expect(resolveReply(pendingReply("Wie wird das Wetter?"), "normal")).toMatchObject({ status: "no-source", answer: null });
-    expect(resolveReply(pendingReply("Wer steckt hinter dieser Seite?"), "keine-quelle")).toMatchObject({ status: "no-source", answer: null });
-    expect(resolveReply(pendingReply("Wer steckt hinter dieser Seite?"), "fehler")).toMatchObject({ status: "error", answer: null });
+    expect(resolveReply(pendingReply("Wer steckt hinter dieser Seite?"), "normal")).toMatchObject({ status: "answer", answerId: "profil" });
+    expect(resolveReply(pendingReply("Who is behind this site?"), "normal")).toMatchObject({ status: "answer", answerId: "profil" });
+    expect(resolveReply(pendingReply("Wie wird das Wetter?"), "normal")).toMatchObject({ status: "no-source", answerId: null });
+    expect(resolveReply(pendingReply("Wer steckt hinter dieser Seite?"), "keine-quelle")).toMatchObject({ status: "no-source", answerId: null });
+    expect(resolveReply(pendingReply("Wer steckt hinter dieser Seite?"), "fehler")).toMatchObject({ status: "error", answerId: null });
     expect(resolveReply(pendingReply("Wer steckt hinter dieser Seite?", 2), "fehler")).toMatchObject({ status: "answer" });
   });
 
@@ -57,74 +82,122 @@ describe("Demo-Antworten", () => {
     ]);
   });
 
-  test("schlagen nur noch nicht beantwortete Fragen vor", () => {
+  test("schlagen nur noch nicht beantwortete Fragen in der sichtbaren Sprache vor", () => {
     const answered: ChatMessage[] = [
       { id: "frage-1", role: "user", text: "Projekte?" },
-      { ...pendingReply("Projekte?"), status: "answer", answer: DEMO_ANSWERS[1] },
+      { ...pendingReply("Projekte?"), status: "answer", answerId: "projekte" },
       { ...pendingReply("Wetter?"), id: "antwort-2", status: "no-source" },
     ];
-    expect(remainingSuggestions(answered).map((answer) => answer.id)).toEqual(["profil", "kontakt", "aktuell"]);
+    expect(remainingSuggestions(answered, "de").map((answer) => answer.id)).toEqual(["profil", "kontakt", "aktuell"]);
+    expect(remainingSuggestions(answered, "en").map((answer) => answer.question)).toEqual([
+      "Who is behind this site?",
+      "How can I get in touch?",
+      "What are you working on right now?",
+    ]);
   });
 });
 
 describe("Beispieldaten", () => {
   test("jedes Zitat verweist auf eine vorhandene Quelle und jede Quelle wird zitiert", () => {
-    for (const answer of DEMO_ANSWERS) {
-      expect(answer.sources.length).toBeGreaterThan(0);
-      expect(answer.sources.length).toBeLessThanOrEqual(3);
-      const cited = new Set(answer.paragraphs.flatMap((paragraph) => splitCitations(paragraph).flatMap((part) => (part.kind === "cite" ? [part.index] : []))));
-      expect([...cited].sort()).toEqual(answer.sources.map((_, index) => index));
-      expect(findDemoAnswer(answer.question)?.id).toBe(answer.id);
+    for (const language of LANGUAGES) {
+      for (const answer of DEMO_ANSWERS[language]) {
+        expect(answer.sources.length).toBeGreaterThan(0);
+        expect(answer.sources.length).toBeLessThanOrEqual(3);
+        const cited = new Set(answer.paragraphs.flatMap((paragraph) => splitCitations(paragraph).flatMap((part) => (part.kind === "cite" ? [part.index] : []))));
+        expect([...cited].sort()).toEqual(answer.sources.map((_, index) => index));
+        expect(findDemoAnswer(answer.question)).toBe(answer.id);
+      }
     }
   });
 
-  test("die Navigation nennt Chat, Profil, Projekte, Erfahrungen und Kontakt; jeder Bereich fragt eine vorhandene Demo-Frage", () => {
-    expect(NAV_ITEMS.map((item) => item.label)).toEqual(["Chat", "Profil", "Projekte", "Erfahrungen", "Kontakt"]);
-    for (const section of Object.values(SECTIONS)) {
-      expect(DEMO_ANSWERS.some((answer) => answer.question === section.question)).toBe(true);
+  test("beide Sprachen haben dieselben Antworten, Quellen, Bereiche und Navigationspunkte in derselben Reihenfolge", () => {
+    expect(shape(DEMO_ANSWERS.en)).toEqual(shape(DEMO_ANSWERS.de));
+    expect(shape(SECTIONS.en)).toEqual(shape(SECTIONS.de));
+    expect(shape(NAV_ITEMS.en)).toEqual(shape(NAV_ITEMS.de));
+    // Every citation sits at the same position in both languages, so a switch keeps the open source.
+    for (const [index, answer] of DEMO_ANSWERS.de.entries()) {
+      const english = DEMO_ANSWERS.en[index];
+      const citations = (paragraphs: string[]) => paragraphs.map((paragraph) => paragraph.match(/\[\d+\]/g));
+      expect(citations(english.paragraphs)).toEqual(citations(answer.paragraphs));
+      expect(english.sources.map((source) => source.id)).toEqual(answer.sources.map((source) => source.id));
     }
+  });
+
+  test("die Navigation nennt die fünf Bereiche in beiden Sprachen; jeder Bereich fragt eine vorhandene Demo-Frage", () => {
+    expect(NAV_ITEMS.de.map((item) => item.label)).toEqual(["Chat", "Profil", "Projekte", "Erfahrungen", "Kontakt"]);
+    expect(NAV_ITEMS.en.map((item) => item.label)).toEqual(["Chat", "Profile", "Projects", "Experience", "Contact"]);
+    for (const language of LANGUAGES) {
+      for (const section of Object.values(SECTIONS[language])) {
+        expect(DEMO_ANSWERS[language].some((answer) => answer.question === section.question)).toBe(true);
+      }
+      expect(DEMO_ANSWERS[language].some((answer) => answer.question === EXPERIENCE_TEXTS[language].question)).toBe(true);
+    }
+  });
+
+  test("der Datenschutztext sagt, dass die Sprachwahl auf dem Gerät bleibt", () => {
+    const privacy = (language: "de" | "en") => DEMO_ANSWERS[language].flatMap((answer) => answer.sources).find((source) => source.id === "datenschutz")?.body;
+    expect(privacy("de")).toContain("Die Sprachwahl bleibt auf deinem Gerät.");
+    expect(privacy("en")).toContain("Your language choice stays on your device.");
   });
 
   test("verweisen nicht auf eine eigene Kontaktseite, weil Kontakt ein Bereich derselben Seite ist", () => {
-    expect(JSON.stringify({ DEMO_ANSWERS, SECTIONS })).not.toMatch(/eigene(n)? (Kontakt)?[Ss]eite/);
+    expect(JSON.stringify({ DEMO_ANSWERS, SECTIONS })).not.toMatch(/eigene(n)? (Kontakt)?[Ss]eite|separate contact page|contact page of (its|their) own/i);
   });
 
   test("enthalten keine Planungsnummern", () => {
-    const texts = JSON.stringify({ DEMO_ANSWERS, SECTIONS, NAV_ITEMS, SKILLS, STATIONS, WORK_SAMPLES });
+    const texts = JSON.stringify({ DEMO_ANSWERS, SECTIONS, NAV_ITEMS, SKILLS, STATIONS, WORK_SAMPLES, EXPERIENCE_TEXTS });
     expect(texts).not.toMatch(/\b[A-Z]{2,}[-_ ]?\d+\b/);
   });
 });
 
 describe("Lebenslauf unter Erfahrungen", () => {
-  const blocks = WORK_SAMPLES.flatMap((sample) => sample.blocks);
+  const blocks = WORK_SAMPLES.de.flatMap((sample) => sample.blocks);
+  const englishBlocks = WORK_SAMPLES.en.flatMap((sample) => sample.blocks);
 
   test("jede Fähigkeit zeigt sich an mindestens einer Arbeitsprobe und jeder Abschnitt nennt nur bekannte Fähigkeiten", () => {
-    for (const skill of SKILLS) {
+    for (const skill of SKILLS.de) {
       expect(blocks.some((block) => block.skills.includes(skill.id))).toBe(true);
     }
     for (const block of blocks) {
       expect(block.skills.length).toBeGreaterThan(0);
-      for (const id of block.skills) expect(SKILLS.map((skill) => skill.id)).toContain(id);
+      for (const id of block.skills) expect(SKILLS.de.map((skill) => skill.id)).toContain(id);
     }
-    expect(skillLabel("tests")).toBe("Tests und CI");
-    expect(() => skillLabel("unbekannt")).toThrow("Unbekannte Fähigkeit: unbekannt");
+    expect(skillLabel("de", "tests")).toBe("Tests und CI");
+    expect(skillLabel("en", "tests")).toBe("Tests and CI");
+    expect(() => skillLabel("de", "unbekannt")).toThrow("Unbekannte Fähigkeit: unbekannt");
+  });
+
+  test("beide Sprachen haben dieselben Arbeitsproben, Abschnitte, Stände, Fähigkeiten und Stationen", () => {
+    expect(shape(WORK_SAMPLES.en)).toEqual(shape(WORK_SAMPLES.de));
+    expect(shape(SKILLS.en)).toEqual(shape(SKILLS.de));
+    expect(shape(STATIONS.en)).toEqual(shape(STATIONS.de));
+    expect(Object.keys(WORK_STATUS_LABELS.en)).toEqual(Object.keys(WORK_STATUS_LABELS.de));
+    expect(Object.values(WORK_STATUS_LABELS.en)).toEqual(["Implemented and verified", "Not implemented yet", "Planned"]);
+    for (const language of LANGUAGES) {
+      const texts = EXPERIENCE_TEXTS[language];
+      expect(texts.skillList(["A", "B"])).toMatch(/: A, B\.$/);
+      expect(texts.selected("A", 1)).not.toBe(texts.selected("A", 2));
+    }
+    expect(EXPERIENCE_TEXTS.en.selected("Tests and CI", 1)).toBe("“Tests and CI” shows in 1 section of the work samples.");
+    expect(EXPERIENCE_TEXTS.en.selected("Architecture", 3)).toBe("“Architecture” shows in 3 sections of the work samples.");
   });
 
   test("filtert die Abschnitte einer Arbeitsprobe nach Fähigkeit", () => {
-    const [site] = WORK_SAMPLES;
+    const [site] = WORK_SAMPLES.de;
     expect(blocksForSkill(site, null)).toBe(site.blocks);
     expect(blocksForSkill(site, "tests").map((block) => block.id)).toEqual(["pruefung"]);
     expect(blocksForSkill(site, "datenschutz").map((block) => block.id)).toEqual(["spa", "backend", "rag"]);
   });
 
   test("die Website „Its me!“ ist die erste Arbeitsprobe und trennt den tatsächlichen Stand der Qdrant-Anbindung von geplanten RAG-Funktionen", () => {
-    expect(WORK_SAMPLES[0].title).toBe("Its me!");
+    const [site] = WORK_SAMPLES.de;
+    expect(site.title).toBe("Its me!");
     // The summary states what is implemented, how the SPA is structured, what backend and Qdrant are meant to do and how it is tested.
-    expect(WORK_SAMPLES[0].summary).toContain("was ich umgesetzt habe");
-    expect(WORK_SAMPLES[0].summary).toContain("wie die Single-Page-Anwendung aufgebaut ist");
-    expect(WORK_SAMPLES[0].summary).toContain("welche Aufgaben das Backend übernehmen soll, wofür Qdrant gedacht ist");
-    expect(WORK_SAMPLES[0].summary).toContain("wie ich alles prüfe");
-    expect(Object.keys(WORK_STATUS_LABELS)).toEqual(["umgesetzt", "offen", "geplant"]);
+    expect(site.summary).toContain("was ich umgesetzt habe");
+    expect(site.summary).toContain("wie die Single-Page-Anwendung aufgebaut ist");
+    expect(site.summary).toContain("welche Aufgaben das Backend übernehmen soll, wofür Qdrant gedacht ist");
+    expect(site.summary).toContain("wie ich alles prüfe");
+    expect(Object.keys(WORK_STATUS_LABELS.de)).toEqual(["umgesetzt", "offen", "geplant"]);
     const done = blocks.filter((block) => block.status === "umgesetzt");
     expect(done.map((block) => block.id)).toEqual(["oberflaeche", "spa", "pruefung"]);
     // What counts as implemented must not present Qdrant, search or model answers as available.
@@ -157,6 +230,28 @@ describe("Lebenslauf unter Erfahrungen", () => {
     }
   });
 
+  test("die englische Fassung trennt Stand, Aufgaben und Zweck genauso und stellt nichts Geplantes als verfügbar dar", () => {
+    const [site] = WORK_SAMPLES.en;
+    expect(site.title).toBe("Its me!");
+    expect(site.summary).toContain("what I have implemented, how the single-page application is built");
+    for (const block of englishBlocks.filter((entry) => entry.status === "umgesetzt")) {
+      expect(block.paragraphs.join(" ")).not.toMatch(/\b(Qdrant|[Vv]ectors?|RAG|model answers?|language model)\b/);
+    }
+    const backend = englishBlocks.find((block) => block.id === "backend");
+    expect(backend?.title).toBe("Backend and Qdrant");
+    expect(backend?.paragraphs[0]).toStartWith("Status: The infrastructure and the reading of the CV data are prepared.");
+    expect(backend?.paragraphs[0]).toContain("The knowledge base is empty, and the backend does not accept questions yet.");
+    expect(backend?.paragraphs[0]).toContain("the chat answers exclusively from demo data in the browser.");
+    expect(backend?.paragraphs[1]).toStartWith("Tasks of the backend: It is meant to accept the questions from the chat");
+    expect(backend?.paragraphs[1]).toContain("The browser never accesses Qdrant directly.");
+    expect(backend?.paragraphs[2]).toStartWith("Purpose of Qdrant: Qdrant is a vector database.");
+    expect(backend?.paragraphs[2]).toContain("The page remains buildable and usable even without a running Qdrant service.");
+    expect(englishBlocks.find((block) => block.id === "rag")?.paragraphs.join(" ")).toContain("Search and model answers are not available yet, and there is no knowledge base yet.");
+    for (const block of englishBlocks.filter((entry) => entry.status !== "umgesetzt")) {
+      expect(block.paragraphs.join(" ")).not.toMatch(/\b(is|are) (now |already )?(available|connected)\b/);
+    }
+  });
+
   test("der Abschnitt „Prüfung“ nennt nur den Prüfstand, den Skripte, Schwellen und CI-Workflow tatsächlich einrichten", async () => {
     const root = new URL("..", import.meta.url).pathname;
     const checks = blocks.find((block) => block.id === "pruefung")?.paragraphs.join(" ") ?? "";
@@ -167,6 +262,7 @@ describe("Lebenslauf unter Erfahrungen", () => {
       "zu 100 % ab, gemessen an Anweisungen, Verzweigungen, Funktionen und Zeilen",
       "Playwright in Chromium",
       "Smartphone, Tablet hoch und quer sowie Desktop",
+      "Sprachwahl",
       "ohne JavaScript",
       "CI-Workflow für GitHub Actions",
       "bei jedem Push",
@@ -174,6 +270,24 @@ describe("Lebenslauf unter Erfahrungen", () => {
     ]) {
       expect(checks).toContain(part);
     }
+    const englishChecks = englishBlocks.find((block) => block.id === "pruefung")?.paragraphs.join(" ") ?? "";
+    for (const part of [
+      "ESLint",
+      "strict TypeScript check",
+      "unit and component tests in Happy DOM",
+      "cover 100 % of the application code, measured by statements, branches, functions and lines",
+      "Playwright in Chromium",
+      "smartphone, tablet portrait and landscape and desktop",
+      "language selection",
+      "without JavaScript",
+      "CI workflow for GitHub Actions",
+      "on every push",
+      "Build, tests and page need no backend.",
+    ]) {
+      expect(englishChecks).toContain(part);
+    }
+    // The browser tests for the language selection exist.
+    expect(await Bun.file(`${root}e2e/language.spec.ts`).exists()).toBe(true);
 
     // Every statement in the text is backed by the project configuration; if a check is removed, this test fails.
     // Read as text, because an import would pull the check tooling into Bun's own coverage of the application code.
@@ -198,8 +312,9 @@ describe("Lebenslauf unter Erfahrungen", () => {
   });
 
   test("Stationen bleiben als Platzhalter gekennzeichnet, solange keine persönlichen Angaben freigegeben sind", () => {
-    expect(STATIONS).toHaveLength(1);
-    expect(STATIONS[0].period).toBe("Platzhalter");
+    expect(STATIONS.de).toHaveLength(1);
+    expect(STATIONS.de[0].period).toBe("Platzhalter");
+    expect(STATIONS.en[0].period).toBe("Placeholder");
     expect(JSON.stringify({ STATIONS, WORK_SAMPLES })).not.toMatch(/@|\+?\d[\d /-]{6,}/);
   });
 });
@@ -207,13 +322,20 @@ describe("Lebenslauf unter Erfahrungen", () => {
 describe("Auslieferung ohne Tracking und fremde Server", () => {
   const sourceFiles = Array.from(new Bun.Glob("src/**/*.{ts,tsx,css}").scanSync({ cwd: new URL("..", import.meta.url).pathname }));
 
-  test("der Anwendungscode nutzt weder Netzwerk noch Browser-Speicher", async () => {
+  test("der Anwendungscode nutzt kein Netzwerk und vom Browser-Speicher nur localStorage für die Sprachwahl", async () => {
     expect(sourceFiles.length).toBeGreaterThan(0);
     for (const file of sourceFiles) {
       const content = await Bun.file(new URL(`../${file}`, import.meta.url)).text();
-      expect(content).not.toMatch(/\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|localStorage|sessionStorage|indexedDB|document\.cookie)\b/);
+      expect(content).not.toMatch(/\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|sessionStorage|indexedDB|caches|document\.cookie|cookieStore)\b/);
       expect(content).not.toMatch(/https?:\/\//);
+      // Only the language module touches localStorage, and only for the key of the language choice.
+      if (file !== "src/language.ts") expect({ file, storage: /\blocalStorage\b/.test(content) }).toEqual({ file, storage: false });
     }
+    const language = await Bun.file(new URL("../src/language.ts", import.meta.url)).text();
+    // Besides the browser object itself, only reading the key appears; writing goes through the storage parameter.
+    expect([...new Set(Array.from(language.matchAll(/localStorage\.?(\w*)/g), (match) => match[1]))].sort()).toEqual(["", "getItem"]);
+    expect(language).toContain('storage.setItem(STORAGE_KEY, language)');
+    expect(language).toContain('storage.getItem(STORAGE_KEY)');
   });
 
   test("Build und Seite hängen weder von einem Backend noch von einem Qdrant-Dienst ab", async () => {
@@ -262,6 +384,7 @@ describe("Auslieferung ohne Tracking und fremde Server", () => {
     expect(css).toContain("@container app (min-width: 1024px)");
     expect(css).toContain("@container app (max-width: 1023px)");
     expect(css).toContain("@container app (max-width: 559px)");
+    expect(css).toContain("@container app (min-width: 700px)");
     expect(css).not.toMatch(/@media[^{]*(min|max)-width/);
   });
 
@@ -272,7 +395,7 @@ describe("Auslieferung ohne Tracking und fremde Server", () => {
     expect(noScript.length).toBeGreaterThan(0);
     expect(noScript).toContain(".view.off,\n  .nojs {\n    display: block;\n  }");
     // The notice pills above the title are plain text and stay visible without JavaScript.
-    expect(noScript).toMatch(/\.top,\n {2}\.sug,\n {2}\.cm,\n {2}\.ask,\n {2}\.skills,\n {2}\.skill-hint \{\n {4}display: none;/);
+    expect(noScript).toMatch(/\.top,\n {2}\.sug,\n {2}\.cm,\n {2}\.ask,\n {2}\.skills,\n {2}\.skill-hint,\n {2}\.lang \{\n {4}display: none;/);
     expect(noScript).not.toContain(".pill");
     expect(noScript).toContain(".scroll {\n    overflow: visible;\n  }");
     expect(css).toContain(".nojs {\n  display: none;\n}");

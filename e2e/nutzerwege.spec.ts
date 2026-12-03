@@ -343,7 +343,12 @@ test.describe("Startansicht", () => {
       const lockBox = element(".privacy svg").getBoundingClientRect();
       const privacyBox = privacy.getBoundingClientRect();
       const column = element(".dock .col").getBoundingClientRect();
+      const legal = element(".legal").getBoundingClientRect();
       const links = Array.from(document.querySelectorAll(".legal a"), (link) => link.getBoundingClientRect());
+      // Below 700px app width the language switch follows the links in the same line (DESIGN.md, section 10).
+      const items = Array.from(document.querySelectorAll(".legal > *"))
+        .filter((item) => item.getClientRects().length > 0)
+        .map((item) => item.getBoundingClientRect());
       const style = getComputedStyle(privacy);
       return {
         middle: (column.left + column.right) / 2,
@@ -352,12 +357,17 @@ test.describe("Startansicht", () => {
         font: [style.fontFamily.split(",")[0], style.fontWeight, style.fontSize, style.lineHeight],
         lock: [lockBox.width, lockBox.height],
         lockGap: textBox.left - lockBox.right,
-        gapToLinks: links[0].top - privacyBox.bottom,
+        gapToLinks: legal.top - privacyBox.bottom,
+        linkOffsets: links.map((link) => Math.round(((link.top + link.bottom) / 2 - (legal.top + legal.bottom) / 2) * 10) / 10),
         linkHeights: links.map((link) => link.height),
         linkGap: links[1].left - links[0].right,
-        links: (links[0].left + links[1].right) / 2,
+        row: (items[0].left + items[items.length - 1].right) / 2,
+        rows: new Set(items.map((item) => Math.round((item.top + item.bottom) / 2))).size,
+        switchGap: items.length > 2 ? items[2].left - links[1].right : null,
+        lineHeight: legal.height,
       };
     });
+    const narrow = (page.viewportSize()?.width ?? 0) < 700;
     expect(foot.gapToField).toBeCloseTo(10, 0);
     expect(foot.font).toEqual(["Outfit", "400", "12px", "18px"]);
     expect(Math.abs(foot.line - foot.middle)).toBeLessThanOrEqual(1);
@@ -365,8 +375,14 @@ test.describe("Startansicht", () => {
     expect(foot.lockGap).toBeCloseTo(6, 0);
     expect(foot.gapToLinks).toBeCloseTo(6, 0);
     expect(foot.linkHeights).toEqual([24, 24]);
+    expect(foot.linkOffsets).toEqual([0, 0]);
     expect(foot.linkGap).toBeCloseTo(16, 0);
-    expect(Math.abs(foot.links - foot.middle)).toBeLessThanOrEqual(1);
+    // Links and, below 700px, the language switch 12px next to them sit centered in one line.
+    expect(foot.rows).toBe(1);
+    expect(Math.abs(foot.row - foot.middle)).toBeLessThanOrEqual(1);
+    expect(foot.lineHeight).toBe(narrow ? 32 : 24);
+    if (narrow) expect(foot.switchGap).toBeCloseTo(12, 0);
+    else expect(foot.switchGap).toBeNull();
 
     const impressum = page.getByRole("link", { name: "Impressum" });
     const privacyLink = page.getByRole("link", { name: "Datenschutz" });
@@ -549,6 +565,12 @@ test.describe("Tastaturbedienung", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "Quellenpanel schließen" })).toBeFocused();
     await page.keyboard.press("Tab");
+    // When the source text is taller than a low bottom sheet, Chrome first puts the scrollable panel body into the tab
+    // order so that keyboard users can scroll it (expected browser behaviour, docs/Acceptance.md, section 3).
+    if (await page.evaluate(() => document.activeElement?.classList.contains("pb") === true)) {
+      expect(await page.locator("aside.pn .pb").evaluate((body) => body.scrollHeight > body.clientHeight)).toBe(true);
+      await page.keyboard.press("Tab");
+    }
     await expect(page.locator("aside.pn").getByRole("button", { name: "Vorherige" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.locator("aside.pn")).toHaveCount(0);
@@ -869,14 +891,19 @@ test.describe("ohne JavaScript", () => {
 
   test("stehen alle Bereiche lesbar untereinander und der Chat entfällt mit Hinweis", async ({ page }) => {
     await page.goto("/");
+    // Without a script the browser locale cannot be read, so the page stays in the default language English.
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page.locator(".view")).toHaveCount(5);
     for (const view of await page.locator(".view").all()) await expect(view).toBeVisible();
-    await expect(page.getByText("Der Chat braucht JavaScript.")).toBeVisible();
+    await expect(page.getByText("The chat needs JavaScript.")).toBeVisible();
     const experience = page.locator('[data-view="erfahrungen"]');
-    await expect(experience.getByRole("heading", { level: 2, name: "Werdegang" })).toBeVisible();
-    await expect(experience.getByText("Zweck von Qdrant: Qdrant ist eine Vektordatenbank.")).toBeVisible();
-    await expect(navigation(page)).toBeHidden();
-    await expect(page.getByRole("textbox", { name: "Frage stellen" })).toBeHidden();
+    await expect(experience.getByRole("heading", { level: 2, name: "Career path" })).toBeVisible();
+    await expect(experience.getByText("Purpose of Qdrant: Qdrant is a vector database.")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeHidden();
+    await expect(page.getByRole("textbox", { name: "Ask a question" })).toBeHidden();
+    // The language switch needs JavaScript and is omitted like the other controls.
+    await expect(page.locator(".lang")).toHaveCount(2);
+    for (const languageSwitch of await page.locator(".lang").all()) await expect(languageSwitch).toBeHidden();
     await expectNoHorizontalOverflow(page);
   });
 });

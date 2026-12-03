@@ -55,8 +55,10 @@ describe("Vorlage der Lebenslaufdaten", () => {
 
   test("die Seite zeigt Beispieldaten gekennzeichnet und den Beispielnamen der Vorlage", () => {
     expect(USES_DEMO_DATA).toBe(true);
-    expect(SECTIONS.profil.eyebrow).toBe("Profil · Beispieldaten");
-    expect(SECTIONS.profil.text).toStartWith(`${EXAMPLE_NAME} ist ein fiktiver Beispielname.`);
+    expect(SECTIONS.de.profil.eyebrow).toBe("Profil · Beispieldaten");
+    expect(SECTIONS.de.profil.text).toStartWith(`${EXAMPLE_NAME} ist ein fiktiver Beispielname.`);
+    expect(SECTIONS.en.profil.eyebrow).toBe("Profile · Sample data");
+    expect(SECTIONS.en.profil.text).toStartWith(`${EXAMPLE_NAME} is a fictional sample name.`);
   });
 
   test("die Dokumentation nennt jeden Typ und jedes Feld der Vorlage", () => {

@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { DEMO_ANSWERS, SECTIONS } from "../src/demoData";
 import { WORK_SAMPLES } from "../src/experience";
+import { LANGUAGES } from "../src/language";
+import { UI_TEXTS } from "../src/texts";
 
 // The repository is a cloneable template. These tests keep the template name consistent in every visible place and
 // prevent personal repository addresses or paths of a specific machine from entering the template.
@@ -29,12 +31,15 @@ describe("Name der Vorlage", () => {
     const title = /<title>([^<]*)<\/title>/.exec(readFileSync(join(ROOT, "index.html"), "utf8"))?.[1] ?? "";
     expect(title).toStartWith(`${SITE_NAME} – `);
 
-    const siteSources = DEMO_ANSWERS.flatMap((answer) => answer.sources).filter((source) => source.id === "its-me");
-    expect(siteSources.length).toBeGreaterThan(0);
-    for (const source of siteSources) expect(source.title).toBe(SITE_NAME);
-    expect(SECTIONS.projekte.items[0].title).toBe(SITE_NAME);
-    expect(WORK_SAMPLES[0].id).toBe("its-me");
-    expect(WORK_SAMPLES[0].title).toBe(SITE_NAME);
+    for (const language of LANGUAGES) {
+      expect(UI_TEXTS[language].document.title).toStartWith(`${SITE_NAME} – `);
+      const siteSources = DEMO_ANSWERS[language].flatMap((answer) => answer.sources).filter((source) => source.id === "its-me");
+      expect(siteSources.length).toBeGreaterThan(0);
+      for (const source of siteSources) expect(source.title).toBe(SITE_NAME);
+      expect(SECTIONS[language].projekte.items[0].title).toBe(SITE_NAME);
+      expect(WORK_SAMPLES[language][0].id).toBe("its-me");
+      expect(WORK_SAMPLES[language][0].title).toBe(SITE_NAME);
+    }
   });
 
   test("die README beschreibt die Einrichtung eines eigenen Klons", () => {

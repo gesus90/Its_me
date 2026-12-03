@@ -1,3 +1,5 @@
+import { useTexts } from "../texts";
+
 interface HeroPillsProps {
   /** `true` while questions, answers and sources come from sample data. With real data the demo pill disappears. */
   demo: boolean;
@@ -8,16 +10,18 @@ interface HeroPillsProps {
  * omitted without shifting anything else in the landing view.
  */
 export function HeroPills({ demo }: HeroPillsProps) {
+  const texts = useTexts();
+
   return (
     <div className="pills">
       <p className="pill">
         <span className="dot" aria-hidden="true" />
-        Antworten nur aus freigegebenen Quellen
+        {texts.sourcesPill}
       </p>
       {demo && (
         <p className="pill">
           <span className="dot" aria-hidden="true" />
-          Demo · Beispieldaten
+          {texts.demoPill}
         </p>
       )}
     </div>

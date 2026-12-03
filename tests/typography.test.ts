@@ -166,7 +166,7 @@ describe("Typografie", () => {
     const mono = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
       .filter((match) => match[2].includes("var(--font-mono)"))
       .map((match) => match[1].replace(/\/\*[\s\S]*?\*\//g, "").trim());
-    expect(mono).toEqual([".pill", ".eyebrow", ".cat,\n.tag", ".cite", ".ok", ".use", ".foot a,\n.foot .mode", ".ph"]);
+    expect(mono).toEqual([".lang button", ".pill", ".eyebrow", ".cat,\n.tag", ".cite", ".ok", ".use", ".foot a,\n.foot .mode", ".ph"]);
     // The privacy sentence in the footer is body text; only the links in it are labels.
     expect(rule(".foot")).not.toContain("--font-mono");
     expect(rule(".privacy")).not.toContain("--font-mono");
@@ -232,9 +232,54 @@ describe("Startansicht nach Entwurf", () => {
   test("Datenschutzsatz mit Schloss in der Textschrift 12/18 px, darunter getrennt die Links in der Etikettenschrift", () => {
     expect(declarations(rule(".foot"))).toEqual({ margin: "10px 0 0", color: "var(--mfg)", "text-align": "center" });
     expect(declarations(rule(".privacy"))).toMatchObject({ "justify-content": "center", gap: "6px", "font-size": "12px", "line-height": "18px" });
-    expect(declarations(rule(".legal"))).toMatchObject({ "justify-content": "center", gap: "0 16px" });
+    expect(declarations(rule(".legal"))).toMatchObject({ "flex-wrap": "wrap", "align-items": "center", "justify-content": "center", gap: "0 16px" });
     expect(declarations(rule(".foot a,\n.foot .mode"))).toEqual({ padding: "4px 0", font: "500 11.5px/16px var(--font-mono)" });
     expect(declarations(rule(".foot a"))).toMatchObject({ "text-decoration": "none" });
     expect(declarations(rule(".foot a:hover,\n.foot a:focus-visible"))).toEqual({ "text-decoration": "underline" });
+  });
+});
+
+describe("Sprachumschalter", () => {
+  test("ist eine Pille wie die Navigation: 44px hoch mit 36px hohen, mindestens 44px breiten Knöpfen in Geist Mono 600 13px", () => {
+    expect(declarations(rule(".lang"))).toEqual({
+      display: "inline-flex",
+      gap: "4px",
+      padding: "3px",
+      border: "1px solid var(--border)",
+      "border-radius": "999px",
+      background: "color-mix(in srgb, var(--surface) 72%, transparent)",
+      "-webkit-backdrop-filter": "blur(12px)",
+      "backdrop-filter": "blur(12px)",
+    });
+    const button = declarations(rule(".lang button"));
+    expect(button).toMatchObject({ "min-width": "44px", height: "36px", padding: "0 10px", "border-radius": "999px", color: "var(--mfg)" });
+    expect(button).toMatchObject({ font: "600 13px/16px var(--font-mono)", "letter-spacing": "0.04em", "text-transform": "uppercase", "white-space": "nowrap" });
+    // Border 1px + padding 3px + button 36px on each side: 44px in total, the buttons 4px inside the outer edge.
+    expect(2 * 1 + 2 * 3 + 36).toBe(44);
+  });
+
+  test("aktiv gefüllt, sonst gedämpft, beim Überfahren hervorgehoben und mit 2px-Fokusring in var(--primary)", () => {
+    expect(declarations(rule(':root'))["--hover"]).toBe("#1d1f25");
+    expect(declarations(rule('.lang button[aria-pressed="true"]'))).toEqual({ background: "var(--muted)", color: "var(--fg)" });
+    expect(declarations(rule('.lang button[aria-pressed="false"]:hover'))).toEqual({ background: "var(--hover)", color: "var(--fg)" });
+    expect(declarations(rule(".lang button:focus-visible"))).toEqual({ outline: "2px solid var(--primary)", "outline-offset": "2px" });
+  });
+
+  test("in der Fußzeile kompakt: 32px hoch, Knöpfe 26px hoch und mindestens 34px breit, 12px neben den Links", () => {
+    expect(declarations(rule(".lang-foot"))).toEqual({ gap: "2px", padding: "2px", "margin-left": "-4px" });
+    expect(declarations(rule(".lang-foot button"))).toEqual({ "min-width": "34px", height: "26px", padding: "0 8px", "font-size": "11.5px" });
+    expect(2 * 1 + 2 * 2 + 26).toBe(32);
+    expect(16 - 4).toBe(12);
+  });
+
+  test("ab 700px App-Breite oben rechts neben der mittigen Navigation, darunter in der Fußzeile", () => {
+    expect(declarations(rule(".lang-top"))).toEqual({ display: "none" });
+    const wide = rule("@container app (min-width: 700px)");
+    expect(declarations(rule("  .top", wide))).toEqual({ display: "grid", "grid-template-columns": "1fr auto 1fr", "align-items": "center" });
+    expect(declarations(rule("  .top .nav", wide))).toEqual({ "grid-column": "2" });
+    expect(declarations(rule("  .lang-top", wide))).toEqual({ display: "inline-flex", "grid-column": "3", "justify-self": "end" });
+    expect(declarations(rule("  .lang-foot", wide))).toEqual({ display: "none" });
+    // The header padding keeps the switch 24px from the right edge.
+    expect(declarations(rule(".top"))).toMatchObject({ padding: "16px 24px 8px" });
   });
 });

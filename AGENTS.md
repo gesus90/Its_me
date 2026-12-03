@@ -4,7 +4,7 @@ Working instructions for agents in the **Its me** repository.
 
 ## 1. Project context
 
-**Its me** is a neutral, cloneable template for a personal website with an interactive CV, for example for job applications and presentations, with an independently designed chat interface as the start page. The visible name of the website is "Its me!". In the first stage, the interface is built as a static, clickable prototype with fictional sample data only (demo questions, demo answers and demo source cards). It is a single-page application with the single page URL `/`, whose start page is pre-rendered by the build. A real RAG backend (with real user data kept locally outside Git only), GDPR checks for real user data and the concrete CIS selection for later production hosting follow in a later stage. So far only the infrastructure and the reading of the CV data are prepared: Qdrant as an internal service without a published port and with an empty knowledge base, a connection check in the backend under `server/`, and a server-side import of the CV data from your own JSONL file outside the Git working tree or from the fictional template. The only public value derived from the CV data is an explicitly approved display name for the start page title.
+**Its me** is a neutral, cloneable template for a personal website with an interactive CV, for example for job applications and presentations, with an independently designed chat interface as the start page. The visible name of the website is "Its me!". In the first stage, the interface is built as a static, clickable prototype with fictional sample data only (demo questions, demo answers and demo source cards). It is a single-page application with the single page URL `/`, whose start page is pre-rendered by the build. The website is available in German and English: the language follows the region of the preferred browser locale on the first visit (DE, AT and CH German, everything else English), and a switch "DE | EN" changes it within the page and remembers the choice in the browser. A real RAG backend (with real user data kept locally outside Git only), GDPR checks for real user data and the concrete CIS selection for later production hosting follow in a later stage. So far only the infrastructure and the reading of the CV data are prepared: Qdrant as an internal service without a published port and with an empty knowledge base, a connection check in the backend under `server/`, and a server-side import of the CV data from your own JSONL file outside the Git working tree or from the fictional template. The only public value derived from the CV data is an explicitly approved display name for the start page title.
 
 Binding source documents in the repository:
 - [README.md](./README.md) – Overview, quick start, checks and build, setting up your own clone
@@ -29,11 +29,11 @@ Verified state according to `package.json`, `tsconfig.json`, `vercel.json`, `com
 ## 3. Directory structure and boundaries
 
 Current structure of the repository:
-- `index.html` – HTML entry point (`lang="de"`, `noindex, nofollow`, includes `src/styles.css` and `src/main.tsx`)
-- `src/` – TypeScript/React source code: entry `src/main.tsx`, pre-rendering `src/staticPage.tsx`, interface `src/App.tsx` and `src/components/`, chat logic `src/chat.ts`, sample data `src/demoData.ts`, experience content `src/experience.ts`, stylesheet `src/styles.css`
+- `index.html` – HTML entry point (`lang="en"` with the English title and description as the default language, `noindex, nofollow`, includes `src/styles.css` and `src/main.tsx`)
+- `src/` – TypeScript/React source code: entry `src/main.tsx`, pre-rendering in both languages `src/staticPage.tsx`, interface `src/App.tsx` and `src/components/` (language switch `src/components/LanguageSwitch.tsx`), chat logic `src/chat.ts`, language rule, storage of the choice and inline script for the first paint `src/language.ts`, interface texts in both languages `src/texts.ts`, sample data `src/demoData.ts`, experience content `src/experience.ts`, stylesheet `src/styles.css`
 - `fonts/` – Locally served font files (`Outfit.woff2`, `GeistMono.woff2`) with their OFL licence texts
 - `tests/` – Unit and component tests and shared test helpers (`tests/dom.ts`)
-- `e2e/` – Browser E2E tests with Playwright (`e2e/nutzerwege.spec.ts`, isolation and helpers in `e2e/fixtures.ts`), configuration in `playwright.config.ts`
+- `e2e/` – Browser E2E tests with Playwright (`e2e/nutzerwege.spec.ts`, language selection `e2e/language.spec.ts`, isolation and helpers in `e2e/fixtures.ts`), configuration in `playwright.config.ts`
 - `server/` – Backend code and its tests (`*.test.*`): configuration `server/config.ts`, Qdrant connection check `server/qdrant.ts`, format and validation of the CV data `server/cv.ts`, loading `server/cvFile.ts`, name for the start page title `server/startPage.ts`, fictional template `server/examples/cv.example.jsonl` (the only versioned JSONL file), start `server/start.ts` and `server/main.ts`, integration tests `server/qdrant.integration.test.ts` and `server/cv.integration.test.ts`. Measured in the separate backend coverage
 - `compose.yaml`, `.env.example` – Qdrant and backend in the internal network, template of the local server configuration with fictional values
 - `.vercelignore` – Excludes local server configuration and local data from uploads
@@ -50,7 +50,7 @@ Rules for changes:
 - Never store credentials, API keys or private configuration values in the repository. Local values belong in `.env`, real data in `data/` or outside the working tree.
 - Put generated artefacts and temporary files outside the repository. If a temporary folder inside the working tree is unavoidable, use only `tmp/` at the repository root and confirm with `git check-ignore tmp/<file>` that it is ignored.
 - The template stays neutral: no personal names, account names, real CV content, private contact details or machine-specific paths in documentation, default configuration, visible texts, sample data and tests. Examples are fictional; repository addresses are placeholders (for example `<owner>/its-me`).
-- Language: repository documentation, code comments, test comments, CSS comments and TypeDoc are written in English. Visible website texts stay German until a language selection exists.
+- Language: repository documentation, code comments, test comments, CSS comments and TypeDoc are written in English. Visible website texts exist in German and English (`src/texts.ts`, `src/demoData.ts`, `src/experience.ts`); every new or changed visible text is maintained in both languages. Backend messages stay German.
 
 ## 4. Binding working rules
 
@@ -97,9 +97,8 @@ Always describe behaviour, rules and reasons directly and self-explanatorily, wi
 ## 7. Open points (prototype phase)
 
 The following topics are not finally decided yet and must not be assumed as resolved on your own:
-- Final wording of the page title (the current heading, document title and description are provisional)
+- Final wording of the page title (the current heading, document title and description are provisional in both languages)
 - Approval for indexing: `noindex, nofollow` stays set until the person responsible for the site approves indexing
 - Approved personal details for profile, career stations, work samples and contact
 - Elaboration of the privacy page
 - Concrete selection of the approved RAG data sources, GDPR review (including data flows and retention) and CIS requirements for later production hosting
-- Language selection for the website (German and English)

@@ -64,7 +64,11 @@ describe("Hintergrundebene", () => {
       expect(element).toContain(`height: calc(${glow.size[1]} * var(--k));`);
     }
     expect(rule(".glow")).toContain("border-radius: 50%;");
-    expect(css).not.toMatch(/\bfilter\s*:|blur\(/);
+    // The glows carry no blur filter. The only blur in the stylesheet is the backdrop blur of the language switch,
+    // which blurs the background behind the pill, not the glows themselves.
+    const languageSwitch = rule(".lang");
+    expect(languageSwitch).toContain("backdrop-filter: blur(12px);");
+    expect(css.replace(languageSwitch, "")).not.toMatch(/filter\s*:|blur\(/);
     // The only URLs in the stylesheet are the two local font files; the layer loads nothing else.
     expect(css.match(/url\(/g)).toHaveLength(2);
   });

@@ -1,5 +1,7 @@
-import { splitCitations, type AssistantMessage } from "../chat";
-import type { DemoAnswer, DemoSource } from "../demoData";
+import { demoAnswer, splitCitations, type AssistantMessage } from "../chat";
+import type { DemoAnswer } from "../demoData";
+import { useLanguage, useTexts } from "../texts";
+import type { ActiveSource } from "./ChatView";
 import { SparkIcon } from "./Icons";
 
 interface AssistantReplyProps {
@@ -7,12 +9,14 @@ interface AssistantReplyProps {
   /** Index of this answer's source that is open in the source panel, otherwise `null`. */
   activeSource: number | null;
   onRetry: (messageId: string) => void;
-  onOpenSource: (messageId: string, sources: DemoSource[], index: number) => void;
+  onOpenSource: (source: ActiveSource) => void;
 }
 
 export function AssistantReply({ message, activeSource, onRetry, onOpenSource }: AssistantReplyProps) {
+  const texts = useTexts();
+
   return (
-    <article className={`a ${message.status}`} aria-label="Antwort">
+    <article className={`a ${message.status}`} aria-label={texts.answer}>
       <div className="av" aria-hidden="true">
         <SparkIcon />
       </div>
@@ -24,17 +28,20 @@ export function AssistantReply({ message, activeSource, onRetry, onOpenSource }:
 }
 
 function ReplyBody({ message, activeSource, onRetry, onOpenSource }: AssistantReplyProps) {
+  const language = useLanguage();
+  const texts = useTexts();
+
   if (message.status === "loading") {
     return (
       <div className="state">
-        <p className="tag">Lädt</p>
+        <p className="tag">{texts.loading}</p>
         <p className="status">
           <span className="dots" aria-hidden="true">
             <i />
             <i />
             <i />
           </span>
-          Durchsuche die freigegebenen Demo-Quellen …
+          {texts.searching}
         </p>
         <div className="skel" aria-hidden="true">
           <span />
@@ -53,27 +60,33 @@ function ReplyBody({ message, activeSource, onRetry, onOpenSource }: AssistantRe
   if (message.status === "error") {
     return (
       <div className="state notice">
-        <p className="tag">Fehler</p>
-        <p>Die Demo-Antwort konnte nicht geladen werden. Es wurden keine Daten gesendet oder gespeichert.</p>
+        <p className="tag">{texts.error}</p>
+        <p>{texts.errorText}</p>
         <button type="button" className="btn2" onClick={() => onRetry(message.id)}>
-          Erneut versuchen
+          {texts.retry}
         </button>
       </div>
     );
   }
 
-  const answer = message.answer;
-  if (answer === null) {
+  const answerId = message.answerId;
+  if (answerId === null) {
     return (
       <div className="state notice">
-        <p className="tag">Keine passende Quelle</p>
-        <p>Zu „{message.question}“ gibt es in den freigegebenen Demo-Quellen keine passende Quelle. Ohne Quelle gibt es keine Antwort.</p>
-        <p className="muted">Probiere eine der Beispielfragen.</p>
+        <p className="tag">{texts.noSource}</p>
+        <p>{texts.noSourceText(message.question)}</p>
+        <p className="muted">{texts.tryExample}</p>
       </div>
     );
   }
 
-  return <Answer answer={answer} activeSource={activeSource} onOpen={(index) => onOpenSource(message.id, answer.sources, index)} />;
+  return (
+    <Answer
+      answer={demoAnswer(language, answerId)}
+      activeSource={activeSource}
+      onOpen={(index) => onOpenSource({ messageId: message.id, answerId, index })}
+    />
+  );
 }
 
 interface AnswerProps {
@@ -83,9 +96,11 @@ interface AnswerProps {
 }
 
 function Answer({ answer, activeSource, onOpen }: AnswerProps) {
+  const texts = useTexts();
+
   return (
     <>
-      <p className="tag">Demo-Antwort</p>
+      <p className="tag">{texts.demoAnswer}</p>
       {answer.paragraphs.map((paragraph) => (
         <p key={paragraph}>
           {splitCitations(paragraph).map((part, position) =>
@@ -96,7 +111,7 @@ function Answer({ answer, activeSource, onOpen }: AnswerProps) {
                 key={position}
                 type="button"
                 className={part.index === activeSource ? "cite on" : "cite"}
-                aria-label={`Quelle ${part.index + 1}: ${answer.sources[part.index].title}`}
+                aria-label={texts.citation(part.index + 1, answer.sources[part.index].title)}
                 onClick={() => onOpen(part.index)}
               >
                 {part.index + 1}
@@ -106,7 +121,7 @@ function Answer({ answer, activeSource, onOpen }: AnswerProps) {
         </p>
       ))}
       <div className="t">
-        <p className="tag">Quellen</p>
+        <p className="tag">{texts.sources}</p>
         <ul className="cards">
           {answer.sources.map((source, index) => (
             <li key={source.id}>
@@ -116,7 +131,7 @@ function Answer({ answer, activeSource, onOpen }: AnswerProps) {
                 </span>
                 <b>{source.title}</b>
                 <span className="ex">{source.excerpt}</span>
-                <span className="ok">Freigegeben · Demo</span>
+                <span className="ok">{texts.approvedDemo}</span>
               </button>
             </li>
           ))}

@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import type { DemoMode } from "../src/chat";
-import { START_URL, buttonByText, click, element, registerDom, typeInto, unregisterDom, visibleView, wait } from "./dom";
+import { STORAGE_KEY, type Language } from "../src/language";
+import { LanguageContext, UI_TEXTS } from "../src/texts";
+import { START_URL, blockStorage, buttonByText, click, element, registerDom, typeInto, unregisterDom, visibleView, wait } from "./dom";
 
 let root: Root | null = null;
 
@@ -15,7 +17,7 @@ afterEach(async () => {
   await unregisterDom();
 });
 
-async function renderApp(demoMode: DemoMode = "normal", replyDelayMs = 0) {
+async function renderApp(demoMode: DemoMode = "normal", replyDelayMs = 0, language: Language = "de") {
   // Load react-dom only after registering Happy DOM so that it detects a browser environment.
   const { createRoot } = await import("react-dom/client");
   const { App } = await import("../src/App");
@@ -23,8 +25,13 @@ async function renderApp(demoMode: DemoMode = "normal", replyDelayMs = 0) {
   document.body.append(container);
   const mounted = createRoot(container);
   root = mounted;
-  await act(async () => mounted.render(<App demoMode={demoMode} replyDelayMs={replyDelayMs} />));
+  await act(async () => mounted.render(<App demoMode={demoMode} language={language} replyDelayMs={replyDelayMs} />));
   return container;
+}
+
+/** The language button in the header; the stylesheet shows it from 700px app width, below that the one in the footer. */
+function languageButton(container: HTMLElement, language: Language, placement: "top" | "foot" = "top") {
+  return element<HTMLButtonElement>(container, `.lang-${placement} button[lang="${language}"]`);
 }
 
 async function askChip(container: HTMLElement, question: string) {
@@ -43,9 +50,11 @@ describe("Startansicht", () => {
     const container = await renderApp();
 
     const header = element(container, "header.top");
-    expect(header.children).toHaveLength(1);
-    expect(header.firstElementChild?.tagName).toBe("NAV");
-    const navButtons = Array.from(header.querySelectorAll("button"));
+    expect(Array.from(header.children).map((child) => [child.tagName, child.className])).toEqual([
+      ["NAV", "nav"],
+      ["DIV", "lang lang-top"],
+    ]);
+    const navButtons = Array.from(header.querySelectorAll("nav button"));
     expect(navButtons.map((button) => button.textContent)).toEqual(["Chat", "Profil", "Projekte", "Erfahrungen", "Kontakt"]);
     expect(navButtons.filter((button) => button.getAttribute("aria-current") === "page").map((button) => button.textContent)).toEqual(["Chat"]);
     expect(Array.from(container.querySelectorAll(".view")).map((view) => [view.getAttribute("data-view"), view.className])).toEqual([
@@ -104,8 +113,14 @@ describe("Startansicht", () => {
   test("die Demo-Pille entfällt mit echten Daten, die Pille zu den freigegebenen Quellen bleibt", async () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { HeroPills } = await import("../src/components/HeroPills");
-    const withDemo = renderToStaticMarkup(<HeroPills demo />);
-    const withoutDemo = renderToStaticMarkup(<HeroPills demo={false} />);
+    const render = (demo: boolean) =>
+      renderToStaticMarkup(
+        <LanguageContext.Provider value="de">
+          <HeroPills demo={demo} />
+        </LanguageContext.Provider>,
+      );
+    const withDemo = render(true);
+    const withoutDemo = render(false);
 
     expect(withDemo).toContain("Demo · Beispieldaten");
     expect(withoutDemo).not.toContain("Demo");
@@ -524,6 +539,204 @@ describe("Erfahrungen", () => {
   });
 });
 
+describe("Sprachwahl", () => {
+  test("zeigt zwei Schaltflächen mit ausgeschriebenem Namen in eigener Sprache, aria-pressed und einer stillen Bestätigung", async () => {
+    const container = await renderApp();
+
+    for (const placement of ["top", "foot"] as const) {
+      const group = element(container, `.lang-${placement}`);
+      expect([group.getAttribute("role"), group.getAttribute("aria-label")]).toEqual(["group", "Sprache"]);
+      expect(Array.from(group.querySelectorAll("button"), (button) => [button.textContent, button.getAttribute("lang"), button.getAttribute("aria-label"), button.getAttribute("aria-pressed"), button.type])).toEqual([
+        ["DE", "de", "Deutsch", "true", "button"],
+        ["EN", "en", "English", "false", "button"],
+      ]);
+    }
+    // The footer switch sits next to the links, before a possibly forced demo state.
+    expect(Array.from(element(container, ".legal").children, (child) => child.className || child.tagName)).toEqual(["A", "A", "lang lang-foot"]);
+    const status = element(container, ".app > [role='status']");
+    expect([status.className, status.getAttribute("aria-live"), status.textContent]).toEqual(["sr-only", "polite", ""]);
+  });
+
+  test("der Wechsel tauscht alle sichtbaren Texte ohne Neuladen, setzt lang, Titel und Beschreibung und behält den Fokus", async () => {
+    const pushState = spyOn(history, "pushState");
+    const meta = document.createElement("meta");
+    meta.name = "description";
+    document.head.append(meta);
+    const container = await renderApp("laden");
+    expect(document.documentElement.lang).toBe("de");
+    expect(document.title).toBe(UI_TEXTS.de.document.title);
+    const app = element(container, ".app");
+    const english = languageButton(container, "en");
+    english.focus();
+
+    await click(english);
+
+    expect(element(container, ".app") === app).toBe(true);
+    expect(document.activeElement === english).toBe(true);
+    expect(english.getAttribute("aria-pressed")).toBe("true");
+    expect(languageButton(container, "de").getAttribute("aria-pressed")).toBe("false");
+    expect(languageButton(container, "en", "foot").getAttribute("aria-pressed")).toBe("true");
+    expect(element(container, "[role='status']").textContent).toBe("Language: English");
+    expect(document.documentElement.lang).toBe("en");
+    expect(document.title).toBe("Its me! – Chat, profile, projects and experience (test preview)");
+    expect(meta.getAttribute("content")).toBe(UI_TEXTS.en.document.description);
+    expect(localStorage.getItem(STORAGE_KEY)).toBe("en");
+    expect(location.href).toBe(START_URL);
+    expect(pushState).not.toHaveBeenCalled();
+    pushState.mockRestore();
+
+    expect(element(container, "nav").getAttribute("aria-label")).toBe("Main navigation");
+    expect(Array.from(container.querySelectorAll("nav button"), (button) => button.textContent)).toEqual(["Chat", "Profile", "Projects", "Experience", "Contact"]);
+    expect(element(container, "h1").textContent).toBe("Ask me anything you want to know.");
+    expect(element(container, "h1 .spec").textContent).toBe("me");
+    expect(Array.from(container.querySelectorAll(".pill"), (pill) => pill.textContent)).toEqual(["Answers only from approved sources", "Demo · Sample data"]);
+    expect(element(container, ".hero .lead").textContent).toBe(UI_TEXTS.en.heroLead);
+    expect(element(container, ".hero .nojs").textContent).toBe("The chat needs JavaScript. Profile, projects, experience and contact are further down on this page.");
+    expect(element(container, ".sug h2").textContent).toBe("Sample questions");
+    expect(Array.from(container.querySelectorAll(".chip"), (chip) => chip.textContent)).toEqual([
+      "ProfileWho is behind this site?",
+      "ProjectsWhich projects can I look at?",
+      "ContactHow can I get in touch?",
+    ]);
+    expect(element(container, "label").textContent).toBe("Ask a question");
+    expect(element(container, ".cm input").getAttribute("placeholder")).toBe("Ask a question about the demo …");
+    expect(element(container, ".send").getAttribute("aria-label")).toBe("Send question");
+    expect(element(container, ".privacy").textContent).toBe("No tracking. The chat history is not saved.");
+    expect(Array.from(container.querySelectorAll(".legal a"), (link) => link.textContent)).toEqual(["Legal notice", "Privacy"]);
+    expect(element(container, ".foot .mode").textContent).toBe("Demo state: Loading");
+    expect(element(container, ".lang-top").getAttribute("aria-label")).toBe("Language");
+
+    // Back to German: the switch works in both directions and confirms the new language.
+    await click(languageButton(container, "de", "foot"));
+    expect(element(container, "h1").textContent).toBe("Frag mich, was du wissen möchtest.");
+    expect(element(container, "[role='status']").textContent).toBe("Sprache: Deutsch");
+    expect(document.documentElement.lang).toBe("de");
+    expect(localStorage.getItem(STORAGE_KEY)).toBe("de");
+    meta.remove();
+    localStorage.clear();
+  });
+
+  test("Chatverlauf, offene Quelle und Zustände erscheinen nach dem Wechsel in der neuen Sprache", async () => {
+    const container = await renderApp("fehler");
+    await askChip(container, "Wer steckt hinter dieser Seite?");
+    await wait();
+    expect(element(lastReply(container), ".tag").textContent).toBe("Fehler");
+
+    await click(languageButton(container, "en"));
+    const failed = lastReply(container);
+    expect(failed.getAttribute("aria-label")).toBe("Answer");
+    expect(element(failed, ".tag").textContent).toBe("Error");
+    expect(element(failed, "p:not(.tag)").textContent).toBe("The demo answer could not be loaded. No data was sent or stored.");
+    await click(buttonByText(failed, "Try again"));
+    expect(element(lastReply(container), ".tag").textContent).toBe("Loading");
+    expect(element(lastReply(container), ".status").textContent).toBe("Searching the approved demo sources …");
+    await wait();
+
+    // The question stays as asked; the answer, its sources and the further questions follow the visible language.
+    expect(element(container, ".u").textContent).toBe("Wer steckt hinter dieser Seite?");
+    const reply = lastReply(container);
+    expect(element(reply, ".tag").textContent).toBe("Demo answer");
+    expect(reply.textContent).toContain("Behind this site is a personal website with profile, projects and contact");
+    expect(element(reply, ".t .tag").textContent).toBe("Sources");
+    expect(element(reply, ".ok").textContent).toBe("Approved · Demo");
+    expect(element(container, ".sug h2").textContent).toBe("More questions");
+    expect(element(container, ".log").getAttribute("aria-label")).toBe("Chat history");
+    expect(element(container, "h1.sr-only").textContent).toBe("Chat");
+    const cite = element(reply, ".cite");
+    expect(cite.getAttribute("aria-label")).toBe("Source 1: Its me!");
+
+    await click(element(reply, ".sc:nth-child(1)"));
+    await click(reply.querySelectorAll<HTMLButtonElement>(".sc")[1]);
+    const panel = element(container, ".pn");
+    expect(element(panel, "h2").textContent).toBe("Short profile (example)");
+    expect(element(panel, ".ph p").textContent).toBe("Source 2 of 3");
+    expect(element(panel, ".icon").getAttribute("aria-label")).toBe("Close source panel");
+    expect(element(panel, ".ok").textContent).toBe("Approved · Demo source");
+    expect(Array.from(panel.querySelectorAll(".pf button"), (button) => button.textContent)).toEqual(["Previous", "Next source"]);
+
+    // The open source stays open and follows the switch back to German.
+    await click(languageButton(container, "de"));
+    expect(element(container, ".pn h2").textContent).toBe("Kurzprofil (Beispiel)");
+    expect(element(container, ".pn .ph p").textContent).toBe("Quelle 2 von 3");
+    localStorage.clear();
+  });
+
+  test("eine englische Frage findet ihre Antwort auch auf Deutsch, eine unbekannte endet ohne Quelle", async () => {
+    const container = await renderApp("normal", 0, "en");
+    const input = element<HTMLInputElement>(container, ".cm input");
+    await typeInto(input, "Wie erreiche ich dich?");
+    await click(element(container, ".send"));
+    await wait();
+    expect(element(lastReply(container), ".sc b").textContent).toBe("Contact area (example)");
+
+    await typeInto(input, "What will the weather be like tomorrow?");
+    await click(element(container, ".send"));
+    await wait();
+    const empty = lastReply(container);
+    expect(element(empty, ".tag").textContent).toBe("No matching source");
+    expect(empty.textContent).toContain("There is no matching source for “What will the weather be like tomorrow?” in the approved demo sources.");
+    expect(element(empty, ".muted").textContent).toBe("Try one of the sample questions.");
+  });
+
+  test("Bereiche und Lebenslauf erscheinen auf Englisch, „Ask in the chat“ stellt die englische Frage", async () => {
+    const container = await renderApp("keine-quelle", 0, "en");
+    expect(element(container, ".foot .mode").textContent).toBe("Demo state: No matching source");
+    const nav = element(container, "nav");
+
+    for (const [label, eyebrow, cards] of [
+      ["Profile", "Profile · Sample data", ["Career path", "Focus areas", "Current"]],
+      ["Projects", "Projects · Sample data", ["Its me!", "Web sample project", "Automation sample project"]],
+      ["Contact", "Contact · Sample data", ["Ways to get in touch", "No sending", "Privacy"]],
+    ] as const) {
+      await click(buttonByText(nav, label));
+      const shown = visibleView(container);
+      expect(element(shown, ".eyebrow").textContent).toBe(eyebrow);
+      expect(element(shown, "h1").textContent).toBe(label);
+      expect(Array.from(shown.querySelectorAll(".sc b"), (title) => title.textContent)).toEqual([...cards]);
+    }
+    expect(element(visibleView(container), ".ask").textContent).toBe("Ask in the chat: How can I get in touch?");
+
+    await click(buttonByText(nav, "Experience"));
+    const view = visibleView(container);
+    expect(element(view, ".eyebrow").textContent).toBe("Experience · CV");
+    expect(Array.from(view.querySelectorAll("h2"), (title) => title.textContent)).toEqual(["Career path", "Skills", "Work samples"]);
+    expect(element(view, ".stations .cat").textContent).toBe("Placeholder");
+    expect(element(view, ".skills").getAttribute("aria-label")).toBe("Filter work samples by skill");
+    expect(Array.from(view.querySelectorAll(".blk"), (block) => element(block, ".tag").textContent)).toEqual([
+      "Implemented and verified",
+      "Implemented and verified",
+      "Not implemented yet",
+      "Planned",
+      "Implemented and verified",
+    ]);
+    expect(element(view, ".blk .uses").textContent).toBe("Skills: React and TypeScriptResponsive designAccessibility");
+    expect(element(view, ".skill-hint").textContent).toBe("Choose a skill to see only the sections of the work samples that demonstrate it.");
+    await click(buttonByText(element(view, ".skills"), "Tests and CI"));
+    expect(element(view, ".skill-hint").textContent).toBe("“Tests and CI” shows in 1 section of the work samples.");
+    expect(element(view, ".more").textContent).toBe("More work samples will follow as soon as they are approved.");
+    await click(element(view, ".ask"));
+    await wait();
+    expect(element(container, ".u").textContent).toBe("What are you working on right now?");
+    expect(element(lastReply(container), ".tag").textContent).toBe("No matching source");
+  });
+
+  test("ein erneuter Klick auf die aktive Sprache merkt die Wahl, ohne etwas anzukündigen; ein gesperrter Speicher hält den Wechsel nicht auf", async () => {
+    const container = await renderApp();
+    await click(languageButton(container, "de"));
+    expect(localStorage.getItem(STORAGE_KEY)).toBe("de");
+    expect(element(container, "[role='status']").textContent).toBe("");
+
+    const storage = localStorage;
+    storage.clear();
+    const restore = blockStorage(window);
+    await click(languageButton(container, "en", "foot"));
+    restore();
+    expect(element(container, "h1").textContent).toBe("Ask me anything you want to know.");
+    expect(document.documentElement.lang).toBe("en");
+    expect(storage.length).toBe(0);
+  });
+});
+
 describe("Datenschutz im Prototyp", () => {
   test("ein vollständiger Durchlauf sendet keine Anfragen und speichert nichts im Browser", async () => {
     const fetchSpy = spyOn(globalThis, "fetch");
@@ -544,8 +757,18 @@ describe("Datenschutz im Prototyp", () => {
     expect(sessionStorage.length).toBe(0);
     expect(document.cookie).toBe("");
     expect(element<HTMLInputElement>(container, ".cm input").getAttribute("autocomplete")).toBe("off");
+
+    // A manual language choice is the only thing stored, under its own key, without a cookie or a request.
+    await click(languageButton(container, "en"));
+    expect(Object.keys(localStorage)).toEqual([STORAGE_KEY]);
+    expect(localStorage.getItem(STORAGE_KEY)).toBe("en");
+    expect(sessionStorage.length).toBe(0);
+    expect(document.cookie).toBe("");
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(xhrSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
     xhrSpy.mockRestore();
+    localStorage.clear();
   });
 
   test("eine noch laufende Demo-Anfrage wird beim Verlassen der Seite verworfen", async () => {

@@ -1,12 +1,14 @@
 import { remainingSuggestions, type ChatMessage } from "../chat";
-import { DEMO_ANSWERS, USES_DEMO_DATA, type DemoSource } from "../demoData";
+import { DEMO_ANSWERS, USES_DEMO_DATA } from "../demoData";
+import { useLanguage, useTexts } from "../texts";
 import { AssistantReply } from "./AssistantReply";
 import { HeroPills } from "./HeroPills";
 import { Suggestions } from "./Suggestions";
 
-/** The source open in the source panel: answer and index of the source. */
+/** The source open in the source panel: answer, demo answer and index of the source. */
 export interface ActiveSource {
   messageId: string;
+  answerId: string;
   index: number;
 }
 
@@ -16,31 +18,36 @@ interface ChatViewProps {
   activeSource: ActiveSource | null;
   onAsk: (question: string) => void;
   onRetry: (messageId: string) => void;
-  onOpenSource: (messageId: string, sources: DemoSource[], index: number) => void;
+  onOpenSource: (source: ActiveSource) => void;
 }
 
 export function ChatView({ messages, busy, activeSource, onAsk, onRetry, onOpenSource }: ChatViewProps) {
+  const language = useLanguage();
+  const texts = useTexts();
+
   if (messages.length === 0) {
     return (
       <section className="hero" aria-labelledby="hero-title">
         <HeroPills demo={USES_DEMO_DATA} />
         <h1 id="hero-title">
-          Frag <span className="spec">mich</span>, was du wissen möchtest.
+          {texts.heroTitle.before}
+          <span className="spec">{texts.heroTitle.highlight}</span>
+          {texts.heroTitle.after}
         </h1>
-        <p className="lead">Diese Startseite antwortet als Chat. Im Prototyp stammen Fragen, Antworten und Quellen aus Beispieldaten.</p>
-        <p className="nojs note">Der Chat braucht JavaScript. Profil, Projekte, Erfahrungen und Kontakt stehen weiter unten auf dieser Seite.</p>
+        <p className="lead">{texts.heroLead}</p>
+        <p className="nojs note">{texts.noScript}</p>
         {/* The cards carry their own labels; the heading remains for screen readers only. */}
-        <Suggestions title="Beispielfragen" titleHidden answers={DEMO_ANSWERS.slice(0, 3)} onAsk={onAsk} />
+        <Suggestions title={texts.examples} titleHidden answers={DEMO_ANSWERS[language].slice(0, 3)} onAsk={onAsk} />
       </section>
     );
   }
 
-  const suggestions = remainingSuggestions(messages);
+  const suggestions = remainingSuggestions(messages, language);
 
   return (
     <>
-      <h1 className="sr-only">Chat</h1>
-      <div className="log" role="log" aria-label="Chatverlauf">
+      <h1 className="sr-only">{texts.chatHeading}</h1>
+      <div className="log" role="log" aria-label={texts.chatLog}>
         {messages.map((message) =>
           message.role === "user" ? (
             <p key={message.id} className="u">
@@ -57,7 +64,7 @@ export function ChatView({ messages, busy, activeSource, onAsk, onRetry, onOpenS
           ),
         )}
       </div>
-      {!busy && suggestions.length > 0 && <Suggestions title="Weitere Fragen" answers={suggestions} onAsk={onAsk} />}
+      {!busy && suggestions.length > 0 && <Suggestions title={texts.moreQuestions} answers={suggestions} onAsk={onAsk} />}
     </>
   );
 }

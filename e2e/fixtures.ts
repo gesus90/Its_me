@@ -34,10 +34,10 @@ export { expect };
 /** From this width on the source panel docks on the right; below it, it opens as a bottom sheet (DESIGN.md, section 4). */
 export const DOCK_WIDTH = 1024;
 
-/** Opens the start page and waits until React has hydrated the prerendered HTML and the input field is ready. */
+/** Opens the start page and waits until React has hydrated the prerendered HTML and the input field is ready, in either language. */
 export async function openStartPage(page: Page, search = "") {
   await page.goto(`/${search}`);
-  await expect(page.getByRole("textbox", { name: "Frage stellen" })).toBeEnabled();
+  await expect(page.getByRole("textbox", { name: /^(Frage stellen|Ask a question)$/ })).toBeEnabled();
 }
 
 /** The currently visible view; all others are hidden in the same document. */

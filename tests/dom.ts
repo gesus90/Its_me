@@ -57,3 +57,18 @@ export async function typeInto(input: HTMLInputElement, value: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+
+/** Makes the browser deny access to localStorage, as with blocked cookies; returns a function that undoes it. */
+export function blockStorage(target: object): () => void {
+  const own = Object.getOwnPropertyDescriptor(target, "localStorage");
+  Object.defineProperty(target, "localStorage", {
+    configurable: true,
+    get: () => {
+      throw new DOMException("Zugriff verweigert", "SecurityError");
+    },
+  });
+  return () => {
+    if (own === undefined) Reflect.deleteProperty(target, "localStorage");
+    else Object.defineProperty(target, "localStorage", own);
+  };
+}

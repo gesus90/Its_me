@@ -2,7 +2,7 @@
 
 Reusable manual acceptance steps for **Its me**. They complement the automated checks ([Tests.md](./Tests.md)) with what only a person in a real browser or a real Docker environment can judge. One-off acceptance reports with dates, measured values and results are not kept in the repository.
 
-Interface texts are German and are quoted verbatim.
+Interface texts are quoted verbatim in German. Unless a step says otherwise, use a German browser locale (for example `de-DE`) so that the page is German; section 10 covers the English page and the language selection.
 
 ## 1. Target sizes
 
@@ -30,14 +30,14 @@ Check every interface change on the four target sizes from [DESIGN.md](../DESIGN
 
 For each size from section 1:
 
-1. **Start view:** Header with the centred navigation only (no logo, no login), five navigation items with "Chat" active, sample questions in one or three columns, input field `60px` or `72px` high, privacy note and footer visible without scrolling, dark background, no horizontal scrolling.
+1. **Start view:** Header with the centred navigation (no logo, no login) and, from `700px` width, the language switch "DE | EN" at the top right; below `700px` the switch sits in the footer next to the links. Five navigation items with "Chat" active, sample questions in one or three columns, input field `60px` or `72px` high, privacy note and footer visible without scrolling, dark background, no horizontal scrolling.
 2. **Chat and source panel:** Ask a sample question. "Lädt" appears with a disabled send button, then the demo answer with three citations and three source cards. Open a citation and a source card, page forward and back, close with Escape, the close button and (bottom sheet) the scrim. From `1024px` app width the panel is docked at full height and the chat column stays `760px`; below that it opens as a bottom sheet with handle, `28px` radius and scrim.
 3. **Areas:** Open "Profil", "Projekte", "Erfahrungen" and "Kontakt", then choose "Im Chat fragen". The address stays `/`.
 4. **Long input:** Send an unbreakable word with more than 70 characters. It ends as "Keine passende Quelle" and causes no horizontal scrolling.
 5. **States:** Open `/?zustand=laden`, `/?zustand=keine-quelle` and `/?zustand=fehler`, ask a sample question each time and compare dimensions and colours with [DESIGN.md](../DESIGN.md), sections 6.2 to 6.5. After "Erneut versuchen" the focus is in the input field.
-6. **Keyboard:** Use only Tab, Shift+Tab, Enter, Space and Escape. Tab order on the start view: navigation → sample questions → input field → "Impressum" → "Datenschutz", each with a visible focus ring. Enter on a sample question and on a citation; focus in the panel on the close button, paging with Tab and Enter, Escape returns focus to the trigger. Space on navigation items, submit with Enter. In low bottom sheets Chrome adds the scrollable panel content to the tab order; this is expected browser behaviour.
+6. **Keyboard:** Use only Tab, Shift+Tab, Enter, Space and Escape. Tab order on the start view: navigation → language switch (from `700px`) → sample questions → input field → "Impressum" → "Datenschutz" → language switch (below `700px`), each with a visible focus ring. Enter on a sample question and on a citation; focus in the panel on the close button, paging with Tab and Enter, Escape returns focus to the trigger. Space on navigation items, submit with Enter. In low bottom sheets Chrome adds the scrollable panel content to the tab order; this is expected browser behaviour.
 7. **Preferences:** A light system colour scheme changes nothing about the dark mode. With emulated `prefers-reduced-motion: reduce` the loading dots stand still.
-8. **Network and storage:** In the network tab all requests go to `127.0.0.1` only (document, stylesheet, script, the two font files and the automatic `/favicon.ico` request, which returns `404`). Chat interactions trigger no requests. Under "Application", Local Storage, Session Storage, cookies, IndexedDB, Cache Storage and service workers stay empty. After a reload the chat history is empty.
+8. **Network and storage:** In the network tab all requests go to `127.0.0.1` only (document, stylesheet, script, the two font files and the automatic `/favicon.ico` request, which returns `404`). Chat interactions trigger no requests. Under "Application", Session Storage, cookies, IndexedDB, Cache Storage and service workers stay empty. Local Storage stays empty as long as the language is not switched by hand; after a manual switch it holds exactly one entry, `its-me.language` with `de` or `en`. After a reload the chat history is empty.
 9. **Console:** No errors, warnings or uncaught exceptions.
 
 ## 4. Background animation
@@ -57,7 +57,7 @@ Checks for the single page at `/`, the pre-rendered HTML and the experience sect
 2. Check that `/profil` or `/erfahrungen` return `404` from `bun run preview`.
 3. For each size from section 1 (additionally `320 × 820`): tab through the navigation, select every item with Enter or Space and check the address and the history length after every switch. Under "Erfahrungen", select a skill and then "Alle" again.
 4. In the chat, ask a sample question, open a citation and close it with Escape, send a free question without a source, and check `/?zustand=fehler` with "Erneut versuchen".
-5. In the Chrome developer tools under "Settings" → "Debugger", disable JavaScript and reload. All areas are stacked, the address stays `/`, the note about the chat is visible, and the network tab shows only the document, the stylesheet and the two font files.
+5. In the Chrome developer tools under "Settings" → "Debugger", disable JavaScript and reload. All areas are stacked in English (the browser locale cannot be read without a script), the address stays `/`, the note "The chat needs JavaScript." is visible, the language switch is missing, and the network tab shows only the document, the stylesheet and the two font files.
 
 ## 6. Fonts and title gradient
 
@@ -104,7 +104,24 @@ Checks for the JSONL template, the server-side import and the name for the start
 5. Mark every value except the display name with a unique fictional marker and search the output and the Qdrant log (`docker compose logs qdrant`) for the marker, the path and the key: no match.
 6. Delete `dist/`, run `bun run build` and search `dist/` for the content of the copy: no match. Then delete the copy.
 
-## 10. Limits of the manual acceptance
+## 10. Language selection
+
+Checks for German and English ([DESIGN.md](../DESIGN.md), section 10). Start every step with an empty Local Storage (developer tools → "Application" → "Local Storage" → clear) unless it says otherwise.
+
+1. **Locale on the first visit:** In the developer tools under "Sensors", set the locale override to `de-DE`, `de-AT`, `de-CH`, then `en-US`, `fr-FR` and `de`, and reload each time. The first three show German, the others English. Check `<html lang>` under "Elements", the tab title and the meta description. Local Storage stays empty.
+2. **Switch:** Choose "EN" and then "DE" with the mouse or a tap. All visible texts change at once without a reload (the network tab shows no new request), including navigation, pills, title, sample questions, input field, footer and, after a question, the answer with its sources and an open source panel. `<html lang>`, title and description follow. The chosen button stays focused and filled.
+3. **Reload:** After choosing "EN" with a German locale, reload: the page stays English. Choose "DE" and reload: German. Local Storage holds only `its-me.language`; there are no cookies.
+4. **Position:** For each size from section 1 and additionally `560px`, `699px` and `700px` width, from `700px` the switch sits at the top right at the height of the navigation, `24px` from the edge, below that in the footer `12px` right of "Datenschutz". It never overlaps the navigation. With a docked source panel (from `1024px`) it sits above the chat, not above the panel.
+5. **Text lengths:** At `390px`, `820px` and `1440px`, in both languages, navigation items, pills, category labels of the sample questions, footer links and the switch stay on one line and are not clipped.
+6. **Zoom:** At `200 %` browser zoom on desktop and in a narrow window, the switch stays reachable and usable; the footer may wrap.
+7. **States:** Hover over the inactive button: darker surface and light text. Tab to the switch: `2px` blue ring with `2px` offset; Enter and Space switch, focus stays.
+8. **Screen reader:** With VoiceOver, NVDA or TalkBack, the switch is announced as a group "Sprache" or "Language" with the buttons "Deutsch" (German pronunciation) and "English" (English pronunciation) and their pressed state. After a switch, "Language: English" or "Sprache: Deutsch" is announced once.
+9. **First paint:** Under "Network", choose "Slow 3G" with the cache disabled and reload with a German locale. The page appears in German from the start, without first showing English.
+10. **Privacy text:** Ask "Wie kann ich Kontakt aufnehmen?" and open source 2: it contains "Die Sprachwahl bleibt auf deinem Gerät." (English: "Your language choice stays on your device.").
+
+`bun run test:e2e` checks steps 1 to 7 and 9 on all four target sizes automatically ([Tests.md](./Tests.md), section 4.1). The screen reader check remains a manual task.
+
+## 11. Limits of the manual acceptance
 
 - Smartphone and tablet sizes are emulated in Chrome. A spot check on real devices (Safari on iOS and iPadOS, Chrome on Android), with real iPadOS split-screen sizes and with screen readers complements the emulation.
 - The browser E2E tests run in Chromium only; Firefox and Safari need a manual check.

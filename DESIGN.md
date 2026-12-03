@@ -1,14 +1,15 @@
 # DESIGN.md
 
-Binding design and layout rules for **Its me** (first stage: clickable chat prototype as a single-page application at `/`). Interface texts are German and are quoted here verbatim.
+Binding design and layout rules for **Its me** (first stage: clickable chat prototype as a single-page application at `/`). The interface is available in German and English (section 10). Interface texts are quoted here verbatim in German; the English counterparts are in `src/texts.ts`, `src/demoData.ts` and `src/experience.ts`.
 
 ## 1. Core principles
 
 - **Dark mode only:** The prototype uses the dark colour scheme exclusively. A theme switch is not planned for the first stage.
 - **No login, no element at the top left:** The header contains no logo on the left and no login button.
-- **Centred navigation:** The five areas **Chat**, **Profil**, **Projekte**, **Erfahrungen** and **Kontakt** sit side by side as equals in a centred capsule navigation (`<nav>`). **Chat** is subtly marked as active at start (`background: var(--muted)`, `aria-current="page"`). On smartphones the same navigation stays compact, without a menu button and without duplicate direct links.
+- **Two languages:** Every visible text exists in German and English. A switch "DE | EN" changes the language within the page; the address stays `/` (section 10).
+- **Centred navigation:** The five areas **Chat**, **Profil**, **Projekte**, **Erfahrungen** and **Kontakt** (English: Chat, Profile, Projects, Experience, Contact) sit side by side as equals in a centred capsule navigation (`<nav>`). **Chat** is subtly marked as active at start (`background: var(--muted)`, `aria-current="page"`). On smartphones the same navigation stays compact, without a menu button and without duplicate direct links.
 - **One page, one address:** All areas are views of the same page at `/`. The navigation items are buttons (`<button type="button">`), not links. Switching changes neither the path nor the fragment and creates no history entry. Focus stays on the selected navigation item; the focus ring is drawn inside (`outline-offset: -2px`) because the capsule clips overflowing edges.
-- **Transparency and privacy:** Above the title of the start view, the note "Antworten nur aus freigegebenen Quellen" appears as a pill; next to it, as long as sample data is used, the identically styled pill "Demo · Beispieldaten". The "Profil" view then explicitly names the sample name "Alex Beispiel" from the CV data template as a fictional sample name ([docs/CVData.md](./docs/CVData.md), section 4). Below the input field is the sentence "Kein Tracking. Der Chatverlauf wird nicht gespeichert." with a lock icon, and below that, separately, the links to "Impressum" and "Datenschutz" (section 4, start view).
+- **Transparency and privacy:** Above the title of the start view, the note "Antworten nur aus freigegebenen Quellen" appears as a pill; next to it, as long as sample data is used, the identically styled pill "Demo · Beispieldaten". The "Profil" view then explicitly names the sample name "Alex Beispiel" from the CV data template as a fictional sample name ([docs/CVData.md](./docs/CVData.md), section 4). Below the input field is the sentence "Kein Tracking. Der Chatverlauf wird nicht gespeichert." with a lock icon, and below that, separately, the links to "Impressum" and "Datenschutz" (section 4, start view). The privacy source of the demo answers adds "Die Sprachwahl bleibt auf deinem Gerät." (section 10.5).
 
 ## 2. Colour tokens (dark mode)
 
@@ -19,7 +20,8 @@ Based on the Antigravity / Pages colour palette (`[data-theme="dark"]`):
 | `--background` | `#0e0f13` | Page background |
 | `--surface` | `#17181d` | Cards, input field, source panel |
 | `--fg` | `#e8eaed` | Primary text |
-| `--muted` | `#23252b` | Active navigation item, user message, badge background |
+| `--muted` | `#23252b` | Active navigation item, active language button, user message, badge background |
+| `--hover` | `#1d1f25` | Hover surface of the inactive language button (section 10.3) |
 | `--mfg` | `#9aa0a6` | Secondary text, placeholders, metadata |
 | `--border` | `#2b2d34` | Default border |
 | `--bs` | `#3c4048` | Stronger border (secondary buttons, sheet handle) |
@@ -44,7 +46,7 @@ There are exactly two fonts. Both are served from the project's own build; there
 | Font family | Usage | File (`fonts/`) |
 | :--- | :--- | :--- |
 | `Outfit` | Titles, subheadings, body text, chat answers, sample questions, source titles, navigation, buttons, input, privacy sentence in the footer | `fonts/Outfit.woff2`, variable, weights `400` to `700` |
-| `Geist Mono` | Small labels: eyebrow, categories (for example "PROJEKTE", "PROFIL", "KONTAKT", "PROJEKT"), status and progress tags, approval tag, panel header, citation numbers, skill marks, note pills above the title ("Antworten nur aus freigegebenen Quellen", "Demo · Beispieldaten"), the links "Impressum" and "Datenschutz" and the demo state in the footer | `fonts/GeistMono.woff2`, variable, weights `400` to `600` |
+| `Geist Mono` | Small labels: eyebrow, categories (for example "PROJEKTE", "PROFIL", "KONTAKT", "PROJEKT"), status and progress tags, approval tag, panel header, citation numbers, skill marks, note pills above the title ("Antworten nur aus freigegebenen Quellen", "Demo · Beispieldaten"), the links "Impressum" and "Datenschutz", the demo state in the footer and the language buttons "DE" and "EN" | `fonts/GeistMono.woff2`, variable, weights `400` to `600` |
 
 Both files are subsets with the Latin character set (including umlauts, ß, typographic quotation marks, en dash and middle dot). The licence texts (SIL Open Font License 1.1) are next to them as `fonts/OFL-Outfit.txt` and `fonts/OFL-GeistMono.txt`.
 
@@ -69,9 +71,10 @@ Both files are subsets with the Latin character set (including umlauts, ß, typo
 | Note pills (`.pill`) | Geist Mono `500` | `12px` / `16px` | as desktop |
 | Privacy sentence (`.privacy`) | Outfit `400` | `12px` / `18px` | as desktop |
 | Footer links and demo state (`.foot a`, `.mode`) | Geist Mono `500` | `11.5px` / `16px` | as desktop |
+| Language buttons (`.lang button`) | Geist Mono `600`, upper case, `letter-spacing: 0.04em` | `13px` (header) | `11.5px` (footer, below `700px` app width) |
 
 - **Title line height:** Outfit needs at least `1.18` so that umlauts and descenders do not touch the neighbouring line. `56 / 46` and `40 / 32` give about `1.22` and `1.25`.
-- **Upper case:** Categories, status tags, approval tag, eyebrow and panel header are upper case. The note pills, the footer links and the skill marks keep their spelling as in the design.
+- **Upper case:** Categories, status tags, approval tag, eyebrow, panel header and the language buttons are upper case. The note pills, the footer links and the skill marks keep their spelling as in the design.
 - **No body text in Geist Mono:** Sentences, answers, sample questions and the privacy sentence in the footer are always set in Outfit.
 
 ### 3.3 Title gradient
@@ -112,7 +115,7 @@ The same layout applies on all target sizes. Pills, title, subtitle and sample q
 - **Subtitle (`.hero .lead`):** centred, at most `34em` wide, `16px` / `26px` (smartphone `15px` / `24px`), colour `--mfg`.
 - **Sample questions:** No visible subheading; the cards carry their own labels. The heading "Beispielfragen" remains for screen readers (`.sr-only`). From `560px` app width three columns, below that one column as rows. Gap `12px`, `border-radius: 20px`, padding `14px 18px` (single column `12px 14px`). The card text stays left-aligned.
 - **Input field:** No line above it. Dimensions see section 5.
-- **Privacy line and footer (`.foot`):** `10px` below the input field the sentence "Kein Tracking. Der Chatverlauf wird nicht gespeichert." (`.privacy`) with a `13 × 13 px` lock icon and `6px` spacing, in Outfit `12px` / `18px`, centred, colour `--mfg`. `6px` below, separately, the links "Impressum" and "Datenschutz" (`.legal`) in Geist Mono `500` `11.5px` / `16px` with `16px` gap. The links are not underlined except on hover and keyboard focus (`:focus-visible`, in addition to the focus ring). A padding of `4px` above and below makes them `24px` high. A forced demo state appears in the same line after the links.
+- **Privacy line and footer (`.foot`):** `10px` below the input field the sentence "Kein Tracking. Der Chatverlauf wird nicht gespeichert." (`.privacy`) with a `13 × 13 px` lock icon and `6px` spacing, in Outfit `12px` / `18px`, centred, colour `--mfg`. `6px` below, separately, the links "Impressum" and "Datenschutz" (`.legal`) in Geist Mono `500` `11.5px` / `16px` with `16px` gap. The links are not underlined except on hover and keyboard focus (`:focus-visible`, in addition to the focus ring). A padding of `4px` above and below makes them `24px` high. Below `700px` app width the compact language switch follows the links in the same line (`12px` after "Datenschutz", section 10.2); the line is then `32px` high and the links stay vertically centred in it. A forced demo state appears in the same line after the links. In narrow windows and at `200 %` zoom the line wraps.
 - **Reusable acceptance steps:** [docs/Acceptance.md](./docs/Acceptance.md), section 7.
 
 ## 5. Radii and component details
@@ -292,7 +295,7 @@ The first work sample is the website "Its me!" itself. Its summary, written in t
 | Aufbau der Single-Page-Anwendung (structure of the single-page application) | "Umgesetzt und geprüft" | One page at `/` without history entries, Bun build with pre-rendered HTML, takeover by React, no requests to third parties |
 | Backend und Qdrant | "Noch nicht umgesetzt" | Three paragraphs in a fixed order: first "Stand:" (prepared are the infrastructure and the reading of the CV data: Qdrant as an internal service without a public port, connection check of the backend at start, integration test with an empty instance and an outage, import of your own JSONL file outside the repository or of a fictional template with validation of every line, faulty files are not taken over; empty knowledge base, the backend does not accept questions yet, demo data in the browser), then "Aufgaben des Backends:" (accept questions, search for matching sections in Qdrant, return the answer with sources, address and credentials only on the server, no direct access from the browser), then "Zweck von Qdrant:" (vector database for the approved sources, finds sections that match in content, reachable only internally, knowledge base empty at first, site can be built and used without a running service) |
 | RAG-Funktionen (RAG features) | "Geplant" | Answers of a language model only from the sections found, with sources. The text explicitly says that search and model answers are not available yet and that there is no knowledge base yet |
-| Prüfung (checks) | "Umgesetzt und geprüft" | ESLint, TypeScript, unit and component tests with 100 % coverage, browser tests with Playwright on the four target sizes, CI workflow for GitHub Actions, build and site without backend |
+| Prüfung (checks) | "Umgesetzt und geprüft" | ESLint, TypeScript, unit and component tests with 100 % coverage, browser tests with Playwright on the four target sizes (including the language selection), CI workflow for GitHub Actions, build and site without backend |
 
 - What counts as implemented mentions neither Qdrant nor vectors, RAG or model answers. For backend, Qdrant and RAG, search and model answers are not presented as available, not even for an empty Qdrant instance.
 - The section "Prüfung" names only checks that scripts, thresholds and the CI workflow actually set up. `tests/chat.test.ts` compares the text with `package.json`, `scripts/coverage-config.mjs`, `playwright.config.ts` and `.github/workflows/ci.yml`.
@@ -310,15 +313,71 @@ The build delivers the start page pre-rendered (see [docs/Configuration.md](./do
 
 - **Detection:** `@media (scripting: none)` in `src/styles.css`. Like `prefers-reduced-motion`, this is a user preference and not a width rule.
 - **All views stacked:** The otherwise hidden views (`.view.off`) become visible, separated by a line `--border`. `.app` and `.frame` lose their fixed height, and the page scrolls as a whole (`.scroll` with `overflow: visible`). The footer with the privacy note is at the end.
-- **Omitted controls:** Navigation (`.top`), sample questions (`.sug`), the chat input field (`.cm`), "Im Chat fragen" (`.ask`) as well as the skill selection and live region (`.skills`, `.skill-hint`). They need JavaScript and would otherwise sit in the tab order as non-functional buttons. The note pills above the title and the privacy line are plain text and stay visible.
+- **Omitted controls:** Navigation (`.top`), sample questions (`.sug`), the chat input field (`.cm`), "Im Chat fragen" (`.ask`), the skill selection and live region (`.skills`, `.skill-hint`) as well as the language switch (`.lang`). They need JavaScript and would otherwise sit in the tab order as non-functional buttons. The note pills above the title and the privacy line are plain text and stay visible.
 - **Replacement content (`.nojs`):** Below the start heading there is a card (`.note`) with "Der Chat braucht JavaScript. Profil, Projekte, Erfahrungen und Kontakt stehen weiter unten auf dieser Seite." Below "Fähigkeiten" there is a text line with all skills. With JavaScript both are hidden.
+- **Language:** Without JavaScript the browser locale cannot be read. The page therefore shows the default language English (`lang="en"`); the German markup stays inert in its `<template>` (section 10.6). The language switch is omitted like the other controls.
 - **No address change:** Without JavaScript there are no controls that change the path or fragment. Only the links to "Impressum" and "Datenschutz" in the footer stay focusable.
 - **Before the takeover by React:** The pre-rendered input field is disabled until React has taken over the page. This way the form is not submitted without a script.
 
-## 10. Open design points
+## 10. Language selection
+
+The website is available in German and English. Both languages are views of the same page at `/`; there are no language paths, no query parameters and no separate documents. Texts live in `src/texts.ts` (interface), `src/demoData.ts` (demo answers, sources, areas) and `src/experience.ts` (CV), each with the same IDs and structure in both languages.
+
+### 10.1 Language on the first visit
+
+- **Rule:** The language is decided locally from the most preferred browser locale (the first entry of `navigator.languages`, otherwise `navigator.language`). If its region is **DE**, **AT** or **CH**, the page is German, regardless of the language subtag (for example `de-AT`, `de-Latn-CH`, `fr-CH`, `en-DE`). Every other region, a locale without a region (for example `de`), a missing locale and an unknown or invalid value select English. The locale approximates the country standard the visitor wants.
+- **No geolocation:** There is no IP geolocation and no external service; nothing is sent to decide the language.
+- **Manual choice first:** A language chosen with the switch is stored in the browser and takes precedence on every later visit (section 10.5).
+- **Without JavaScript:** English (section 9).
+
+### 10.2 Form and position
+
+- **Pill "DE | EN":** A segmented pill in the style of the navigation capsule with two buttons. The active language is filled (surface `--muted`, text `--fg`), the other one is muted (`--mfg`). No menu and no flags.
+- **From `700px` app width:** At the top right of the header, vertically centred on the navigation capsule (top edge `17px` next to the `46px` capsule at `16px`), `24px` from the right edge. The header becomes a three-column grid (`1fr auto 1fr`): the capsule stays centred, and the right column is at least as wide as the switch, so the switch never overlaps the navigation. At exactly `700px` at least `7px` remain between the two.
+- **Below `700px` app width:** In the footer, `12px` to the right of "Impressum" and "Datenschutz" (section 4, start view). In narrow windows and at `200 %` zoom the footer line wraps so that the switch stays reachable.
+- **Open source panel:** The header stays in the chat column, so the switch sits above the chat, not above the docked panel. The bottom sheet below `1024px` lies above it with its scrim like above the rest of the page.
+- **Implementation:** The switch is rendered twice (`.lang-top` in the header, `.lang-foot` in the footer); the container query `@container app (min-width: 700px)` shows exactly one of them. The hidden one is not in the tab order or the accessibility tree.
+
+### 10.3 Dimensions and states
+
+| Property | Header (from `700px`) | Footer (below `700px`) |
+| :--- | :--- | :--- |
+| Height of the pill | `44px` | `32px` |
+| Inset of the buttons from the outer edge | `4px` (border `1px` + padding `3px`) | `3px` (border `1px` + padding `2px`) |
+| Buttons | `36px` high, at least `44px` wide, padding `0 10px`, gap `4px` | `26px` high, at least `34px` wide, padding `0 8px`, gap `2px` |
+| Label | Geist Mono `600` `13px`, `letter-spacing: 0.04em`, "DE" and "EN" | Geist Mono `600` `11.5px`, otherwise as header |
+
+- **Pill:** Border `1px` `--border`, `border-radius: 999px`, surface `--surface` at `72 %` (`color-mix(in srgb, var(--surface) 72%, transparent)`) with `backdrop-filter: blur(12px)`. The design specifies "44 px high with 4 px padding, 1 px border and 36 px buttons"; since border and padding together would add up to `46px`, the `4px` are measured from the outer edge including the border.
+- **Hit area:** Every button is at least `24 × 24 px` and separated from its neighbour (WCAG 2.2, target size).
+- **States:** Rest muted (`--mfg`, transparent). Active filled (`--muted`, `--fg`). Hover on the inactive button: surface `--hover` (`#1d1f25`), text `--fg`. Keyboard focus: `2px` ring in `--primary` with `2px` offset (instead of the global `--ph` ring). Focus stays on the chosen button after the switch.
+
+### 10.4 Behaviour and accessibility
+
+- **Without reload:** A switch replaces all visible texts at once, including the navigation, the chat states, demo answers already given, an open source in the panel, the areas and the CV. Questions the visitor typed stay as typed. The document language (`<html lang>`), the document title and the description follow.
+- **Buttons:** `<button type="button">` with `aria-pressed`, the visible label "DE" or "EN" and an accessible name written out in the button's own language ("Deutsch", "English") with a matching `lang` attribute. The pill is a `role="group"` named "Sprache" or "Language".
+- **Confirmation:** An invisible live region (`role="status"`, `aria-live="polite"`) announces "Sprache: Deutsch" or "Language: English" after a switch. It is empty on load.
+- **Order:** In the header the switch follows the navigation in the tab order; in the footer it follows "Datenschutz".
+
+### 10.5 Storage and privacy
+
+- **Only localStorage:** The manual choice is stored under the key `its-me.language` with the value `de` or `en`, only in the browser. There is no cookie and no network request. Without a manual choice nothing is stored. If the browser blocks the storage, the switch still works for the current visit.
+- **Privacy text:** The privacy source "Datenschutz im Prototyp" says "Die Sprachwahl bleibt auf deinem Gerät." (English: "Your language choice stays on your device.").
+
+### 10.6 Static HTML and first paint
+
+- The build prerenders the page in both languages: the root element holds the English markup (also shown without JavaScript), the German markup lies inert in `<template data-language="de">`. The document head carries `lang`, title and description of English.
+- A small inline script directly after it runs while the page is parsed, before the first paint and before React. It applies the rule from section 10.1 (stored choice first), swaps in the German markup if needed, sets `lang`, title and description and removes the template. The first paint therefore already shows the right language, without a flash of the other one.
+- React then hydrates exactly the markup that matches `<html lang>`, so there is no mismatch. The development server has no prerendered markup; there the application applies the same rule before rendering.
+
+### 10.7 Text lengths
+
+- English texts are on average slightly longer. At `390px`, `820px` and `1440px` navigation items, pills, category labels of the sample questions, the language buttons and the footer stay on one line in both languages and are not clipped; the footer links and the switch share one line. The title may wrap onto two lines.
+- "Impressum" is "Legal notice" in English, "Datenschutz" is "Privacy".
+
+## 11. Open design points
 
 Still to be worked out or finally agreed:
 - Design of a separate **privacy page**
-- Final wording of the page title: the heading "Frag mich, was du wissen möchtest.", the document title "Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)" and the description in `index.html` are provisional and stay so until the person responsible for the site decides. The backend already provides the name for the start page title (an approved display name or the sample name). Where and how the site shows it will be decided with its connection to the backend. Until then the heading and document title stay unchanged.
+- Final wording of the page title: the heading "Frag mich, was du wissen möchtest." ("Ask me anything you want to know."), the document title "Its me! – Chat, Profil, Projekte und Erfahrungen (Testvorschau)" ("Its me! – Chat, profile, projects and experience (test preview)") and the descriptions in `src/texts.ts` and `index.html` are provisional in both languages and stay so until the person responsible for the site decides. The backend already provides the name for the start page title (an approved display name or the sample name). Where and how the site shows it will be decided with its connection to the backend. Until then the heading and document title stay unchanged.
 - "Impressum" and "Datenschutz": the links in the footer still point to anchors without a target (`#impressum`, `#datenschutz`). With the elaboration of the privacy page, it has to be decided how both contents become reachable within the single page `/`.
 - Optional subtle highlighting of the navigation item **Kontakt**
