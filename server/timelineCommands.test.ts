@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, spyOn, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { encodePng } from "./png";
 import { WORKING_TREE } from "./ragConfig";
-import { MAX_REFERENCES, REFERENCES_DIR, runTimeline, TIMELINE_EXIT, USAGE, VARIANTS_DIR } from "./timelineCommands";
+import { MAX_REFERENCE_SIZE, MAX_REFERENCES, readReferences, REFERENCES_DIR, runTimeline, TIMELINE_EXIT, USAGE, VARIANTS_DIR } from "./timelineCommands";
 import { MANIFEST_FILE, type Manifest } from "./timelineManifest";
 import { renderPlaceholder } from "./timelinePlaceholder";
 
@@ -168,7 +168,7 @@ describe("Planen", () => {
     expect(result.text).not.toMatch(SECRET);
   });
 
-  test("fehlende, zu viele, zu große und unbekannte Referenzfotos werden ohne Dateinamen gemeldet", async () => {
+  test("fehlende, zu viele und unbekannte Referenzfotos werden ohne Dateinamen gemeldet", async () => {
     const cases: [[string, Uint8Array][] | null, string][] = [
       [null, "Zeitleiste: Der Ordner references ist nicht lesbar (ENOENT). Zuerst init ausführen. Nichts wurde erzeugt oder übertragen."],
       [[[".nur-versteckt", JPEG]], "Zeitleiste: Im Ordner references liegt kein Referenzfoto. Die Person legt dort ein oder mehrere Fotos ab (JPEG, PNG oder WebP). Nichts wurde erzeugt oder übertragen."],
@@ -176,14 +176,24 @@ describe("Planen", () => {
     ];
     for (const [photos, message] of cases) expect(await run(["plan"], setup(LINES, photos).env)).toMatchObject({ code: TIMELINE_EXIT.data, lines: [message] });
 
-    const large = setup();
-    truncateSync(join(large.dir, REFERENCES_DIR, PHOTO), 20 * 1024 * 1024 + 1);
-    expect((await run(["plan"], large.env)).lines).toEqual(["Zeitleiste: Ein Referenzfoto im Ordner references ist größer als 20 MiB. Nichts wurde erzeugt oder übertragen."]);
     const text = setup(LINES, [["privat-GEHEIM.txt", new TextEncoder().encode("GEHEIM")]]);
     const unknown = await run(["plan"], text.env);
     expect(unknown.code).toBe(TIMELINE_EXIT.data);
     expect(unknown.lines[0]).toMatch(/^Zeitleiste: Die Datei r-[0-9a-f]{8} im Ordner references ist kein JPEG-, PNG- oder WebP-Bild\. Nichts wurde erzeugt oder übertragen\.$/);
     expect(unknown.text).not.toMatch(SECRET);
+  });
+
+  test("ein Referenzfoto über der Größengrenze wird ohne Dateinamen gemeldet, eines genau an der Grenze gelesen", async () => {
+    // A run takes reference photos of up to 20 MiB. A file above that cannot be written where the file size or the disk
+    // quota of the test environment is limited (EFBIG), so the rule is checked with a limit of the size of the photo.
+    expect(MAX_REFERENCE_SIZE).toEqual({ bytes: 20 * 1024 * 1024, label: "20 MiB" });
+    const item = setup();
+    const exact = await readReferences(item.dir, { bytes: JPEG.length, label: `${JPEG.length} Byte` });
+    expect(exact).toMatchObject({ ok: true, references: [{ file: PHOTO, type: "image/jpeg" }] });
+    const above = await readReferences(item.dir, { bytes: JPEG.length - 1, label: `${JPEG.length - 1} Byte` });
+    expect(above).toEqual({ ok: false, message: `Ein Referenzfoto im Ordner references ist größer als ${JPEG.length - 1} Byte.` });
+    expect(JSON.stringify(above)).not.toMatch(SECRET);
+    expect((await readReferences(item.dir)).ok).toBe(true);
   });
 
   test("unbekannte Stationen, Daten ohne Art, ein ungültiger Dienst und ungültige Daten werden gemeldet", async () => {

@@ -32,8 +32,15 @@ export const TIMELINE_EXIT = { ok: 0, service: 1, config: 2, data: 3, plan: 4 } 
 export const REFERENCES_DIR = "references";
 export const VARIANTS_DIR = "variants";
 
+/** Upper limit for the size of a file, together with its wording in messages. */
+export interface SizeLimit {
+  bytes: number;
+  label: string;
+}
+
 export const MAX_REFERENCES = 4;
-export const MAX_REFERENCE_BYTES = 20 * 1024 * 1024;
+/** Largest reference photo a run takes. */
+export const MAX_REFERENCE_SIZE: SizeLimit = { bytes: 20 * 1024 * 1024, label: "20 MiB" };
 export const MAX_VARIANTS = 4;
 export const DEFAULT_VARIANTS = 2;
 
@@ -51,7 +58,8 @@ export const USAGE = [
   "  discard <variante> | --station <id>        Eine Variante oder alle Varianten einer Station verwerfen.",
 ];
 
-type Reference = ReferenceRecord & ReferencePhoto;
+/** A reference photo of a run: file name and checksum for the manifest, content and media type for the service. */
+export type Reference = ReferenceRecord & ReferencePhoto;
 
 interface PlannedVariant {
   id: string;
@@ -214,9 +222,10 @@ function photoType(bytes: Uint8Array): ReferencePhoto["type"] | null {
 /**
  * The reference photos in `references/`, sorted by file name: JPEG, PNG or WebP, at most four of at most 20 MiB each.
  * Hidden files, folders and symbolic links are skipped. Messages name a photo only by its technical ID `r-` with the
- * start of its SHA-256, never by its file name.
+ * start of its SHA-256, never by its file name. `limit` exists for the tests: a file above 20 MiB cannot be written
+ * where the file size or the disk quota is limited, so they check the rule with a small limit instead.
  */
-async function readReferences(dir: string): Promise<{ ok: true; references: Reference[] } | { ok: false; message: string }> {
+export async function readReferences(dir: string, limit: SizeLimit = MAX_REFERENCE_SIZE): Promise<{ ok: true; references: Reference[] } | { ok: false; message: string }> {
   const folder = join(dir, REFERENCES_DIR);
   const entries = await readdir(folder, { withFileTypes: true }).catch((error: unknown) => errorCode(error));
   if (typeof entries === "string") return { ok: false, message: `Der Ordner ${REFERENCES_DIR} ist nicht lesbar (${entries}). Zuerst init ausführen.` };
@@ -227,7 +236,7 @@ async function readReferences(dir: string): Promise<{ ok: true; references: Refe
   const references: Reference[] = [];
   for (const file of files) {
     const path = join(folder, file);
-    if ((await stat(path)).size > MAX_REFERENCE_BYTES) return { ok: false, message: `Ein Referenzfoto im Ordner ${REFERENCES_DIR} ist größer als 20 MiB.` };
+    if ((await stat(path)).size > limit.bytes) return { ok: false, message: `Ein Referenzfoto im Ordner ${REFERENCES_DIR} ist größer als ${limit.label}.` };
     const bytes = new Uint8Array(await readFile(path));
     const hash = sha256(bytes);
     const type = photoType(bytes);
