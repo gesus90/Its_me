@@ -87,7 +87,8 @@ export const buildSite: Builder = async (workingTree, out, inputs, env, log) => 
     .then((text) => JSON.parse(text) as { scripts?: { build?: unknown } })
     .catch(() => null);
   const script = manifest?.scripts?.build;
-  // Relative to the working tree, so the messages of the pre-rendering do not spell out the account in a temporary path.
+  // Relative to the working tree, so that messages naming these folders stay short and, where working tree and copy lie
+  // below the same temporary folder, do not spell out the account.
   const command = typeof script === "string" ? buildCommand(script, relative(workingTree, out), relative(workingTree, inputs.assetsDir)) : null;
   if (command === null) return { ok: false, message: "Der Build-Befehl in package.json fehlt oder hat nicht die erwartete Form." };
   const child = Bun.spawn({

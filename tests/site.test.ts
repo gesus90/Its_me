@@ -153,6 +153,7 @@ describe("Release-Werkzeug mit echtem Build", () => {
       // First deployment: exactly the approved data revision.
       const deployA = tool(codeA, "server/site.ts", "deploy", first, "--expect", revision);
       expect(deployA.code).toBe(0);
+      expect(deployA.output).toMatch(/Vorrendern: Bild der Startseite: portrait\.png \(1800 × 1200 px\) als portrait-[0-9a-f]{8}\.png\./);
       expect(active()).toBe(`${first}-${revision}`);
       expect(checkRelease(active())).toBe(readFileSync(join(preview, "index.html"), "utf8"));
       expect(deployA.output).not.toContain("INTERN");
@@ -179,6 +180,9 @@ describe("Release-Werkzeug mit echtem Build", () => {
       const failed = tool(codeB, "server/site.ts", "deploy", second);
       expect(failed.code).toBe(1);
       expect(failed.output).toContain("Der Build ist fehlgeschlagen");
+      // The build names the portrait without the path of the temporary data copy, which could spell out the account.
+      expect(failed.output).toContain("Das Bild der Startseite portrait.png wurde nicht übernommen. Das Bild braucht einen transparenten Hintergrund (Alphakanal).");
+      expect(failed.output).not.toMatch(new RegExp("its-me-site-\\w+/portrait\\.png"));
       expect(active()).toBe(changedId);
       expect(readdirSync(join(site, "releases")).sort()).toEqual([`${first}-${revision}`, `${second}-${revision}`, changedId].sort());
       expect(treeState(store)).toEqual(brokenState);

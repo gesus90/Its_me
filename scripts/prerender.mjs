@@ -23,19 +23,22 @@ console.log(`Vorrendern: Profil: ${describePublicProfile(startPage.profile)}.`);
 // not meet the requirements stops the build instead of delivering a page with a wrong image. Copies from earlier builds
 // are removed first, so that an image taken out of assets/ does not stay in the build.
 for (const stale of new Bun.Glob("portrait-*.{webp,png}").scanSync({ cwd: DIR, onlyFiles: true })) await Bun.file(`${DIR}/${stale}`).delete();
+// Messages name the folder only when it is the default assets/. Another folder, such as the temporary data copy of the
+// release tool (server/site.ts), could spell out the account or the data store in its path.
+const SHOWN = ASSETS === "assets" ? "assets/" : "";
 let portrait = null;
 for (const { name, type } of PORTRAIT_FILES) {
   const source = Bun.file(`${ASSETS}/${name}`);
   if (!(await source.exists())) continue;
   const bytes = new Uint8Array(await source.arrayBuffer());
   const check = checkPortrait(bytes, type);
-  if (!check.ok) throw new Error(`Das Bild der Startseite ${ASSETS}/${name} wurde nicht übernommen. ${check.message}`);
+  if (!check.ok) throw new Error(`Das Bild der Startseite ${SHOWN}${name} wurde nicht übernommen. ${check.message}`);
   portrait = portraitAddress(type, new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 8));
   await Bun.write(`${DIR}/${portrait.slice(2)}`, bytes);
-  console.log(`Vorrendern: Bild der Startseite: ${ASSETS}/${name} (${check.width} × ${check.height} px) als ${portrait.slice(2)}.`);
+  console.log(`Vorrendern: Bild der Startseite: ${SHOWN}${name} (${check.width} × ${check.height} px) als ${portrait.slice(2)}.`);
   break;
 }
-if (portrait === null) console.log(`Vorrendern: Bild der Startseite: keines, ${ASSETS}/ enthält weder ${PORTRAIT_FILES.map((file) => file.name).join(" noch ")}.`);
+if (portrait === null) console.log(`Vorrendern: Bild der Startseite: keines, ${SHOWN === "" ? "der Porträtordner" : SHOWN} enthält weder ${PORTRAIT_FILES.map((file) => file.name).join(" noch ")}.`);
 
 // Approved AI images of the journey: only the variants the person approved one by one in the image tool, each at the
 // station it was made for (server/timelineBuild.ts). They are copied unchanged under a name with a content hash, which
