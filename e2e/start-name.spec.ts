@@ -3,7 +3,7 @@ import { expect, expectNoHorizontalOverflow, expectTitleBreaksBeforeName, openSt
 import { buildCaseUrl, INTERNAL_NAME } from "./buildCases";
 
 /** Root attribute with the public profile of a file that approves nothing for the profile. */
-const EMPTY_PROFILE_ATTRIBUTE = 'data-profile="{&quot;facts&quot;:{},&quot;strengths&quot;:[],&quot;samples&quot;:[]}"';
+const EMPTY_PROFILE_ATTRIBUTE = 'data-profile="{&quot;facts&quot;:{},&quot;strengths&quot;:[],&quot;samples&quot;:[],&quot;stations&quot;:[]}"';
 
 // The start page title for a CV file of your own, on builds with fictional files (e2e/serve-build-case.ts), with one
 // Playwright project per target size. The build without a file of your own (example name) is covered by

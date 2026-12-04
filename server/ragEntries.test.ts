@@ -7,9 +7,9 @@ import { chatEntries, payloadFor, pointIdFor, sha256, sourceIdFor } from "./ragE
 const CV: Cv = {
   profile: { id: "profil", line: 1, name: "Kim Muster GEHEIM-NAME", displayName: "Kim M.", publish: profilePublish({ displayName: true, chat: true }), title: "Projektleitung", location: "Musterstadt", summary: "Fiktives Profil.", ...PROFILE_WITHOUT_EXTRAS },
   stations: [
-    { id: "station-a", line: 2, publish: recordPublish(true), title: "Projektleitung", organization: "Musterwerk AG", location: "Musterstadt", from: "2020-02", to: null, description: "Fiktive Leitung." },
-    { id: "station-b", line: 3, publish: recordPublish(true), title: "Ausbildung", organization: "Musterschule", location: null, from: "2016-08", to: "2019-07", description: "Fiktive Ausbildung." },
-    { id: "station-geheim", line: 4, publish: recordPublish(false), title: "GEHEIM", organization: "GEHEIM", location: null, from: "2010-01", to: null, description: "GEHEIM" },
+    { id: "station-a", line: 2, publish: recordPublish(true), kind: null, title: "Projektleitung", organization: "Musterwerk AG", location: "Musterstadt", from: "2020-02", to: null, description: "Fiktive Leitung." },
+    { id: "station-b", line: 3, publish: recordPublish(true), kind: null, title: "Ausbildung", organization: "Musterschule", location: null, from: "2016-08", to: "2019-07", description: "Fiktive Ausbildung." },
+    { id: "station-geheim", line: 4, publish: recordPublish(false), kind: null, title: "GEHEIM", organization: "GEHEIM", location: null, from: "2010-01", to: null, description: "GEHEIM" },
   ],
   skills: [
     { id: "planung", line: 5, publish: recordPublish(true), name: "Projektplanung", category: "Methoden", ...SKILL_WITHOUT_EXTRAS },

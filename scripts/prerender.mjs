@@ -1,6 +1,7 @@
 import { describePublicProfile } from "../server/profilePage.ts";
 import { describeStartPageName, loadStartPage } from "../server/startPage.ts";
 import { checkPortrait, PORTRAIT_FILES, portraitAddress } from "../src/portrait.ts";
+import { journeyImageAddress } from "../src/profile.ts";
 import { linkFontFiles, renderStaticPage } from "../src/staticPage.tsx";
 
 // Runs after `bun build` and writes the prerendered HTML into the built index.html. The optional first argument names
@@ -36,8 +37,23 @@ for (const { name, type } of PORTRAIT_FILES) {
 }
 if (portrait === null) console.log(`Vorrendern: Bild der Startseite: keines, ${ASSETS}/ enthält weder ${PORTRAIT_FILES.map((file) => file.name).join(" noch ")}.`);
 
+// Approved AI images of the journey: only the variants the person approved one by one in the image tool, each at the
+// station it was made for (server/timelineBuild.ts). They are copied unchanged under a name with a content hash, which
+// names neither station nor person; copies from earlier builds are removed first, so a withdrawn approval also removes
+// the image from the build. Drafts, reference photos and the manifest stay in TIMELINE_DIR.
+for (const stale of new Bun.Glob("journey-*.png").scanSync({ cwd: DIR, onlyFiles: true })) await Bun.file(`${DIR}/${stale}`).delete();
+const images = new Map();
+for (const { station, bytes } of startPage.images) {
+  const address = journeyImageAddress(new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 8));
+  await Bun.write(`${DIR}/${address.slice(2)}`, bytes);
+  images.set(station, address);
+}
+const profile = startPage.profile === null ? null : { ...startPage.profile, stations: startPage.profile.stations.map((station) => (images.has(station.id) ? { ...station, image: images.get(station.id) } : station)) };
+const outside = startPage.outsideImages === 0 ? "" : `, ${startPage.outsideImages} ${startPage.outsideImages === 1 ? "freigegebenes Bild gehört" : "freigegebene Bilder gehören"} zu keiner Station der Reise und ${startPage.outsideImages === 1 ? "bleibt" : "bleiben"} draußen`;
+console.log(`Vorrendern: Bilder der Reise: ${images.size === 0 ? "keine" : `${images.size} ${images.size === 1 ? "freigegebenes Bild" : "freigegebene Bilder"} (${[...images.values()].map((address) => address.slice(2)).join(", ")})`}${outside}.`);
+
 const page = Bun.file(`${DIR}/index.html`);
-await Bun.write(page, renderStaticPage(await page.text(), startPage.name, portrait, startPage.profile));
+await Bun.write(page, renderStaticPage(await page.text(), startPage.name, portrait, profile));
 
 // Bun emits the fonts requested via preload as separate files but additionally inlines them in the stylesheet as
 // data: URLs. The stylesheet should reference the files so that each font is loaded only once.

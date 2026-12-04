@@ -283,13 +283,16 @@ export function Journey({ stations, approvedName, visible, onPrefill, lapseMs = 
                     <span>{`${labels.skills}:`}</span> {station.skills.join(" · ")}
                   </p>
                 )}
-                {/* Every station keeps the space of the link, and the stylesheet shows it only at the active one. Otherwise the
-                    list would change its height whenever the active station changes while scrolling, and the browser
-                    would shift the scroll position to compensate. Hidden, it is neither focusable nor read out. */}
-                <button type="button" className="station-ask" onClick={() => onPrefill(labels.stationQuestion(station.title))}>
-                  <ChatIcon />
-                  {labels.askAbout}
-                </button>
+                {/* Every station approved for the chat keeps the space of the link, and the stylesheet shows it only at the
+                    active one. Otherwise the list would change its height whenever the active station changes while
+                    scrolling, and the browser would shift the scroll position to compensate. Hidden, it is neither
+                    focusable nor read out. A station without that approval never has the link, so its height stays too. */}
+                {station.chat && (
+                  <button type="button" className="station-ask" onClick={() => onPrefill(labels.stationQuestion(station.title))}>
+                    <ChatIcon />
+                    {labels.askAbout}
+                  </button>
+                )}
               </li>
             );
           })}

@@ -2,10 +2,14 @@ import { EXAMPLE_NAME } from "./demoData";
 import type { Language } from "./language";
 import type { StartName } from "./startName";
 
-/** Kind of a station on the journey "Von der Schule bis heute"; it decides the label and the order among equal starts. */
-export type StationKind = "school" | "study" | "apprenticeship" | "job";
+/** Kinds of a station on the journey "Von der Schule bis heute"; the kind decides the label and the order among equal starts. */
+export const STATION_KINDS = ["school", "study", "apprenticeship", "job"] as const;
+export type StationKind = (typeof STATION_KINDS)[number];
 
-/** One station of the journey. Months follow the CV data format `YYYY-MM`. */
+/**
+ * One station of the journey. Months follow the CV data format `YYYY-MM`. Stations from a CV file of your own carry a
+ * neutral ID such as `station-2` instead of their record ID.
+ */
 export interface JourneyStation {
   id: string;
   kind: StationKind;
@@ -19,10 +23,12 @@ export interface JourneyStation {
   text: string;
   skills: string[];
   /**
-   * Address of the AI image of this station. Images come only from the image skill of the project and are always
-   * marked "KI-Bild"; without one the station stays text with its year.
+   * Address of the AI image of this station. Images come only from the image skill of the project, which the person
+   * approves one by one, and are always marked "KI-Bild"; without one the station stays text with its year.
    */
   image?: string;
+  /** `true` only if the station is approved for the public chat; only then it offers "Frag mich dazu". */
+  chat: boolean;
 }
 
 /** Facts below the profile head, in this order. */
@@ -75,6 +81,8 @@ export interface PublicProfile {
   facts: Partial<Record<FactId, string>>;
   strengths: Strength[];
   samples: WorkSample[];
+  /** Stations of the journey with a kind, in the order of the file; the view orders them (`orderStations`). */
+  stations: JourneyStation[];
 }
 
 /** Content of the "Profil" view: the main profile at the top and the journey below it. */
@@ -83,12 +91,28 @@ export interface ProfileContent extends PublicProfile {
   sample: boolean;
   /** Name of the person, or `null` without an approved display name; the heading then reads "Profil". */
   name: string | null;
-  stations: JourneyStation[];
 }
 
 /** At most this many strengths and work samples appear, as in the design: three strengths and two work samples. */
 export const MAX_STRENGTHS = 3;
 export const MAX_SAMPLES = 2;
+/** At most this many stations and skills per station are read from the public profile. */
+export const MAX_STATIONS = 40;
+export const MAX_STATION_SKILLS = 12;
+
+const STATION_ID = /^station-[1-9][0-9]{0,2}$/;
+const JOURNEY_IMAGE = /^\.\/journey-[0-9a-f]{8}\.png$/;
+const MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/;
+
+/**
+ * Address of an approved AI image of the journey in the build, relative to the page. `hash` is the start of a hex hash
+ * of the content, so that a new image gets a new address and the address names neither the station nor the person.
+ */
+export function journeyImageAddress(hash: string): string {
+  const address = `./journey-${hash}.png`;
+  if (!JOURNEY_IMAGE.test(address)) throw new Error("Die Adresse eines Bildes der Reise braucht einen Hash aus acht Hexadezimalziffern.");
+  return address;
+}
 
 /** Attribute of the root element that carries the public profile from the prerendered HTML to React. */
 export const PROFILE_ATTRIBUTE = "data-profile";
@@ -136,6 +160,7 @@ const SAMPLE: Record<Language, Omit<ProfileContent, "sample" | "name">> = {
         to: "2013-06",
         text: "Mathe-AG, erste Programme auf dem Schulrechner und der Wunsch, Dinge zu bauen, die andere nutzen.",
         skills: ["Neugier", "Python (erste Schritte)"],
+        chat: true,
       },
       {
         id: "studium",
@@ -146,6 +171,7 @@ const SAMPLE: Record<Language, Omit<ProfileContent, "sample" | "name">> = {
         to: "2018-03",
         text: "Schwerpunkt Softwaretechnik. Abschlussarbeit über Kartendaten, daraus wurde das Projekt Atlas.",
         skills: ["Python", "Teamarbeit"],
+        chat: true,
       },
       {
         id: "entwicklung",
@@ -156,6 +182,7 @@ const SAMPLE: Record<Language, Omit<ProfileContent, "sample" | "name">> = {
         to: "2022-03",
         text: "Backend-Dienste für Kartenwerkzeuge, vom Prototyp bis zum Betrieb.",
         skills: ["Python", "TypeScript"],
+        chat: true,
       },
       {
         id: "projektleitung",
@@ -165,6 +192,7 @@ const SAMPLE: Record<Language, Omit<ProfileContent, "sample" | "name">> = {
         from: "2022-04",
         text: "Leitung eines Teams von sechs Personen, Einführung von Automatisierung in Abläufen.",
         skills: ["Scrum", "Teamführung"],
+        chat: true,
       },
     ],
   },
@@ -208,6 +236,7 @@ const SAMPLE: Record<Language, Omit<ProfileContent, "sample" | "name">> = {
         to: "2013-06",
         text: "Maths club, first programs on the school computer and the wish to build things other people use.",
         skills: ["Curiosity", "Python (first steps)"],
+        chat: true,
       },
       {
         id: "studium",
@@ -218,6 +247,7 @@ const SAMPLE: Record<Language, Omit<ProfileContent, "sample" | "name">> = {
         to: "2018-03",
         text: "Focus on software engineering. Thesis on map data, which grew into the project Atlas.",
         skills: ["Python", "Teamwork"],
+        chat: true,
       },
       {
         id: "entwicklung",
@@ -228,6 +258,7 @@ const SAMPLE: Record<Language, Omit<ProfileContent, "sample" | "name">> = {
         to: "2022-03",
         text: "Backend services for map tools, from prototype to production.",
         skills: ["Python", "TypeScript"],
+        chat: true,
       },
       {
         id: "projektleitung",
@@ -237,6 +268,7 @@ const SAMPLE: Record<Language, Omit<ProfileContent, "sample" | "name">> = {
         from: "2022-04",
         text: "Leading a team of six people, introducing automation into workflows.",
         skills: ["Scrum", "Team leadership"],
+        chat: true,
       },
     ],
   },
@@ -247,26 +279,27 @@ export function sampleProfile(language: Language): ProfileContent {
   return { sample: true, name: EXAMPLE_NAME, ...SAMPLE[language] };
 }
 
-/** A public profile without any approved field, strength or work sample. */
-export const EMPTY_PROFILE: PublicProfile = { facts: {}, strengths: [], samples: [] };
+/** A public profile without any approved field, strength, work sample or station. */
+export const EMPTY_PROFILE: PublicProfile = { facts: {}, strengths: [], samples: [], stations: [] };
 
 /**
  * Profile for the name and the public profile the build has taken from the CV data. Without a file of your own the
  * marked sample profile appears. With a file of your own the profile shows its approved name (or the heading "Profil")
- * and only what the file approves for the profile; whatever is missing, including the journey, which the CV data cannot
- * fill yet, is omitted without a gap. Texts from your own file appear as written in both languages.
+ * and only what the file approves for the profile, including the stations with a kind and their approved AI images;
+ * whatever is missing is omitted without a gap. Texts from your own file appear as written in both languages.
  */
 export function profileFor(language: Language, startName: StartName, data: PublicProfile | null = null): ProfileContent {
   if (startName.kind === "example") return sampleProfile(language);
-  return { sample: false, name: startName.kind === "approved" ? startName.displayName : null, ...(data ?? EMPTY_PROFILE), stations: [] };
+  return { sample: false, name: startName.kind === "approved" ? startName.displayName : null, ...(data ?? EMPTY_PROFILE) };
 }
 
 /**
  * The public profile from untrusted data, such as the root attribute of the prerendered HTML. It keeps only the known
- * fields with valid values, at most three strengths and two work samples, and source addresses only with https; a
- * strength needs a title and a work sample a title and a short description. Everything else is dropped, so the view
- * never shows more than the build approved and never breaks on damaged data. The build passes its profile through the
- * same function, so that the browser renders exactly what the HTML contains.
+ * fields with valid values, at most three strengths and two work samples, source addresses only with https and images
+ * of the journey only as addresses from `journeyImageAddress`, never from another server; a strength needs a title, a
+ * work sample a title and a short description, and a station a neutral ID, a kind, title, place, start month and text.
+ * Everything else is dropped, so the view never shows more than the build approved and never breaks on damaged data.
+ * The build passes its profile through the same function, so that the browser renders exactly what the HTML contains.
  */
 export function parsePublicProfile(value: unknown): PublicProfile {
   const data = fields(value);
@@ -283,6 +316,10 @@ export function parsePublicProfile(value: unknown): PublicProfile {
     ),
     strengths: list(data.strengths).flatMap(readStrength).slice(0, MAX_STRENGTHS),
     samples: list(data.samples).flatMap(readSample).slice(0, MAX_SAMPLES),
+    stations: list(data.stations)
+      .flatMap(readStation)
+      .filter((station, index, all) => all.findIndex((other) => other.id === station.id) === index)
+      .slice(0, MAX_STATIONS),
   };
 }
 
@@ -323,6 +360,37 @@ function readSample(value: unknown): WorkSample[] {
       chat: sample.chat === true,
     },
   ];
+}
+
+function readStation(value: unknown): JourneyStation[] {
+  const station = fields(value);
+  const id = text(station.id);
+  const kind = STATION_KINDS.find((entry) => entry === station.kind);
+  const title = text(station.title);
+  const place = text(station.place);
+  const from = month(station.from);
+  const body = text(station.text);
+  if (id === undefined || !STATION_ID.test(id) || kind === undefined || title === undefined || place === undefined || from === undefined || body === undefined) return [];
+  const to = month(station.to);
+  const image = text(station.image);
+  return [
+    {
+      id,
+      kind,
+      title,
+      place,
+      from,
+      ...optional("to", to !== undefined && to >= from ? to : undefined),
+      text: body,
+      skills: list(station.skills).flatMap((skill) => text(skill) ?? []).slice(0, MAX_STATION_SKILLS),
+      ...optional("image", image !== undefined && JOURNEY_IMAGE.test(image) ? image : undefined),
+      chat: station.chat === true,
+    },
+  ];
+}
+
+function month(value: unknown): string | undefined {
+  return typeof value === "string" && MONTH.test(value) ? value : undefined;
 }
 
 /** An https address as text, otherwise `undefined`; other schemes such as `javascript:` never become a link. */

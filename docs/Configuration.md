@@ -1,6 +1,6 @@
 # Configuration and operation
 
-Documentation of the technical configuration of **Its me** (state: static prototype with prepared Qdrant infrastructure and CV data import in the backend, section 10, and a manually started RAG import of approved entries with a local embedding model, section 11).
+Documentation of the technical configuration of **Its me** (state: static prototype with prepared Qdrant infrastructure and CV data import in the backend, section 10, a manually started RAG import of approved entries with a local embedding model, section 11, and an image tool that creates AI images for the stations of the journey, which the person approves one by one, section 12).
 
 ## 1. Package manager and scripts (`package.json`)
 
@@ -13,11 +13,11 @@ The local README badges under `docs/badges/` show the versions of Bun, React, Ty
 | `dev` | `bun ./index.html --port=4173 --host=127.0.0.1` | Starts the local development server at `http://127.0.0.1:4173` |
 | `lint` | `bun --bun eslint src server tests scripts e2e playwright.config.ts` | Checks application, backend, test, script and E2E code with the recommended TypeScript ESLint configuration |
 | `check` | `tsc --noEmit` | Runs the strict TypeScript type check without emitting files |
-| `test:frontend` | `bun test ./tests` | Tests the entry point, the pre-rendered HTML in both languages and its takeover by React, the language rule, the stored language choice and the inline script for the first paint (`tests/language.test.ts`), the language switch, chat interface, navigation, experience section, demo states, sample data in both languages, independence from the backend, fonts, preload hints, typography and stylesheet rules in Happy DOM, name and neutrality of the template including the README badges (`tests/template.test.ts`), the CV data template and its protection from Git and the build (`tests/cvData.test.ts`), the portrait with its file requirements, its protection from Git and a real build with and without it (`tests/portrait.test.ts`), the OpenCode project skill and the model download of the RAG import (`tests/ragImport.test.ts`), and the coverage measurement on sample projects. The path starts with `./` so that Bun reads it as a directory. Without `./`, Bun treats `tests` as a name filter and also runs test files from nested working directories whose path contains `tests`, for example from a second Git worktree inside the repository |
+| `test:frontend` | `bun test ./tests` | Tests the entry point, the pre-rendered HTML in both languages and its takeover by React, the language rule, the stored language choice and the inline script for the first paint (`tests/language.test.ts`), the language switch, chat interface, navigation, experience section, demo states, sample data in both languages, independence from the backend, fonts, preload hints, typography and stylesheet rules in Happy DOM, name and neutrality of the template including the README badges (`tests/template.test.ts`), the CV data template and its protection from Git and the build (`tests/cvData.test.ts`), the portrait with its file requirements, its protection from Git and a real build with and without it (`tests/portrait.test.ts`), the OpenCode project skill and the model download of the RAG import (`tests/ragImport.test.ts`), the OpenCode project skill of the image tool with a real run of the tool, its preview and the build with fictional stations (`tests/timeline.test.ts`), the preview page of the image tool (`tests/timelinePreview.test.tsx`), and the coverage measurement on sample projects. The path starts with `./` so that Bun reads it as a directory. Without `./`, Bun treats `tests` as a name filter and also runs test files from nested working directories whose path contains `tests`, for example from a second Git worktree inside the repository |
 | `coverage` | `bun run test:frontend --coverage && bun scripts/check-coverage.mjs && bun scripts/measure-coverage.mjs` | First creates an LCOV report with Bun and checks that all executable files under `src/` are included and reach full line and function coverage. Then `scripts/measure-coverage.mjs` measures frontend (`src/`) and backend (`server/`) separately on the same commit with statements, branches, functions and lines, including untested files, writes the combined Istanbul report to `coverage/lcov.info` and fails below the thresholds (section 9) |
-| `build` | `bun build ./index.html --outdir=dist --minify --define 'process.env.NODE_ENV="production"' && bun scripts/prerender.mjs` | Creates the minified static build in `dist/`, pre-renders the start page with the name for its title from the backend and, if present, the portrait from `assets/` into `dist/index.html` (section 2) and points the stylesheet at the preloaded font files (section 5). `CV_FILE` in the environment names your own CV file for the name ([CVData.md](./CVData.md), section 4); without it the title shows the marked sample name |
+| `build` | `bun build ./index.html --outdir=dist --minify --define 'process.env.NODE_ENV="production"' && bun scripts/prerender.mjs` | Creates the minified static build in `dist/`, pre-renders the start page with the name for its title from the backend, if present the portrait from `assets/` and, with `TIMELINE_DIR`, the approved AI images of the journey into `dist/index.html` (section 2) and points the stylesheet at the preloaded font files (section 5). `CV_FILE` in the environment names your own CV file for the name ([CVData.md](./CVData.md), section 4); without it the title shows the marked sample name |
 | `preview` | `bun scripts/serve-dist.mjs` | Serves the build from `dist/` at `http://127.0.0.1:4174`. Only `/` returns a page, assets are served under their file name, other paths return `404`. Optional arguments name another build directory and port |
-| `test:e2e` | `playwright test` | Rebuilds five builds in temporary directories (the default state of the template, two with fictional CV files, two with a fictional placeholder portrait), serves them like `preview` and checks the most important user journeys, the start page title in its three cases, the portrait and the language selection in Chromium on four target sizes (`playwright.config.ts`, tests under `e2e/`, section 9) |
+| `test:e2e` | `playwright test` | Rebuilds eight builds in temporary directories (the default state of the template, three with fictional CV files, two with a fictional placeholder portrait, one with AI images of the image tool and its preview page), serves them like `preview` and checks the most important user journeys, the start page title in its three cases, the portrait, the profile with its journey and images and the language selection in Chromium on four target sizes (`playwright.config.ts`, tests under `e2e/`, section 9) |
 
 Dependencies are installed reproducibly from `bun.lock`:
 
@@ -25,7 +25,7 @@ Dependencies are installed reproducibly from `bun.lock`:
 bun ci
 ```
 
-The backend tests run with `bun run test:backend` (`bun test ./server`) and in the separate backend measurement of `bun run coverage`. There is deliberately no script for Qdrant, Docker or the RAG import in `package.json` so that the build and the site stay independent of them. Starting and checking the service is described in section 10, the RAG import in section 11.
+The backend tests run with `bun run test:backend` (`bun test ./server`) and in the separate backend measurement of `bun run coverage`. There is deliberately no script for Qdrant, Docker, the RAG import or the image tool in `package.json` so that the build and the site stay independent of them. Starting and checking the service is described in section 10, the RAG import in section 11, the image tool (`bun server/timeline.ts`, `bun scripts/timeline-preview.mjs`) in section 12.
 
 ## 2. Static HTML and single-page application
 
@@ -34,6 +34,7 @@ The website is a single-page application with the single page URL `/`. Chat, pro
 - **Bundling:** `bun build ./index.html` bundles `src/main.tsx` and `src/styles.css` with hashed file names and writes `dist/index.html` with an empty mount point `<div id="root"></div>`.
 - **Name in the title and profile:** Before rendering, `scripts/prerender.mjs` asks the backend module `server/startPage.ts` for the name of the person and the public profile (`loadStartPage`). It reads `CV_FILE` from the server configuration of the build process and returns the approved display name, the fictional sample name without a file of your own, or the neutral title ([CVData.md](./CVData.md), section 4), and from a file of your own only the content approved for the "Profil" view (`publicProfile` in `server/profilePage.ts`, [CVData.md](./CVData.md), section 9); without a file of your own there is no profile and the site shows its sample profile. Only these values reach the HTML; the CV file stays on the build machine and the browser bundle contains no server code. An invalid file of your own stops the build with the error list of the backend. The script prints the case as `Vorrendern: Titel der Startseite: …` and the approved profile fields with the number of strengths and work samples, without values, as `Vorrendern: Profil: …`. An optional argument names another build directory than `dist/`.
 - **Portrait:** Next, the script looks for `portrait.webp` and then `portrait.png` in `assets/` (`PORTRAIT_FILES` in `src/portrait.ts`; an optional second argument names another directory, which the browser E2E tests use). `checkPortrait` reads only the file header and checks type, transparency (alpha channel), the format 3:2 with at most `1 %` deviation and at least `1800 × 1200 px` ([DESIGN.md](../DESIGN.md), section 4, portrait). The script copies the file unchanged to `dist/portrait-<hash>.<type>` with the first eight hex digits of its SHA-256 hash, so a new image gets a new address. Copies from earlier builds are removed first, so an image taken out of `assets/` also disappears from `dist/`. It prints `Vorrendern: Bild der Startseite: …` with file, size and copy, or that there is none. A file that does not meet the requirements stops the build with a German message. Without a file, the HTML stays exactly as without this feature. `assets/` is ignored by Git (section 6) but not by `.vercelignore`, because the portrait is part of the delivered page.
+- **Images of the journey:** With a CV file of your own and `TIMELINE_DIR` in the build environment, `loadStartPage` also returns the AI images of the image tool approved for the stations of the journey (`approvedJourneyImages` in `server/timelineBuild.ts`, section 12). Each approved file must still match its checksum in the manifest and pass the image checks; otherwise the build stops with a German message. The script copies each image unchanged to `dist/journey-<hash>.png` with the first eight hex digits of its SHA-256 hash and sets its address at the station it was approved for (`journeyImageAddress` in `src/profile.ts`); copies from earlier builds are removed first. It prints `Vorrendern: Bilder der Reise: …` with the number and the file names of the copies, or `keine`. Drafts, discarded variants, reference photos, the preview and the manifest never reach `dist/`. Without `TIMELINE_DIR`, and always without a CV file of your own, the build reads no image folder.
 - **Pre-rendering:** `scripts/prerender.mjs` calls `renderStaticPage` from `src/staticPage.tsx` with the name, the address of the portrait copy (or `null`) and the public profile (or `null`). The function renders the app with `renderToString` from `react-dom/server` once per language. The English markup goes into the mount point of `dist/index.html`, the German markup into an inert `<template data-language="de">` directly after it, followed by the inline script from `languageBootScript` (`src/language.ts`). The document head gets `lang="en"`, title and description of the default language from `src/texts.ts`, both with the name. The root element carries the name in `data-start-name` and `data-display-name`, with a portrait its address in `data-portrait`, and with a file of your own the public profile as JSON in `data-profile`, after it has passed the same reader as in the browser (`parsePublicProfile` in `src/profile.ts`); the image block and the approved profile are then part of the markup in both languages. Profile, projects, experience and contact are therefore text in the delivered HTML, in both languages, and the title already names the person before any script runs. The server part of React does not end up in the browser bundle. `dist/index.html` is about 41 KB instead of 14 KB.
 - **Language for the first paint:** The inline script runs while the page is parsed, before the first paint and before the script bundle. It reads the stored manual choice from `localStorage` (key `its-me.language`) and otherwise the region of the most preferred browser locale (DE, AT and CH German, everything else English, [DESIGN.md](../DESIGN.md), section 10.1). For German it replaces the content of the mount point with the German template. It then sets `lang`, title and description and removes the template. It sends nothing and sets no cookie. If a Content Security Policy is introduced later, it needs to allow this inline script, for example by its hash.
 - **Checks in the build:** The script fails if `dist/` contains another HTML document besides `index.html`, and `renderStaticPage` fails if the document does not have exactly one empty mount point.
@@ -42,7 +43,7 @@ The website is a single-page application with the single page URL `/`. Chat, pro
 - **Navigation:** The navigation only switches React state. It changes neither the path nor the fragment and creates no entries in the browser history. The stylesheet hides views that are not selected with `.view.off`.
 - **Language switch:** Switching the language also only changes React state; `App` then sets `lang`, title and description of the document. The manual choice is written to `localStorage` under `its-me.language`, the only value the site stores in the browser. A test in `tests/chat.test.ts` allows `localStorage` only in `src/language.ts` and rules out cookies, session storage and other browser storage in the application code.
 - **Without JavaScript:** The rule `@media (scripting: none)` in `src/styles.css` shows all views stacked on a normally scrolling page, in English. Navigation, further questions, input field, "Im Chat fragen", the skill selection and the language switch are omitted because they need JavaScript. Design see [DESIGN.md](../DESIGN.md), section 9.
-- **Independent of the backend service:** The build and the site need neither a running backend nor a Qdrant service nor the embedding model. Only Qdrant as an internal service, a connection check, the CV data import and the manually started RAG import in the backend under `server/` are prepared (sections 10 and 11). Of these, the build uses only the import, to read the name for the start page title and the content approved for the profile; the chat answers from demo data in the browser. `bun build` bundles only what `index.html` includes; code under `server/`, the CV data template, the file from `CV_FILE` and local data do not reach `dist/`, except the approved display name and the approved profile content in `dist/index.html`. `tests/cvData.test.ts` builds a copy of the repository with fictional files of your own and searches `dist/`. A test in `tests/chat.test.ts` ensures that the code under `src/` and `scripts/` reads no environment variables, so the only server configuration the build reads is `CV_FILE`, through `server/startPage.ts`. The same test ensures that `package.json` contains neither a Qdrant package nor a script for Qdrant or Docker. Another test rules out network requests in the application code.
+- **Independent of the backend service:** The build and the site need neither a running backend nor a Qdrant service nor the embedding model. Only Qdrant as an internal service, a connection check, the CV data import and the manually started RAG import in the backend under `server/` are prepared (sections 10 and 11). Of these, the build uses only the import, to read the name for the start page title and the content approved for the profile; the chat answers from demo data in the browser. `bun build` bundles only what `index.html` includes; code under `server/`, the CV data template, the file from `CV_FILE` and local data do not reach `dist/`, except the approved display name and the approved profile content in `dist/index.html`. `tests/cvData.test.ts` builds a copy of the repository with fictional files of your own and searches `dist/`. A test in `tests/chat.test.ts` ensures that the code under `src/` and `scripts/` reads no environment variables, so the only server configuration the build reads is `CV_FILE` and `TIMELINE_DIR`, through `server/startPage.ts`. The same test ensures that `package.json` contains neither a Qdrant package nor a script for Qdrant or Docker. Another test rules out network requests in the application code.
 
 ## 3. Indexing and public page URL
 
@@ -97,6 +98,8 @@ Local server configuration and local data are excluded as well (section 10.4):
 - `qdrant_storage/`, `/storage/` and `/snapshots/`, the default paths of Qdrant when started directly in the repository
 - `/assets/` for your own portrait on the start page (`assets/portrait.webp` or `assets/portrait.png`), because it shows a real person
 
+The folder of the image tool (`TIMELINE_DIR`, section 12) with reference photos, variants, preview and manifest lies outside the working tree; the tool refuses a folder inside it, so it needs no ignore pattern.
+
 `.vercelignore` lists the same patterns for local data and `/tmp/` so that they do not reach a deployment when the working copy is uploaded with the Vercel CLI. It does not exempt the template; the static build does not need it. It deliberately does not list `/assets/`: the portrait is part of the delivered page, and a deployment from the working copy builds it in like the rest of the site. A deployment from the Git repository has no `assets/` and therefore no portrait. `tests/infrastructure.test.ts` checks both files with `git check-ignore`, `tests/cvData.test.ts` with `git add` in a copy of the repository.
 
 ## 7. Continuous integration (`.github/workflows/ci.yml`)
@@ -115,7 +118,7 @@ Job `e2e` in the container `mcr.microsoft.com/playwright:v1.65.2-noble`, at most
 1. Check out the repository (`actions/checkout@v4`)
 2. Install `unzip`, which `oven-sh/setup-bun@v2` needs for unpacking and which is missing in the image
 3. Set up Bun `1.4.5` and install dependencies (`bun ci`)
-4. Run the browser E2E tests (`bun run test:e2e`), including the language selection (`e2e/language.spec.ts`), the start page title with two builds from fictional CV files (`e2e/start-name.spec.ts`) and the portrait with two builds from a fictional placeholder portrait (`e2e/portrait.spec.ts`), which the tests create themselves, on all four target sizes
+4. Run the browser E2E tests (`bun run test:e2e`), including the language selection (`e2e/language.spec.ts`), the start page title with two builds from fictional CV files (`e2e/start-name.spec.ts`), the portrait with two builds from a fictional placeholder portrait (`e2e/portrait.spec.ts`) and the images of the journey with a build and a preview from the image tool with its local placeholder (`e2e/timeline.spec.ts`), which the tests create themselves, on all four target sizes
 
 The image has the same version as `@playwright/test` in `bun.lock` and brings the matching Chromium including system libraries. When Playwright is updated, the package and the image have to be raised together. The tests run against the state built in the job at `127.0.0.1` and abort every request to other addresses. The job can be reproduced locally with the same image if Bun `1.4.5` is available in the container.
 
@@ -160,16 +163,18 @@ Test levels, commands, thresholds, actual values, measurement limits, justified 
 | `scripts/coverage-config.mjs` | Measured areas frontend (`src/`, tests in `tests/`) and backend (`server/`, tests as `*.test.*` under `server/`), thresholds per metric, justified exceptions |
 | `scripts/measure-coverage.mjs` | Measures both areas in the same run on the same commit, adds untested files with empty counters, reports an area without measurable files as "kein Anwendungscode" (no application code), writes `coverage/<area>/`, the combined report `coverage/lcov.info` and `coverage/summary.json`, and checks the thresholds. `tests/coverage.test.ts` checks the script on sample projects |
 | `scripts/coverage-preload.mjs` | Loaded via `bun test --preload`; instruments the source files of the measured area with Istanbul. It receives the area and the output file via `coverage/preload-target.json`, not via environment variables |
-| `playwright.config.ts` | Browser E2E: four projects for the target sizes, Chromium, locale `de-DE` (the German page) as the default, dark mode, trace on failure. Six web servers, one per build from `e2e/buildCases.ts`, each started with `bun e2e/serve-build-case.ts <case>`: `example` at port `4174` (base address, default state of the template), `approved` and `neutral` at `4175` and `4176`, `portrait` and `portrait-example` at `4177` and `4178`, `profile` with approved and unapproved profile content at `4179`. `e2e/language.spec.ts` sets other locales per test |
+| `playwright.config.ts` | Browser E2E: four projects for the target sizes, Chromium, locale `de-DE` (the German page) as the default, dark mode, trace on failure. Eight web servers, one per build from `e2e/buildCases.ts`, each started with `bun e2e/serve-build-case.ts <case>`: `example` at port `4174` (base address, default state of the template), `approved` and `neutral` at `4175` and `4176`, `portrait` and `portrait-example` at `4177` and `4178`, `profile` with approved and unapproved profile content at `4179`, `timeline` with approved AI images at `4180` and `timeline-preview` with the preview page of the image tool at `4181`. `e2e/language.spec.ts` sets other locales per test |
 | `e2e/fixtures.ts` | Isolation per test (requests only to the local build, no console errors) and shared helpers, including the measurement of the line break before the name in the title |
-| `e2e/buildCases.ts`, `e2e/serve-build-case.ts` | The six builds for the browser tests. The script writes the fictional CV file and the placeholder portrait of its case into a temporary directory outside the working tree, builds with the build command from `package.json` into it, passing `CV_FILE` (empty without a file) and the portrait directory explicitly, so neither a local `.env` nor the local `assets/` affect the tests. It serves the build with `scripts/serve-dist.mjs` and removes the directory when Playwright ends it with `SIGTERM` |
+| `e2e/buildCases.ts`, `e2e/serve-build-case.ts` | The eight builds for the browser tests. The script writes the fictional CV file and the placeholder portrait of its case into a temporary directory outside the working tree; for the timeline cases it runs the real image tool there with a fictional reference photo, the consent to the planned run, the local placeholder and the decisions per station, and for `timeline-preview` the preview script. It builds with the build command from `package.json` into the directory, passing `CV_FILE` and `TIMELINE_DIR` (empty without them) and the portrait directory explicitly, so neither a local `.env` nor the local `assets/` affect the tests. It serves the build (or the preview) with `scripts/serve-dist.mjs` and removes the directory when Playwright ends it with `SIGTERM` |
 | `e2e/portraitImage.ts` | Generates the fictional placeholder portrait as a PNG: a coloured silhouette in 3:2 with `1800 × 1200 px`, transparent background and hands at known positions |
 | `e2e/start-name.spec.ts` | Browser E2E for the start page title with an approved name and without one ([Tests.md](./Tests.md), section 4) |
 | `e2e/portrait.spec.ts` | Browser E2E for the portrait between subtitle and input field ([Tests.md](./Tests.md), section 4.2) |
+| `e2e/timeline.spec.ts` | Browser E2E for the AI images of the journey on the site and in the preview of the image tool ([Tests.md](./Tests.md), section 4.4) |
 | `e2e/language.spec.ts` | Browser E2E for the language selection: first visit per locale, switch and reload, keyboard, position, dimensions, text lengths, `200 %` zoom and first paint ([Tests.md](./Tests.md), section 4) |
 | `server/*.test.ts` | Unit tests of the backend with a simulated Qdrant on `127.0.0.1` and shared values for directly built CV records in `server/cvFixtures.test.ts`, integration test `server/qdrant.integration.test.ts` with an empty Qdrant instance and integration test `server/cv.integration.test.ts` for the CV data import with fictional files. The RAG import has unit tests per module, end-to-end tests of the commands in `server/ragImport.test.ts` with the simulated Qdrant and embedding model from `server/ragFakes.test.ts`, and the integration test `server/rag.integration.test.ts` with a real Qdrant and, in the container `rag-import`, the real local model |
 | `tests/infrastructure.test.ts` | Checks `compose.yaml` including the services of the RAG import, the CI job `integration`, `.gitignore`, `.vercelignore` and `.env.example` |
 | `tests/ragImport.test.ts` | Checks the OpenCode project skill against the documented commands and runs the model download with fictional files from `127.0.0.1` |
+| `tests/timeline.test.ts`, `tests/timelinePreview.test.tsx` | Check the OpenCode project skill of the image tool against the documented commands, run the tool, its preview and the build with fictional stations and a fictional reference photo, and check the preview page |
 | `tests/cvData.test.ts` | Checks the CV data template, its sample name on the site, the documentation of the fields and that files of your own reach neither Git nor `dist/` |
 | `tests/template.test.ts` | Checks the template name, the README for setting up your own clone, the local README badges against the configured versions and that tracked files contain no former project name, fixed repository owner or machine path |
 
@@ -189,9 +194,10 @@ First step towards answers from approved sources: Qdrant runs as an internal ser
 | `server/cvFile.ts` | Loads the file from `CV_FILE` or, without `CV_FILE` or if the file is missing, the template |
 | `server/examples/cv.example.jsonl` | Fictional CV data template, the only versioned JSONL file |
 | `server/startPage.ts` | Name for the start page title: an approved display name from your own file, the sample name without one, otherwise the neutral title. `loadStartPage` provides it to the build together with the public profile |
-| `server/profilePage.ts` | Public profile for the "Profil" view: only the fields and records of your own file approved for the profile, up to three strengths and two work samples, with chat entries only for records approved for the chat. Message of the build without values |
+| `server/profilePage.ts` | Public profile for the "Profil" view: only the fields and records of your own file approved for the profile, up to three strengths, two work samples and the stations with a kind for the journey under neutral IDs, with chat entries only for records approved for the chat. Message of the build without values |
 | `server/start.ts`, `server/main.ts` | Backend start (`bun server/main.ts`): read configuration, load CV data, check connection, report the result, set the exit code |
 | `server/rag*.ts`, `server/embedding.ts` | RAG import, section 11.1 |
+| `server/timeline*.ts`, `server/png.ts` | Image tool for the journey, section 12.1 |
 
 ### 10.2 Backend configuration
 
@@ -233,8 +239,9 @@ The repository contains only infrastructure code, configuration templates and do
 | Exports and copied snapshots | `data/` | `/data/` and `*.snapshot` in `.gitignore` and `.vercelignore` |
 | Server configuration with key | `.env` | `.env` and `.env.*` in `.gitignore` and `.vercelignore` |
 | Your own portrait for the start page | `assets/portrait.webp` or `assets/portrait.png` | `/assets/` in `.gitignore`. The build copies it into `dist/`, because it is part of the delivered page |
+| Reference photos, variants, preview and manifest of the image tool | folder outside the working tree, `TIMELINE_DIR` (default `~/.local/share/its-me/timeline`), section 12.2 | Not in the working tree; the tool refuses a folder inside it. Only approved images reach `dist/`, as copies with a content hash |
 
-`bun build` bundles only what `index.html` includes. Neither `server/` nor `data/` nor `.env` nor the file from `CV_FILE` end up in `dist/`, and only `dist/` is delivered. The only local file the build copies is your own portrait from `assets/`. `docker volume inspect its-me_qdrant-storage` shows the location of the volume. `docker compose down` keeps the volumes; only `docker compose down --volumes` deletes the data store and snapshots.
+`bun build` bundles only what `index.html` includes. Neither `server/` nor `data/` nor `.env` nor the file from `CV_FILE` end up in `dist/`, and only `dist/` is delivered. The only local files the build copies are your own portrait from `assets/` and, with `TIMELINE_DIR`, the approved AI images of the journey. `docker volume inspect its-me_qdrant-storage` shows the location of the volume. `docker compose down` keeps the volumes; only `docker compose down --volumes` deletes the data store and snapshots.
 
 ### 10.5 Start and checks
 
@@ -439,3 +446,137 @@ docker compose run --rm --entrypoint bun rag-import test ./server
 ```
 
 This runs all backend tests in the import container against the real Qdrant and the real local model ([Tests.md](./Tests.md), section 5.3). Like section 10.5, step 4, it expects an empty Qdrant instance; the RAG test uses its own collection and removes it afterwards.
+
+## 12. AI images of the journey (`server/timeline.ts`, OpenCode skill)
+
+The stations of the journey "Von der Schule bis heute" ([DESIGN.md](../DESIGN.md), section 12) can show AI images in a pose that matches the station. The person provides one or more reference photos; the image tool plans a run, creates variants per station only after the person has agreed to exactly that run, checks every image and shows a preview with the real styles of the journey. The person approves or discards every variant on their own; only an approved variant reaches the site, through the ID of its station. Without an approved image a station stays text with its year.
+
+The planning checked whether an existing prompt tool (`prompt-presenter`) could be reused for the prompts and the preview. It exists neither in the repository, in any branch or the published state, nor in the project environment; the prompts and the preview are therefore part of the image tool itself (`server/timelinePrompt.ts`, `src/timelinePreview.tsx`).
+
+### 12.1 Structure
+
+| File | Content |
+| :--- | :--- |
+| `server/timeline.ts`, `server/timelineCommands.ts` | Entry point and the commands `init`, `list`, `plan`, `generate`, `approve` and `discard` with their exit codes |
+| `server/timelineConfig.ts` | Reads `TIMELINE_DIR` and the image service (`IMAGE_PROVIDER`, `IMAGE_API_URL`, `IMAGE_MODEL`, `IMAGE_API_KEY`, `IMAGE_SIZE`, `IMAGE_TIMEOUT_MS`). Accepts only folders outside the working tree and an external address only with `https://` |
+| `server/timelinePrompt.ts` | Pose per station and prompt per variant. The prompt names kind and pose, never personal data |
+| `server/timelinePlaceholder.ts` | Local placeholder service: coloured silhouettes in the pose of the station, 3:2 with `1800 × 1200 px`. It sends nothing and never looks at the reference photos |
+| `server/timelineService.ts` | Client of an external image service with an OpenAI-compatible endpoint `POST /v1/images/edits`; it sends only with the consent for the run |
+| `server/png.ts`, `server/timelineImage.ts` | Reading and writing PNG with alpha channel and the checks of every image (section 12.5) |
+| `server/timelineManifest.ts` | Format, validation and writing of the manifest (section 12.4) |
+| `server/timelinePreview.ts`, `src/timelinePreview.tsx`, `scripts/timeline-preview.mjs` | Data, page and writing of the preview (section 12.6) |
+| `server/timelineBuild.ts` | Approved images for the build (section 2) |
+| `.opencode/skills/profile-timeline/SKILL.md` | OpenCode project skill (section 12.8) |
+
+The tool runs with Bun on the machine of the person, not in a container: it reads the reference photos from the folder and, with an external service, needs internet access. The backend containers and the CI job `integration` do not need it; its tests there use only simulated services.
+
+### 12.2 Configuration and folder
+
+| Variable | Required | Meaning |
+| :--- | :--- | :--- |
+| `TIMELINE_DIR` | no | Folder outside the Git working tree: absolute, relative to the working directory or starting with `~/`. Default of the tool `~/.local/share/its-me/timeline`. The build reads approved images only when it is set |
+| `CV_FILE` | no | Your own CV file as for the backend ([CVData.md](./CVData.md), section 2); without it the tool works with the fictional template |
+| `IMAGE_PROVIDER` | no | `placeholder` (default, local, sends nothing) or `external` |
+| `IMAGE_API_URL` | with `external` | Base address of the image service with `https://`, without credentials, query or fragment. `http://` only for a local service, for example in tests |
+| `IMAGE_MODEL` | with `external` | Name of the image model; recorded in the manifest |
+| `IMAGE_API_KEY` | with `external` | Key of the image service. It lives only in the server configuration (for example `.env`), is sent only in the `Authorization` header and never appears in output, manifest, preview, commands, chat or issue trackers |
+| `IMAGE_SIZE` | no | Requested size in 3:2, at least `1800x1200` (default). The placeholder always draws `1800 × 1200 px` |
+| `IMAGE_TIMEOUT_MS` | no | Maximum duration per request to the image service from `1` to `900000` milliseconds, default `300000` |
+
+`.env.example` lists these variables as comments. The folder contains:
+
+| Path in `TIMELINE_DIR` | Content |
+| :--- | :--- |
+| `references/` | Reference photos of the person: JPEG, PNG or WebP, at most four of at most 20 MiB each. Hidden files and folders are skipped |
+| `variants/<variant-id>.png` | Created variants; the file of a discarded variant is deleted |
+| `manifest.json` | The internal manifest (section 12.4) |
+| `preview/` | The preview page with copies of the variants (section 12.6) |
+
+`init` creates the folder and the two subfolders only for the owner (mode `700`), files with mode `600`. Placing photos in the folder starts nothing.
+
+### 12.3 Commands, consent per run and approval per variant
+
+| Command | Effect |
+| :--- | :--- |
+| `bun server/timeline.ts init` | Creates the folder; existing files stay unchanged |
+| `bun server/timeline.ts list` | Lists the stations with a kind with years, approval for the profile and the approved image, their variants with status and check result, and variants without a station |
+| `bun server/timeline.ts plan` | Plans a run without creating or sending anything: service, reference photos as `r-<hash>`, stations with pose, number of variants and the run ID |
+| `bun server/timeline.ts generate <run-id>` | Runs exactly the planned run whose ID the person has agreed to |
+| `bun scripts/timeline-preview.mjs` | Writes the preview (section 12.6) |
+| `bun server/timeline.ts approve <variant-id>` | Approves one checked variant as the image of its station |
+| `bun server/timeline.ts discard <variant-id>` | Discards one variant and deletes its file |
+| `bun server/timeline.ts discard --station <station-id>` | Discards every variant of a station, including an approved one |
+
+`plan` and `generate` accept `--station <station-id>` (repeatable) and `--variants <n>` (1 to 4, default 2). Every station with a `kind` gets variants, whether or not it is approved for the profile; the site shows only stations approved for the profile.
+
+- **Consent per run:** The run ID is the first 16 hex digits of the SHA-256 over service, model, size, the checksums of the reference photos, stations, poses and prompts of all variants, and the runs and variants already in the manifest. `generate` recomputes the plan and creates or sends anything only if the ID is unchanged; otherwise it ends with exit code `4`. Because the manifest changes with every run, a consent can never be used for a second run. With the external service, the run ID is the consent to send the reference photos and prompts of exactly this run; without it, the client of the service sends nothing at all. The run is recorded in the manifest with the time of the consent, the service, the model, the reference photos and whether they were transferred.
+- **Variants:** Each variant is checked (section 12.5), stored as a draft in `variants/` and recorded in the manifest, including the findings of a failed check. If the service fails, the variants created so far stay recorded and `generate` ends with exit code `1`.
+- **Approval per variant:** `approve` checks that the file still matches the checksum in the manifest and meets every requirement, and makes it the one approved image of its station; a variant approved before for the same station becomes a draft again. `discard` marks variants as discarded and deletes their files; a discarded approval removes the image from the next build.
+
+Output of a plan with fictional data and the placeholder:
+
+```text
+Zeitleiste: Planung ohne Erzeugung und ohne Übertragung.
+Bilddienst: lokaler Platzhalter „platzhalter-silhouette-1“ (1800x1200), keine Übertragung, die Referenzfotos verlassen den Rechner nicht.
+Referenzfotos: 1 (r-53036b25).
+Stationen: 3, je 1 Variante, zusammen 3 Bilder.
+- Station schule: Schule 2004–2013, Pose Rucksack
+- Station studium: Studium 2013–2018, Pose Buch
+- Station heute: Beruf 2018–heute, Pose offene Hände
+Lauf 8bdc93aa0dad4d6f: nichts wurde erzeugt oder übertragen. Ausführen erst nach ausdrücklicher Zustimmung mit: generate 8bdc93aa0dad4d6f --variants 1
+```
+
+Exit codes of `bun server/timeline.ts`:
+
+| Code | Meaning |
+| :--- | :--- |
+| `0` | Success |
+| `1` | The image service is unavailable, rejecting or answering invalidly (`nicht-erreichbar`, `zeitueberschreitung`, `nicht-autorisiert`, `fehlerhafte-antwort`) |
+| `2` | Configuration or call invalid, unknown station |
+| `3` | CV file, reference photos, manifest or variant invalid, or a variant does not meet the requirements |
+| `4` | The run no longer matches its plan; nothing was created or sent |
+
+The output names station IDs, kinds, years, poses, run IDs, variant IDs (`v-` with twelve hex digits), reference IDs (`r-` with eight hex digits) and check results. It never names titles, organisations or descriptions of the CV file, file names of reference photos, prompts or the key.
+
+### 12.4 Manifest
+
+`manifest.json` records per variant: variant ID, station ID (the record ID of the station), kind, pose, run, service (`placeholder` or `external`), model, prompt, settings (size, transparent background, PNG, number of the variant), the reference photos with file name and SHA-256 (origin), the SHA-256 of the image, the findings of the checks, the status (`draft`, `approved` or `discarded`) and the times of creation and decision. Per run it records the run ID, service, model, time of the consent, reference photos, stations, number of variants and whether the photos were transferred. It never contains a key. The tool accepts only a valid manifest with unique variants and at most one approved variant per station and writes it whole via a temporary file.
+
+### 12.5 Checks of every image
+
+`checkStationImage` in `server/timelineImage.ts` decodes the PNG and checks:
+
+| Requirement | Rule |
+| :--- | :--- |
+| File | PNG with 8 bits per channel and an alpha channel (RGBA), without interlacing |
+| Format and size | 3:2 with at most `1 %` deviation, at least `1800 × 1200 px` |
+| Cut out | at least `20 %` of the image fully transparent |
+| Head | the first visible row (alpha above `8`) at `8 %` of the height or lower: room above the head |
+| Head and hands uncut | no visible pixel in the outer `2 %` on the left and right; the figure may end at the bottom edge, where the journey fades out |
+| Colour without a filter | at least `10 %` of the opaque pixels coloured (distance of at least `24` between the strongest and weakest channel) |
+| Colour fringe | the visible pixels next to transparency differ from those two to four pixels further inside by at most `48` per colour channel on average; a light seam or a green shimmer of the former background fails |
+
+The pose and the impression of hands and face are judged by the person in the preview. The build runs the same checks again on every approved image.
+
+### 12.6 Preview
+
+`bun scripts/timeline-preview.mjs` writes `preview/index.html` into the folder, with every station with a kind and each of its variants that is not discarded: status, check result, model and prompt, and two frames of `390` and `1440 px` that render the journey with this station and the variant as its image through the real component (`Journey`) and a copy of the real stylesheet with its fonts. The image therefore appears as on the site: `180 × 120 px` in the block above the station on the smartphone, `440 × 293 px` next to it on the desktop, with the mask at the bottom and "KI-Bild". The page loads nothing from other servers. View it with `bun scripts/serve-dist.mjs <TIMELINE_DIR>/preview 4180` at `http://127.0.0.1:4180/`; the script prints the command with the folder.
+
+### 12.7 Protection of the data
+
+- **Git, build and deployment:** Reference photos, variants, preview and manifest live only in `TIMELINE_DIR` outside the working tree. The build copies only approved images, under names with a content hash that name neither station nor person, and writes no station or variant ID into the HTML.
+- **External service:** Only with `IMAGE_PROVIDER=external` and only for a run whose ID the person has agreed to does the tool send reference photos and prompts. The placeholder sends nothing. Messages about the service name address and HTTP status, never the key or the body of an answer.
+- **Logs:** The output names no file name of a reference photo, no title or text from the CV file, no prompt and no key (section 12.3). The tool writes no log files.
+- **CI:** The tests use fictional CV files, fictional reference photos and the placeholder or a simulated service on `127.0.0.1`; no CI job sets `TIMELINE_DIR` or an image service.
+
+### 12.8 OpenCode project skill
+
+`.opencode/skills/profile-timeline/SKILL.md` is a project skill that OpenCode finds in the repository; `opencode debug skill` lists it as `profile-timeline`. Started by hand, for example with "Bitte KI-Bilder für die Reise planen", it:
+
+1. runs `list` and, if needed, `init`, and asks the person to place reference photos in `references`,
+2. runs `plan`, shows service, reference photos, stations with poses and the run ID, says clearly whether the run transfers photos to an external service, asks for consent to exactly this run ID and waits,
+3. runs `generate <run-id>` only after an explicit consent to this run ID in a later message,
+4. writes the preview and asks the person to judge every variant at `390` and `1440 px`,
+5. runs `approve` or `discard` only for the variants or stations the person names in a later message.
+
+It must not read, open or view reference photos, variants, the preview, the manifest, JSONL files or `.env`, must not handle a key and must not run other commands; errors are reported as printed.

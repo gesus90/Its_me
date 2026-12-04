@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { MAX_PROBLEMS, MAX_URL_LENGTH, PROFILE_FIELDS, RECORD_TYPES, formatProblem, parseCv, type CvResult, type Problem } from "./cv";
+import { MAX_PROBLEMS, MAX_URL_LENGTH, PROFILE_FIELDS, RECORD_TYPES, STATION_KINDS, formatProblem, parseCv, type CvResult, type Problem } from "./cv";
 import { CV_TEMPLATE_PATH } from "./cvFile";
 import { PROFILE_WITHOUT_EXTRAS, PROJECT_WITHOUT_EXTRAS, SKILL_WITHOUT_EXTRAS, profilePublish, recordPublish } from "./cvFixtures.test";
 
@@ -52,7 +52,7 @@ describe("Gültige Lebenslaufdaten", () => {
           summary: "Fiktive Zusammenfassung GEHEIM-TEXT",
           ...PROFILE_WITHOUT_EXTRAS,
         },
-        stations: [{ id: "station-a", line: 2, publish: recordPublish(false), title: "Rolle", organization: "Test AG GEHEIM-FIRMA", location: null, from: "2020-01", to: "2021-12", description: "Beschreibung" }],
+        stations: [{ id: "station-a", line: 2, publish: recordPublish(false), kind: null, title: "Rolle", organization: "Test AG GEHEIM-FIRMA", location: null, from: "2020-01", to: "2021-12", description: "Beschreibung" }],
         skills: [{ id: "skill-a", line: 3, publish: recordPublish(false), name: "Fähigkeit A", category: "Kategorie", ...SKILL_WITHOUT_EXTRAS }],
         projects: [{ id: "projekt-a", line: 4, publish: recordPublish(false), title: "Projekt", summary: "Zusammenfassung", role: "Rolle", year: 2024, skills: ["skill-a"], ...PROJECT_WITHOUT_EXTRAS }],
         faq: [{ id: "faq-a", line: 5, publish: { chat: false }, question: "Frage?", answer: "Antwort GEHEIM-ANTWORT" }],
@@ -64,7 +64,7 @@ describe("Gültige Lebenslaufdaten", () => {
     const profile = { type: "profile", id: "p", name: "  Kim  ", title: "Titel", summary: "Text" };
     const result = parseCv(jsonl(profile, { type: "station", id: "s", title: "Rolle", organization: "Org", location: "Ort", from: "2023-05", description: "Text" }, { type: "skill", id: "k", name: "Name" }, { type: "project", id: "x", title: "T", summary: "S" }));
     expect(result.ok && result.cv.profile).toEqual({ id: "p", line: 1, name: "Kim", displayName: null, publish: profilePublish(), title: "Titel", location: null, summary: "Text", ...PROFILE_WITHOUT_EXTRAS });
-    expect(result.ok && result.cv.stations[0]).toMatchObject({ location: "Ort", to: null });
+    expect(result.ok && result.cv.stations[0]).toMatchObject({ location: "Ort", to: null, kind: null });
     expect(result.ok && result.cv.skills[0].category).toBeNull();
     expect(result.ok && result.cv.projects[0]).toMatchObject({ role: null, year: null, skills: [] });
     expect(result.ok && result.cv.faq).toEqual([]);
@@ -178,6 +178,16 @@ describe("Gültige Lebenslaufdaten", () => {
     expect(skills.some((skill) => skill.evidence.includes(stations[0].id))).toBe(true);
     expect(projects[0]).toMatchObject({ role: "Entwicklung", sourceUrl: "https://example.org/beispielprojekt-web" });
     expect(projects.every((project) => project.contribution !== null && project.result !== null)).toBe(true);
+    // Every station names its kind, so a copy can show the journey and get AI images once the stations are approved.
+    expect(stations.map((station) => station.kind)).toEqual(["job", "apprenticeship"]);
+  });
+
+  test("jede Art einer Station wird übernommen, ohne Art bleibt sie ohne", () => {
+    for (const kind of STATION_KINDS) {
+      const result = parseCv(jsonl(PROFILE, { ...STATION, kind }));
+      expect(result.ok && result.cv.stations[0].kind).toBe(kind);
+    }
+    expect(STATION_KINDS).toEqual(["school", "study", "apprenticeship", "job"]);
   });
 });
 
@@ -215,6 +225,8 @@ describe("Ungültige Lebenslaufdaten", () => {
     ["mit ID als Zahl", { ...SKILL, id: 7 }, "Zeile 2, Feld „id“: muss eine ID aus Kleinbuchstaben, Ziffern und einzelnen Bindestrichen sein."],
     ["mit Monat 13", { ...STATION, to: "2021-13" }, "Zeile 2, Feld „to“: muss ein Monat im Format JJJJ-MM sein."],
     ["mit Ende vor Beginn", { ...STATION, from: "2022-02", to: "2022-01" }, "Zeile 2, Feld „to“: liegt vor dem Monat in „from“."],
+    ["mit unbekannter Art der Station", { ...STATION, kind: "GEHEIM-ART" }, "Zeile 2, Feld „kind“: muss eine dieser Arten sein: school, study, apprenticeship, job."],
+    ["mit Art der Station als Zahl", { ...STATION, kind: 1 }, "Zeile 2, Feld „kind“: muss eine dieser Arten sein: school, study, apprenticeship, job."],
     ["mit Jahr als Text", { ...PROJECT, year: "2024" }, "Zeile 2, Feld „year“: muss eine ganze Jahreszahl von 1900 bis 2100 sein."],
     ["mit Jahr vor 1900", { ...PROJECT, year: 1899 }, "Zeile 2, Feld „year“: muss eine ganze Jahreszahl von 1900 bis 2100 sein."],
     ["mit Jahr nach 2100", { ...PROJECT, year: 2101 }, "Zeile 2, Feld „year“: muss eine ganze Jahreszahl von 1900 bis 2100 sein."],

@@ -61,11 +61,22 @@ export interface Profile {
   workSamples: string[];
 }
 
-/** Career station; without `to` it is ongoing. Months in the format `YYYY-MM`. */
+/**
+ * Kinds of a station on the journey "Von der Schule bis heute": school with its degree, studies, apprenticeship and
+ * work. They decide the label, the order among equal starts and the pose of the AI image of the station.
+ */
+export const STATION_KINDS = ["school", "study", "apprenticeship", "job"] as const;
+export type StationKind = (typeof STATION_KINDS)[number];
+
+/**
+ * Career station; without `to` it is ongoing. Months in the format `YYYY-MM`. Only a station with a `kind` can appear
+ * on the journey of the "Profil" view and get an AI image.
+ */
 export interface Station {
   id: string;
   line: number;
   publish: RecordPublish;
+  kind: StationKind | null;
   title: string;
   organization: string;
   location: string | null;
@@ -145,7 +156,7 @@ export const MAX_LINE_LENGTH = 80;
 /** Maximum length of a source address, so that a link stays a reference and not a container for content. */
 export const MAX_URL_LENGTH = 2000;
 
-type Kind = "id" | "text" | "line" | "month" | "year" | "ids" | "url" | "publish";
+type Kind = "id" | "text" | "line" | "month" | "year" | "ids" | "url" | "publish" | "stationKind";
 type FieldSpec = { kind: Kind; required: boolean };
 
 const required = (kind: Kind): FieldSpec => ({ kind, required: true });
@@ -170,6 +181,7 @@ const SCHEMA: Record<RecordType, Record<string, FieldSpec>> = {
   },
   station: {
     id: required("id"),
+    kind: optional("stationKind"),
     title: required("text"),
     organization: required("text"),
     location: optional("text"),
@@ -230,6 +242,7 @@ const MESSAGES: Record<Kind, string> = {
   ids: "muss eine Liste von IDs sein.",
   url: `muss eine https-Adresse ohne Zugangsdaten und Leerzeichen mit höchstens ${MAX_URL_LENGTH} Zeichen sein.`,
   publish: "muss ein Objekt sein, zum Beispiel {\"chat\": true}.",
+  stationKind: `muss eine dieser Arten sein: ${STATION_KINDS.join(", ")}.`,
 };
 
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -392,6 +405,9 @@ function checkValue(value: unknown, kind: Kind, line: number, field: string, pro
     case "publish":
       checkPublish(value, line, field, problems, PUBLISH_KEYS[type]);
       return;
+    case "stationKind":
+      if (!STATION_KINDS.some((kind) => kind === value)) problems.push({ line, field, message: MESSAGES.stationKind });
+      return;
   }
 }
 
@@ -464,6 +480,7 @@ function build(records: Parsed[]): Cv {
       id: fields.id as string,
       line: fields.line,
       publish: recordPublish(fields.publish),
+      kind: (fields.kind as StationKind | undefined) ?? null,
       title: text(fields.title),
       organization: text(fields.organization),
       location: optionalText(fields.location),

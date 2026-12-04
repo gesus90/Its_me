@@ -292,6 +292,9 @@ describe("Lokale Daten bleiben außerhalb von Git, Build und Deployment", () => 
     // The settings of the import are documented as comments; without them the defaults of compose.yaml apply.
     const template = readFileSync(join(ROOT, ".env.example"), "utf8");
     for (const key of ["RAG_DATA_DIR", "RAG_COLLECTION", "EMBEDDING_TIMEOUT_MS"]) expect(template).toMatch(new RegExp(`^# ${key}=`, "m"));
+    // So are the settings of the image tool for the journey; the key of an image service only as a placeholder.
+    for (const key of ["TIMELINE_DIR", "IMAGE_PROVIDER", "IMAGE_API_URL", "IMAGE_MODEL", "IMAGE_API_KEY", "IMAGE_SIZE", "IMAGE_TIMEOUT_MS"]) expect(template).toMatch(new RegExp(`^# ${key}=`, "m"));
+    expect(template).toContain("# IMAGE_API_KEY=<key-of-the-image-service>");
   });
 
   test("der Anwendungscode der Seite bindet weder Backend noch lokale Daten ein", () => {

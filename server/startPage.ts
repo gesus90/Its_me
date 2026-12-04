@@ -1,6 +1,7 @@
 import type { Environment } from "./config";
 import { cvFailureLines, loadCv, type CvLoad } from "./cvFile";
-import { publicProfile, type PublicProfile } from "./profilePage";
+import { journeyStations, publicProfile, type PublicProfile } from "./profilePage";
+import { approvedJourneyImages, type JourneyImage } from "./timelineBuild";
 
 /** Fictional name from the template. The start page shows it, marked as sample data, as long as there is no file of your own. */
 export const EXAMPLE_DISPLAY_NAME = "Max Beispiel";
@@ -15,9 +16,12 @@ export type StartPageName = { kind: "example"; displayName: string } | { kind: "
 
 /**
  * Result for the build: the name for the title, the public profile of your own file (`null` for the template, whose
- * fictional sample profile the site shows instead), or the message why your own file was not taken over.
+ * fictional sample profile the site shows instead) with the approved AI images of its stations and the number of
+ * approved images whose station is not on the journey, or the message why your own file or an image was not taken over.
  */
-export type StartPageResult = { ok: true; name: StartPageName; profile: PublicProfile | null } | { ok: false; message: string };
+export type StartPageResult =
+  | { ok: true; name: StartPageName; profile: PublicProfile | null; images: JourneyImage[]; outsideImages: number }
+  | { ok: false; message: string };
 
 /**
  * The name for the title of the start page. From your own file it comes only with `publish.displayName: true` and a
@@ -51,10 +55,18 @@ export function startPageProfile(load: Extract<CvLoad, { ok: true }>): PublicPro
  * configuration as for the backend start. Without it the example name and the sample profile apply without reading the
  * template, so the static build does not need the template, which deployments do not receive (`.vercelignore`). An
  * invalid file of your own stops the build with the same messages as the backend start instead of delivering a page
- * with wrong data.
+ * with wrong data. With a file of your own and `TIMELINE_DIR`, the approved AI images of the stations on the journey
+ * come along (`approvedJourneyImages`); an approved image that was changed or no longer meets the requirements stops
+ * the build as well.
  */
 export async function loadStartPage(env: Environment = process.env, templatePath?: string): Promise<StartPageResult> {
-  if ((env.CV_FILE?.trim() ?? "") === "") return { ok: true, name: { kind: "example", displayName: EXAMPLE_DISPLAY_NAME }, profile: null };
+  const none = { images: [], outsideImages: 0 };
+  if ((env.CV_FILE?.trim() ?? "") === "") return { ok: true, name: { kind: "example", displayName: EXAMPLE_DISPLAY_NAME }, profile: null, ...none };
   const load = await loadCv(env, templatePath);
-  return load.ok ? { ok: true, name: startPageName(load), profile: startPageProfile(load) } : { ok: false, message: cvFailureLines(load).join("\n") };
+  if (!load.ok) return { ok: false, message: cvFailureLines(load).join("\n") };
+  const name = startPageName(load);
+  if (load.source.kind === "template") return { ok: true, name, profile: null, ...none };
+  const images = await approvedJourneyImages(env, journeyStations(load.cv));
+  if (!images.ok) return { ok: false, message: `Bilder der Reise: ${images.message}` };
+  return { ok: true, name, profile: publicProfile(load.cv), images: images.images, outsideImages: images.outside };
 }

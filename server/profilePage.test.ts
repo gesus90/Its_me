@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { formatProblem, parseCv, type Cv } from "./cv";
 import { CV_TEMPLATE_PATH } from "./cvFile";
-import { describePublicProfile, MAX_STRENGTHS, MAX_WORK_SAMPLES, publicProfile } from "./profilePage";
+import { describePublicProfile, journeyStations, MAX_STRENGTHS, MAX_WORK_SAMPLES, publicProfile } from "./profilePage";
 
 // Public profile from fictional CV files. Values marked "GEHEIM" are not approved for the profile and must never appear
 // in its public data; record IDs, the full name and the internal title never appear either.
@@ -85,6 +85,8 @@ describe("Öffentliches Profil", () => {
         },
         { title: "Planungswerkzeug", summary: "Kleines Werkzeug", chat: false },
       ],
+      // The station is approved for the profile, but without a kind it has no place on the journey.
+      stations: [],
     });
     expect([MAX_STRENGTHS, MAX_WORK_SAMPLES]).toEqual([3, 2]);
     // No record ID, full name, internal title, category, station text or FAQ entry reaches the public data.
@@ -95,7 +97,40 @@ describe("Öffentliches Profil", () => {
   test("ohne Freigaben für das Profil bleibt es leer, auch wenn Name und Chat freigegeben sind", () => {
     const lines = [{ ...PROFILE, publish: { displayName: true, chat: true } }, ...LINES.map((line) => ({ ...line, publish: { chat: true } }))];
     const profile = publicProfile(cvOf(...lines));
-    expect(profile).toEqual({ facts: {}, strengths: [], samples: [] });
+    expect(profile).toEqual({ facts: {}, strengths: [], samples: [], stations: [] });
+  });
+
+  test("Stationen mit Art und Freigabe für das Profil bilden die Reise, mit neutraler ID statt der Datensatz-ID", () => {
+    const lines = changed({ "station-musterwerk": { kind: "job", location: "Musterstadt", to: "2024-03" } });
+    const school = { type: "station", id: "schule-geheim-id", kind: "school", title: "Abitur", organization: "Musterschule", from: "2004-08", to: "2013-06", description: "Fiktiv: Schulzeit.", publish: { profile: true } };
+    const withoutKind = { type: "station", id: "ohne-art", title: "GEHEIM-OHNE-ART", organization: "GEHEIM", from: "2014-01", description: "GEHEIM", publish: { profile: true, chat: true } };
+    const unapproved = { type: "station", id: "intern", kind: "study", title: "GEHEIM-INTERN", organization: "GEHEIM", from: "2015-01", description: "GEHEIM", publish: { chat: true } };
+    const cv = cvOf(...lines, school, withoutKind, unapproved);
+    expect(journeyStations(cv)).toEqual([
+      {
+        record: "station-musterwerk",
+        station: {
+          id: "station-1",
+          kind: "job",
+          title: "GEHEIM-ROLLE",
+          place: "Musterwerk AG, Musterstadt",
+          from: "2020-02",
+          to: "2024-03",
+          text: "GEHEIM-STATION",
+          // Skills approved for the profile that name the station as evidence.
+          skills: ["Teams führen"],
+          chat: true,
+        },
+      },
+      { record: "schule-geheim-id", station: { id: "station-2", kind: "school", title: "Abitur", place: "Musterschule", from: "2004-08", to: "2013-06", text: "Fiktiv: Schulzeit.", skills: [], chat: false } },
+    ]);
+    const profile = publicProfile(cv);
+    expect(profile.stations).toEqual(journeyStations(cv).map((entry) => entry.station));
+    const json = JSON.stringify(profile);
+    for (const hidden of ["schule-geheim-id", "station-musterwerk", "ohne-art", "GEHEIM-OHNE-ART", "GEHEIM-INTERN"]) expect({ hidden, found: json.includes(hidden) }).toEqual({ hidden, found: false });
+    // An ongoing station has no end; without approved skills it names none.
+    const ongoing = cvOf(...changed({ "station-musterwerk": { kind: "job" }, fuehrung: { publish: {} } }));
+    expect(journeyStations(ongoing)[0].station).toEqual({ id: "station-1", kind: "job", title: "GEHEIM-ROLLE", place: "Musterwerk AG", from: "2020-02", text: "GEHEIM-STATION", skills: [], chat: true });
   });
 
   test("jedes Profilfeld erscheint nur mit seiner eigenen Freigabe", () => {
@@ -130,7 +165,7 @@ describe("Öffentliches Profil", () => {
       .split("\n")
       .filter((line) => line !== "")
       .map((line) => JSON.parse(line) as Line);
-    expect(publicProfile(cvOf(...lines))).toEqual({ facts: {}, strengths: [], samples: [] });
+    expect(publicProfile(cvOf(...lines))).toEqual({ facts: {}, strengths: [], samples: [], stations: [] });
 
     const approveAll = (line: Line): Line => {
       if (line.type === "profile") return { ...line, publish: { displayName: true, targetRole: true, location: true, summary: true, availability: true, workMode: true, languages: true } };
@@ -150,6 +185,11 @@ describe("Öffentliches Profil", () => {
     expect(profile.samples[0].result).toStartWith("Fiktives Ergebnis");
     // The second work sample has neither year nor source address; both are omitted instead of being empty.
     expect(Object.keys(profile.samples[1])).toEqual(["title", "summary", "role", "contribution", "result", "chat"]);
+    // Both stations of the template name their kind and appear on the journey once approved.
+    expect(profile.stations.map((station) => [station.id, station.kind, station.place, station.skills])).toEqual([
+      ["station-1", "job", "Beispiel GmbH, Musterstadt", ["TypeScript"]],
+      ["station-2", "apprenticeship", "Musterschule", []],
+    ]);
   });
 });
 
@@ -157,10 +197,12 @@ describe("Meldung des Builds zum Profil", () => {
   test("nennt freigegebene Felder und Anzahlen, aber keinen Wert aus der Datei", () => {
     const full = publicProfile(cvOf(PROFILE, ...LINES));
     expect(describePublicProfile(full)).toBe("freigegeben: Zielrolle, Ort, Kurzprofil, Verfügbarkeit, Arbeitsweise, Sprachen, 3 Stärken, 2 Arbeitsproben");
-    expect(describePublicProfile({ facts: { workMode: "GEHEIM" }, strengths: [{ title: "GEHEIM" }], samples: [{ title: "GEHEIM", summary: "GEHEIM", chat: false }] })).toBe(
-      "freigegeben: Arbeitsweise, 1 Stärke, 1 Arbeitsprobe",
+    const station = { id: "station-1", kind: "job" as const, title: "GEHEIM", place: "GEHEIM", from: "2020-01", text: "GEHEIM", skills: [], chat: false };
+    expect(describePublicProfile({ facts: { workMode: "GEHEIM" }, strengths: [{ title: "GEHEIM" }], samples: [{ title: "GEHEIM", summary: "GEHEIM", chat: false }], stations: [station] })).toBe(
+      "freigegeben: Arbeitsweise, 1 Stärke, 1 Arbeitsprobe, 1 Station der Reise",
     );
-    expect(describePublicProfile({ facts: {}, strengths: [], samples: [] })).toBe("nichts für das Profil freigegeben");
+    expect(describePublicProfile({ facts: {}, strengths: [], samples: [], stations: [station, { ...station, id: "station-2" }] })).toBe("freigegeben: 2 Stationen der Reise");
+    expect(describePublicProfile({ facts: {}, strengths: [], samples: [], stations: [] })).toBe("nichts für das Profil freigegeben");
     expect(describePublicProfile(null)).toBe("fiktives Beispielprofil");
   });
 });

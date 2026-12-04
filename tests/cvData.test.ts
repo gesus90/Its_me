@@ -165,7 +165,7 @@ describe("Lebenslaufdaten bleiben außerhalb von Git und Build", () => {
       expect(neutralPage).toContain('<h1 id="hero-title">Ask me anything.</h1>');
       expect(neutralPage).not.toContain(EXAMPLE_NAME);
       expect(neutralPage).not.toContain(APPROVED_NAME);
-      expect(neutralPage).toContain('data-profile="{&quot;facts&quot;:{},&quot;strengths&quot;:[],&quot;samples&quot;:[]}"');
+      expect(neutralPage).toContain('data-profile="{&quot;facts&quot;:{},&quot;strengths&quot;:[],&quot;samples&quot;:[],&quot;stations&quot;:[]}"');
 
       // Only the content approved for the profile reaches the HTML, in the markup and in the public data of the view.
       const profilePage = build(withProfile);

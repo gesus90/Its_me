@@ -28,7 +28,7 @@ describe("Projekt-Skill für OpenCode", () => {
     expect(SKILL.split("/").at(-2)).toBe(meta.name);
     expect(meta.description.length).toBeGreaterThan(40);
     expect(meta.description).toContain("ONLY when the user explicitly asks");
-    expect(readdirSync(join(ROOT, ".opencode", "skills"))).toEqual(["rag-import"]);
+    expect(readdirSync(join(ROOT, ".opencode", "skills")).sort()).toEqual(["profile-timeline", "rag-import"]);
   });
 
   test("ruft nur Vorschau und Anwenden des dokumentierten Importbefehls auf", () => {

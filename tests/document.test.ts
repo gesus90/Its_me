@@ -313,14 +313,23 @@ const OWN_PROFILE = {
   facts: { role: "Projektleitung \"Software\" & Betrieb" },
   strengths: [{ title: "Teams führen", evidence: { title: "Musterwerk AG", chat: true } }],
   samples: [{ title: "Umzug <Rechenzentrum>", summary: "Ohne Ausfall", role: "Leitung", chat: true }],
+  stations: [{ id: "station-1", kind: "job" as const, title: "Leitung <Betrieb>", place: "Musterwerk", from: "2018-04", text: "Fiktiv.", skills: [], image: "./journey-0123abcd.png", chat: false }],
 };
 
 test("das öffentliche Profil steht vorgerendert in beiden Sprachen und als JSON am Wurzelelement, für das Beispielprofil gar nicht", async () => {
-  const page = renderStaticPage(await template(), APPROVED, null, { ...OWN_PROFILE, name: "GEHEIM-NAME", samples: [...OWN_PROFILE.samples, { title: "ohne Kurztext" }] });
+  const page = renderStaticPage(await template(), APPROVED, null, {
+    ...OWN_PROFILE,
+    name: "GEHEIM-NAME",
+    samples: [...OWN_PROFILE.samples, { title: "ohne Kurztext" }],
+    stations: [...OWN_PROFILE.stations, { ...OWN_PROFILE.stations[0], id: "station-2", image: "https://example.org/GEHEIM.png" }],
+  });
   const attribute = /<div id="root"[^>]* data-profile="([^"]*)">/.exec(page)?.[1] ?? "";
   // The build passes the profile through the same reader as the browser: unknown keys and incomplete entries are gone.
   const data: unknown = JSON.parse(attribute.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"));
-  expect(data).toEqual(OWN_PROFILE);
+  // An image address from another server is dropped; the station stays as text.
+  const { image: dropped, ...withoutImage } = OWN_PROFILE.stations[0];
+  expect(data).toEqual({ ...OWN_PROFILE, stations: [...OWN_PROFILE.stations, { ...withoutImage, id: "station-2" }] });
+  expect(dropped).toBe("./journey-0123abcd.png");
   expect(page).not.toContain("GEHEIM");
   const root = page.slice(page.indexOf('<div id="root"'), page.indexOf("<template"));
   const german = page.slice(page.indexOf('<template data-language="de">'), page.indexOf("</template>"));
@@ -329,6 +338,11 @@ test("das öffentliche Profil steht vorgerendert in beiden Sprachen und als JSON
   expect(german).toContain("<b>Umzug &lt;Rechenzentrum&gt;</b>");
   expect(plainText(german)).toContain("Meine Rolle Leitung");
   expect(plainText(root)).toContain("How was this project built?");
+  // The approved AI image of the station is part of the markup in both languages, labelled as such.
+  expect(root).toContain('<img class="on" src="./journey-0123abcd.png" alt="Portrait of Anna Muster at the station Leitung &lt;Betrieb&gt;" draggable="false"/>');
+  expect(german).toContain('<img class="on" src="./journey-0123abcd.png" alt="Porträt von Anna Muster in der Station Leitung &lt;Betrieb&gt;" draggable="false"/>');
+  expect(plainText(root)).toContain("AI image");
+  expect(plainText(german)).toContain("KI-Bild");
 
   for (const name of [EXAMPLE_START_NAME, APPROVED, NEUTRAL]) expect(renderStaticPage(await template(), name)).not.toContain("data-profile");
 });
@@ -347,6 +361,9 @@ test("React übernimmt das öffentliche Profil aus dem HTML ohne Abweichung", as
   const profile = visibleView(document);
   expect(element(profile, "h1").textContent).toBe("Profil");
   expect(element(profile, ".profile-role").textContent).toBe('Projektleitung "Software" & Betrieb');
+  // The station keeps its approved image with "KI-Bild" after the takeover.
+  expect(element(profile, ".journey-frame img.on").getAttribute("src")).toBe("./journey-0123abcd.png");
+  expect(element(profile, ".ai-tag").textContent).toBe("KI-Bild");
   await click(element(profile, ".work-ask"));
   expect(element<HTMLInputElement>(document, ".cm input").value).toBe("Wie wurde das Projekt „Umzug <Rechenzentrum>“ umgesetzt?");
   expect(document.querySelector(".u")).toBeNull();

@@ -6,7 +6,7 @@ import { Journey, activeIndex, progressColor, stationLabel, stationYears, LAPSE_
 import { ProfileView } from "../src/components/ProfileView";
 import { EXAMPLE_NAME } from "../src/demoData";
 import type { Language } from "../src/language";
-import { EMPTY_PROFILE, FACT_IDS, MAX_SAMPLES, MAX_STRENGTHS, orderStations, parsePublicProfile, PROFILE_ATTRIBUTE, profileFor, readProfile, sampleProfile, sourceHost, yearOf, type JourneyStation, type ProfileContent, type PublicProfile } from "../src/profile";
+import { EMPTY_PROFILE, FACT_IDS, journeyImageAddress, MAX_SAMPLES, MAX_STATION_SKILLS, MAX_STATIONS, MAX_STRENGTHS, orderStations, parsePublicProfile, PROFILE_ATTRIBUTE, profileFor, readProfile, sampleProfile, sourceHost, yearOf, type JourneyStation, type ProfileContent, type PublicProfile } from "../src/profile";
 import { EXAMPLE_START_NAME, type StartName } from "../src/startName";
 import { LanguageContext, UI_TEXTS } from "../src/texts";
 import { buttonByText, click, element, registerDom, typeInto, unregisterDom, visibleView, wait } from "./dom";
@@ -42,9 +42,9 @@ async function renderApp(startName: StartName = EXAMPLE_START_NAME, replyDelayMs
 
 /** Fictional stations: one with an image, one in a single year without image and skills, one ongoing with an image. */
 const STATIONS: JourneyStation[] = [
-  { id: "a", kind: "school", title: "Abschluss A", place: "Schule A", from: "2000-08", to: "2009-06", text: "Text A", skills: ["Neugier"], image: "./reise-a.webp" },
-  { id: "b", kind: "study", title: "Studium B", place: "Hochschule B", from: "2009-10", to: "2009-12", text: "Text B", skills: [] },
-  { id: "c", kind: "job", title: "Beruf C", place: "Firma C", from: "2010-01", text: "Text C", skills: ["Python", "Scrum"], image: "./reise-c.webp" },
+  { id: "a", kind: "school", title: "Abschluss A", place: "Schule A", from: "2000-08", to: "2009-06", text: "Text A", skills: ["Neugier"], image: "./reise-a.webp", chat: true },
+  { id: "b", kind: "study", title: "Studium B", place: "Hochschule B", from: "2009-10", to: "2009-12", text: "Text B", skills: [], chat: true },
+  { id: "c", kind: "job", title: "Beruf C", place: "Firma C", from: "2010-01", text: "Text C", skills: ["Python", "Scrum"], image: "./reise-c.webp", chat: true },
 ];
 
 const PROFILE: ProfileContent = {
@@ -74,7 +74,17 @@ const OWN: PublicProfile = {
     { title: "Umzug", summary: "Rechenzentrum", year: 2023, role: "Projektleitung", contribution: "Plan aufgestellt.", result: "Kein Ausfall.", source: "https://example.org/umzug", chat: true },
     { title: "Werkzeug", summary: "Planung", contribution: "Gebaut.", chat: false },
   ],
+  stations: [],
 };
+
+/**
+ * Fictional stations of a CV file of your own, as the build delivers them: neutral IDs, an approved AI image at the
+ * second station and a chat approval only at the first one.
+ */
+const OWN_STATIONS: JourneyStation[] = [
+  { id: "station-1", kind: "study", title: "Studium", place: "Hochschule, Musterstadt", from: "2012-10", to: "2016-09", text: "Fiktiv: Informatik.", skills: ["Planung"], chat: true },
+  { id: "station-2", kind: "job", title: "Projektleitung", place: "Musterwerk AG", from: "2016-10", text: "Fiktiv: Leitung.", skills: [], image: "./journey-0123abcd.png", chat: false },
+];
 
 function stationsOf(container: ParentNode) {
   return Array.from(container.querySelectorAll<HTMLElement>(".station"));
@@ -146,7 +156,7 @@ describe("Profildaten", () => {
     expect(orderStations(german.stations)).toEqual(german.stations);
   });
 
-  test("eine eigene Datei zeigt nur ihr öffentliches Profil, ohne Reise; ohne eigene Datei erscheint das Beispielprofil", () => {
+  test("eine eigene Datei zeigt nur ihr öffentliches Profil samt ihren Stationen; ohne eigene Datei erscheint das Beispielprofil", () => {
     expect(profileFor("de", EXAMPLE_START_NAME)).toEqual(sampleProfile("de"));
     // Even data handed in by mistake never replaces the marked sample profile.
     expect(profileFor("de", EXAMPLE_START_NAME, OWN)).toEqual(sampleProfile("de"));
@@ -154,6 +164,52 @@ describe("Profildaten", () => {
     expect(profileFor("de", { kind: "neutral" })).toEqual({ ...PROFILE, name: null });
     expect(profileFor("de", { kind: "approved", displayName: "Anna Muster" }, OWN)).toEqual({ ...PROFILE, ...OWN });
     expect(profileFor("en", { kind: "neutral" }, EMPTY_PROFILE)).toEqual({ ...PROFILE, name: null });
+    expect(profileFor("de", { kind: "neutral" }, { ...OWN, stations: OWN_STATIONS })).toEqual({ ...PROFILE, ...OWN, name: null, stations: OWN_STATIONS });
+  });
+
+  test("Stationen der öffentlichen Daten brauchen neutrale ID, Art, Titel, Ort, Beginn und Text; Bilder nur aus dem eigenen Build", () => {
+    expect(parsePublicProfile({ ...OWN, stations: OWN_STATIONS })).toEqual({ ...OWN, stations: OWN_STATIONS });
+    const open: JourneyStation = { id: "station-3", kind: "school", title: "Abitur", place: "Schule", from: "2004-08", text: "Text", skills: [], chat: false };
+    const valid = { ...open, to: "2012-06" };
+    const parsed = parsePublicProfile({
+      ...OWN,
+      stations: [
+        valid,
+        { ...valid, title: "Doppelt" },
+        { ...valid, id: "station-geheim-id" },
+        { ...valid, id: "station-0" },
+        { ...valid, id: 4 },
+        { ...valid, id: "station-5", kind: "GEHEIM-ART" },
+        { ...valid, id: "station-6", title: " " },
+        { ...valid, id: "station-7", place: 1 },
+        { ...valid, id: "station-8", from: "2004-13" },
+        { ...valid, id: "station-9", text: "" },
+        "GEHEIM",
+        {
+          ...valid,
+          id: "station-10",
+          to: "2001-01",
+          skills: ["Python", " ", 3, ...Array.from({ length: 20 }, (_, index) => `F${index}`)],
+          image: "https://example.org/GEHEIM.png",
+          chat: "ja",
+          ref: "GEHEIM-ID",
+        },
+        { ...valid, id: "station-11", to: "Mai", skills: "Python", image: "./journey-0123abcd.webp" },
+        { ...valid, id: "station-12", image: "./journey-89abcdef.png" },
+      ],
+    });
+    // An end before the start and an invalid end are dropped; the station then counts as ongoing.
+    expect(parsed.stations).toEqual([
+      valid,
+      { ...open, id: "station-10", skills: ["Python", ...Array.from({ length: MAX_STATION_SKILLS - 1 }, (_, index) => `F${index}`)] },
+      { ...open, id: "station-11" },
+      { ...valid, id: "station-12", image: "./journey-89abcdef.png" },
+    ]);
+    expect(JSON.stringify(parsed)).not.toContain("GEHEIM");
+    const many = Array.from({ length: MAX_STATIONS + 5 }, (_, index) => ({ ...valid, id: `station-${index + 1}` }));
+    expect(parsePublicProfile({ stations: many }).stations).toHaveLength(MAX_STATIONS);
+    expect(journeyImageAddress("0123abcd")).toBe("./journey-0123abcd.png");
+    expect(() => journeyImageAddress("../geheim")).toThrow("acht Hexadezimalziffern");
   });
 
   test("öffentliche Profildaten behalten nur bekannte, gültige Felder, höchstens drei Stärken und zwei Arbeitsproben", () => {
@@ -182,6 +238,7 @@ describe("Profildaten", () => {
         { title: "P", summary: "S", chat: false },
         { title: "Q", summary: "S", year: 2020, chat: false },
       ],
+      stations: [],
     });
     expect(JSON.stringify(parsed)).not.toContain("GEHEIM");
     expect([sourceHost("https://example.org/umzug"), sourceHost("kein Link")]).toEqual(["example.org", "kein Link"]);
@@ -398,6 +455,32 @@ describe("Profil aus einer eigenen Datei", () => {
     await click(element(container, ".evidence"));
     await click(element(move, ".work-ask"));
     expect(prefill.mock.calls.map(([question]) => question)).toEqual(["Wie zeigt sich „Teams führen“ bei Musterwerk AG?", "Wie wurde das Projekt „Umzug“ umgesetzt?"]);
+  });
+
+  test("zeigt die freigegebenen Stationen als Reise, das freigegebene KI-Bild an seiner Station und „Frag mich dazu“ nur mit Chat-Freigabe", async () => {
+    const prefill = mock((question: string) => question);
+    const { container } = await render(<ProfileView profile={{ ...PROFILE, stations: OWN_STATIONS }} portrait={null} approvedName="Anna Muster" visible onPrefill={prefill} />);
+    expect(element(container, ".journey h2").textContent).toBe("Von der Schule bis heute");
+    const [study, job] = stationsOf(container);
+    expect(Array.from([study, job], (station) => [element(station, ".station-kind").textContent, element(station, "h3").textContent, element(station, ".station-place").textContent])).toEqual([
+      ["Studium", "Studium", "Hochschule, Musterstadt · 2012 – 2016"],
+      ["Beruf · Heute", "Projektleitung", "Musterwerk AG · seit 2016"],
+    ]);
+    // Only the station approved for the chat has the link; the other one never shows it.
+    expect(study.querySelector(".station-ask")).not.toBeNull();
+    expect(job.querySelector(".station-ask")).toBeNull();
+    // The first station has no image: the block shows only year and kind, the text of every station stays complete.
+    expect(container.querySelector(".journey-frame, .ai-tag")).toBeNull();
+    expect(element(container, ".journey-meta").textContent).toBe("Studium");
+    expect(element(job, ".station-text").textContent).toBe("Fiktiv: Leitung.");
+    // The image lies at the station it belongs to and appears with "KI-Bild" once that station is active.
+    await click(dots(container)[1]);
+    expect(Array.from(container.querySelectorAll(".journey-frame img"), (image) => image.getAttribute("src"))).toEqual(["./journey-0123abcd.png"]);
+    expect(element(container, ".journey-frame img.on").getAttribute("src")).toBe("./journey-0123abcd.png");
+    expect(element(container, ".journey-frame img.on").getAttribute("alt")).toBe("Porträt von Anna Muster in der Station Projektleitung");
+    expect(element(container, ".journey-meta").textContent).toBe("KI-BildBeruf · Heute");
+    await click(element(study, ".station-ask"));
+    expect(prefill.mock.calls.map(([question]) => question)).toEqual(["Erzähl mir mehr über deine Station „Studium“."]);
   });
 
   test("eine Arbeitsprobe ohne Details, aber mit Chat-Freigabe bietet die Frage direkt unter ihrer Zeile an", async () => {

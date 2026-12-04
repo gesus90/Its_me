@@ -1,11 +1,15 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Cv, Profile } from "./cv";
 import { CV_TEMPLATE_PATH, type CvLoad, type CvSource } from "./cvFile";
 import { PROFILE_WITHOUT_EXTRAS, SKILL_WITHOUT_EXTRAS, profilePublish, recordPublish } from "./cvFixtures.test";
+import { encodePng } from "./png";
 import { describeStartPageName, EXAMPLE_DISPLAY_NAME, loadStartPage, startPageName, startPageProfile } from "./startPage";
+import { VARIANTS_DIR } from "./timelineCommands";
+import { MANIFEST_FILE } from "./timelineManifest";
+import { renderPlaceholder } from "./timelinePlaceholder";
 
 // Fictional records. Values marked "GEHEIM" must never appear in the public value.
 const PROFILE: Profile = {
@@ -24,7 +28,7 @@ const DIR = mkdtempSync(join(tmpdir(), "its-me-startname-"));
 function loaded(profile: Partial<Profile>, source: CvSource = { kind: "local" }): Extract<CvLoad, { ok: true }> {
   const cv: Cv = {
     profile: { ...PROFILE, ...profile },
-    stations: [{ id: "s", line: 2, publish: recordPublish(true), title: "GEHEIM", organization: "GEHEIM", location: null, from: "2020-01", to: null, description: "GEHEIM" }],
+    stations: [{ id: "s", line: 2, publish: recordPublish(true), kind: null, title: "GEHEIM", organization: "GEHEIM", location: null, from: "2020-01", to: null, description: "GEHEIM" }],
     skills: [{ id: "k", line: 3, publish: recordPublish(true), name: "GEHEIM", category: null, ...SKILL_WITHOUT_EXTRAS }],
     projects: [],
     faq: [{ id: "f", line: 4, publish: { chat: true }, question: "GEHEIM", answer: "GEHEIM" }],
@@ -82,12 +86,18 @@ describe("Name und Profil für das ausgelieferte HTML", () => {
   test("ohne CV_FILE gelten Beispielname und Beispielprofil, ohne die Vorlage zu lesen", async () => {
     const missingTemplate = join(DIR, "keine-vorlage.jsonl");
     for (const env of [{}, { CV_FILE: "" }, { CV_FILE: "  " }]) {
-      expect(await loadStartPage(env, missingTemplate)).toEqual({ ok: true, name: { kind: "example", displayName: EXAMPLE_DISPLAY_NAME }, profile: null });
+      expect(await loadStartPage(env, missingTemplate)).toEqual({ ok: true, name: { kind: "example", displayName: EXAMPLE_DISPLAY_NAME }, profile: null, images: [], outsideImages: 0 });
     }
   });
 
   test("fehlt die Datei aus CV_FILE, gilt wie beim Start des Backends die Vorlage mit dem Beispielprofil der Seite", async () => {
-    expect(await loadStartPage({ CV_FILE: join(DIR, "fehlt.jsonl") })).toEqual({ ok: true, name: { kind: "example", displayName: EXAMPLE_DISPLAY_NAME }, profile: null });
+    expect(await loadStartPage({ CV_FILE: join(DIR, "fehlt.jsonl"), TIMELINE_DIR: join(DIR, "nie-gelesen") })).toEqual({
+      ok: true,
+      name: { kind: "example", displayName: EXAMPLE_DISPLAY_NAME },
+      profile: null,
+      images: [],
+      outsideImages: 0,
+    });
   });
 
   test("eine eigene Datei liefert den freigegebenen Namen oder den neutralen Titel und nur ihre freigegebenen Profilfelder", async () => {
@@ -96,17 +106,47 @@ describe("Name und Profil für das ausgelieferte HTML", () => {
     expect(await loadStartPage({ CV_FILE: approved })).toEqual({
       ok: true,
       name: { kind: "approved", displayName: "Anna Muster" },
-      profile: { role: "Projektleitung", facts: { role: "Projektleitung" }, strengths: [], samples: [] },
+      profile: { role: "Projektleitung", facts: { role: "Projektleitung" }, strengths: [], samples: [], stations: [] },
+      images: [],
+      outsideImages: 0,
     });
     const neutral = await loadStartPage({ CV_FILE: unapproved });
-    expect(neutral).toEqual({ ok: true, name: { kind: "neutral" }, profile: { facts: {}, strengths: [], samples: [] } });
+    expect(neutral).toEqual({ ok: true, name: { kind: "neutral" }, profile: { facts: {}, strengths: [], samples: [], stations: [] }, images: [], outsideImages: 0 });
     expect(JSON.stringify(neutral)).not.toContain("GEHEIM");
   });
 
   test("das Profil der Startseite: aus der Vorlage keines, aus einer eigenen Datei nur Freigegebenes", () => {
     for (const reason of ["nicht-gesetzt", "datei-fehlt"] as const) expect(startPageProfile(loaded({}, { kind: "template", reason }))).toBeNull();
     const own = startPageProfile(loaded({}));
-    expect(own).toEqual({ facts: {}, strengths: [], samples: [] });
+    expect(own).toEqual({ facts: {}, strengths: [], samples: [], stations: [] });
+  });
+
+  test("mit TIMELINE_DIR kommen die freigegebenen Bilder der Stationen auf der Reise mit; ein verändertes Bild stoppt den Build", async () => {
+    const image = encodePng(renderPlaceholder("book", 1));
+    const timeline = join(DIR, "zeitleiste");
+    mkdirSync(join(timeline, VARIANTS_DIR), { recursive: true });
+    writeFileSync(join(timeline, VARIANTS_DIR, "v-0123456789ab.png"), image);
+    const approved = { id: "v-0123456789ab", station: "studium", kind: "study", pose: "book", run: "0123456789abcdef", provider: "placeholder", model: "m", prompt: "p", settings: { size: "1800x1200", background: "transparent", format: "png", variant: 1, variants: 1 }, references: [], problems: [], status: "approved", createdAt: "2026-12-04T10:00:00.000Z" };
+    const write = (sha256: string) => writeFileSync(join(timeline, MANIFEST_FILE), JSON.stringify({ version: 1, runs: [], variants: [{ ...approved, sha256 }, { ...approved, id: "v-ba9876543210", station: "intern", sha256 }] }));
+    write(new Bun.CryptoHasher("sha256").update(image).digest("hex"));
+    const path = join(DIR, "reise.jsonl");
+    writeFileSync(
+      path,
+      [
+        { type: "profile", id: "profil", name: "Kim Muster GEHEIM-NAME", title: "GEHEIM-TITEL", summary: "GEHEIM-TEXT" },
+        { type: "station", id: "studium", kind: "study", title: "Studium", organization: "Hochschule", from: "2013-10", to: "2018-03", description: "Fiktiv.", publish: { profile: true } },
+        { type: "station", id: "intern", kind: "job", title: "GEHEIM", organization: "GEHEIM", from: "2018-04", description: "GEHEIM" },
+      ]
+        .map((line) => JSON.stringify(line))
+        .join("\n"),
+    );
+    const result = await loadStartPage({ CV_FILE: path, TIMELINE_DIR: timeline });
+    expect(result).toMatchObject({ ok: true, name: { kind: "neutral" }, images: [{ station: "station-1", variant: "v-0123456789ab", bytes: image }], outsideImages: 1 });
+    expect(result.ok && result.profile?.stations.map((station) => station.id)).toEqual(["station-1"]);
+    write("0".repeat(64));
+    expect(await loadStartPage({ CV_FILE: path, TIMELINE_DIR: timeline })).toEqual({ ok: false, message: "Bilder der Reise: Das freigegebene Bild v-0123456789ab weicht von der Prüfsumme im Manifest ab." });
+    // The template never gets images, even with TIMELINE_DIR.
+    expect(await loadStartPage({ CV_FILE: join(DIR, "fehlt.jsonl"), TIMELINE_DIR: timeline })).toMatchObject({ ok: true, profile: null, images: [] });
   });
 
   test("eine ungültige eigene Datei liefert keinen Namen, sondern die Fehler ohne Werte aus der Datei", async () => {
@@ -117,13 +157,16 @@ describe("Name und Profil für das ausgelieferte HTML", () => {
   });
 
   test("ohne Argument liest die Funktion CV_FILE aus der Serverkonfiguration des Prozesses", async () => {
-    const before = process.env.CV_FILE;
+    const before = { CV_FILE: process.env.CV_FILE, TIMELINE_DIR: process.env.TIMELINE_DIR };
     process.env.CV_FILE = cvFile("prozess.jsonl", { name: "Kim Muster", displayName: "Robin Probe", publish: { displayName: true } });
+    delete process.env.TIMELINE_DIR;
     try {
-      expect(await loadStartPage()).toEqual({ ok: true, name: { kind: "approved", displayName: "Robin Probe" }, profile: { facts: {}, strengths: [], samples: [] } });
+      expect(await loadStartPage()).toEqual({ ok: true, name: { kind: "approved", displayName: "Robin Probe" }, profile: { facts: {}, strengths: [], samples: [], stations: [] }, images: [], outsideImages: 0 });
     } finally {
-      if (before === undefined) delete process.env.CV_FILE;
-      else process.env.CV_FILE = before;
+      for (const [key, value] of Object.entries(before)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
     }
   });
 });

@@ -7,16 +7,22 @@
  * - `portrait` and `portrait-example`: the fictional placeholder portrait from `e2e/portraitImage.ts`, with the approved
  *   name or with the example name
  * - `profile`: a fictional CV file with approved and unapproved profile content (`PROFILE_RECORDS`)
+ * - `timeline`: a fictional CV file with four stations approved for the profile (`TIMELINE_STATIONS`) and AI images from
+ *   the real image tool with its local placeholder: approved for school and work, discarded for the apprenticeship and a
+ *   draft for studies (`TIMELINE_DECISIONS`)
+ * - `timeline-preview`: the preview page of the image tool for the same stations and variants instead of the site
  *
  * `playwright.config.ts` starts them with `e2e/serve-build-case.ts`.
  */
 export const BUILD_CASES = {
-  example: { port: 4174, cv: null, portrait: false },
-  approved: { port: 4175, cv: { displayName: "Anna Muster", publish: true, profile: false }, portrait: false },
-  neutral: { port: 4176, cv: { displayName: "Anna Muster", publish: false, profile: false }, portrait: false },
-  portrait: { port: 4177, cv: { displayName: "Anna Muster", publish: true, profile: false }, portrait: true },
-  "portrait-example": { port: 4178, cv: null, portrait: true },
-  profile: { port: 4179, cv: { displayName: "Anna Muster", publish: true, profile: true }, portrait: false },
+  example: { port: 4174, cv: null, portrait: false, timeline: null },
+  approved: { port: 4175, cv: { displayName: "Anna Muster", publish: true, profile: false }, portrait: false, timeline: null },
+  neutral: { port: 4176, cv: { displayName: "Anna Muster", publish: false, profile: false }, portrait: false, timeline: null },
+  portrait: { port: 4177, cv: { displayName: "Anna Muster", publish: true, profile: false }, portrait: true, timeline: null },
+  "portrait-example": { port: 4178, cv: null, portrait: true, timeline: null },
+  profile: { port: 4179, cv: { displayName: "Anna Muster", publish: true, profile: true }, portrait: false, timeline: null },
+  timeline: { port: 4180, cv: { displayName: "Anna Muster", publish: true, profile: false }, portrait: false, timeline: "site" },
+  "timeline-preview": { port: 4181, cv: { displayName: "Anna Muster", publish: true, profile: false }, portrait: false, timeline: "preview" },
 } as const;
 
 export type BuildCase = keyof typeof BUILD_CASES;
@@ -74,3 +80,22 @@ export const PROFILE_RECORDS = [
   { type: "project", id: "intern-projekt", title: HIDDEN, summary: HIDDEN, contribution: HIDDEN, publish: { chat: true } },
   { type: "project", id: "werkzeug", title: "Planungswerkzeug", summary: "Werkzeug", result: "Fiktiv: Pläne in Minuten statt Tagen.", publish: { profile: true } },
 ];
+
+/**
+ * Stations of the build cases `timeline` and `timeline-preview`, each with a kind and approved for the profile. Their
+ * record IDs must never appear on the site.
+ */
+export const TIMELINE_STATIONS = [
+  { type: "station", id: "schule-intern", kind: "school", title: "Abitur", organization: "Musterschule", from: "2004-08", to: "2013-06", description: "Fiktiv: Schulzeit für die Browsertests.", publish: { profile: true } },
+  { type: "station", id: "studium-intern", kind: "study", title: "B. Sc. Informatik", organization: "Beispiel-Hochschule", from: "2013-10", to: "2018-03", description: "Fiktiv: Studium für die Browsertests.", publish: { profile: true } },
+  { type: "station", id: "ausbildung-intern", kind: "apprenticeship", title: "Ausbildung", organization: "Musterwerk", from: "2018-04", to: "2019-03", description: "Fiktiv: Ausbildung für die Browsertests.", publish: { profile: true } },
+  { type: "station", id: "beruf-intern", kind: "job", title: "Projektleitung", organization: "Beispiel GmbH", from: "2019-04", description: "Fiktiv: Leitung für die Browsertests.", publish: { profile: true } },
+];
+
+/** What the person decides per station after the run: approve its variant, discard it, or leave it a draft. */
+export const TIMELINE_DECISIONS: Record<string, "approve" | "discard" | "draft"> = {
+  "schule-intern": "approve",
+  "studium-intern": "draft",
+  "ausbildung-intern": "discard",
+  "beruf-intern": "approve",
+};
