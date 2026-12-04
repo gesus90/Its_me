@@ -1,6 +1,6 @@
 # Configuration and operation
 
-Documentation of the technical configuration of **Its me** (state: static prototype with prepared Qdrant infrastructure and CV data import in the backend, section 10, a manually started RAG import of approved entries with a local embedding model, section 11, and an image tool that creates AI images for the stations of the journey, which the person approves one by one, section 12).
+Documentation of the technical configuration of **Its me** (state: static prototype with prepared Qdrant infrastructure and CV data import in the backend, section 10, a manually started RAG import of approved entries with a local embedding model, section 11, an image tool that creates AI images for the stations of the journey, which the person approves one by one, section 12, and a release tool that builds production releases from a separate data store and binds them to code and data, section 13).
 
 ## 1. Package manager and scripts (`package.json`)
 
@@ -13,7 +13,7 @@ The local README badges under `docs/badges/` show the versions of Bun, React, Ty
 | `dev` | `bun ./index.html --port=4173 --host=127.0.0.1` | Starts the local development server at `http://127.0.0.1:4173` |
 | `lint` | `bun --bun eslint src server tests scripts e2e playwright.config.ts` | Checks application, backend, test, script and E2E code with the recommended TypeScript ESLint configuration |
 | `check` | `tsc --noEmit` | Runs the strict TypeScript type check without emitting files |
-| `test:frontend` | `bun test ./tests` | Tests the entry point, the pre-rendered HTML in both languages and its takeover by React, the language rule, the stored language choice and the inline script for the first paint (`tests/language.test.ts`), the language switch, chat interface, navigation, experience section, demo states, sample data in both languages, independence from the backend, fonts, preload hints, typography and stylesheet rules in Happy DOM, name and neutrality of the template including the README badges (`tests/template.test.ts`), the CV data template and its protection from Git and the build (`tests/cvData.test.ts`), the portrait with its file requirements, its protection from Git and a real build with and without it (`tests/portrait.test.ts`), the OpenCode project skill and the model download of the RAG import (`tests/ragImport.test.ts`), the OpenCode project skill of the image tool with a real run of the tool, its preview and the build with fictional stations (`tests/timeline.test.ts`), the preview page of the image tool (`tests/timelinePreview.test.tsx`), and the coverage measurement on sample projects. The path starts with `./` so that Bun reads it as a directory. Without `./`, Bun treats `tests` as a name filter and also runs test files from nested working directories whose path contains `tests`, for example from a second Git worktree inside the repository |
+| `test:frontend` | `bun test ./tests` | Tests the entry point, the pre-rendered HTML in both languages and its takeover by React, the language rule, the stored language choice and the inline script for the first paint (`tests/language.test.ts`), the language switch, chat interface, navigation, experience section, demo states, sample data in both languages, independence from the backend, fonts, preload hints, typography and stylesheet rules in Happy DOM, name and neutrality of the template including the README badges (`tests/template.test.ts`), the CV data template and its protection from Git and the build (`tests/cvData.test.ts`), the portrait with its file requirements, its protection from Git and a real build with and without it (`tests/portrait.test.ts`), the OpenCode project skill and the model download of the RAG import (`tests/ragImport.test.ts`), the OpenCode project skill of the image tool with a real run of the tool, its preview and the build with fictional stations (`tests/timeline.test.ts`), the preview page of the image tool (`tests/timelinePreview.test.tsx`), the release tool with the real build, two deployments, a data change with the same commit, a failing build, a rollback and a restored backup (`tests/site.test.ts`), and the coverage measurement on sample projects. The path starts with `./` so that Bun reads it as a directory. Without `./`, Bun treats `tests` as a name filter and also runs test files from nested working directories whose path contains `tests`, for example from a second Git worktree inside the repository |
 | `coverage` | `bun run test:frontend --coverage && bun scripts/check-coverage.mjs && bun scripts/measure-coverage.mjs` | First creates an LCOV report with Bun and checks that all executable files under `src/` are included and reach full line and function coverage. Then `scripts/measure-coverage.mjs` measures frontend (`src/`) and backend (`server/`) separately on the same commit with statements, branches, functions and lines, including untested files, writes the combined Istanbul report to `coverage/lcov.info` and fails below the thresholds (section 9) |
 | `build` | `bun build ./index.html --outdir=dist --minify --define 'process.env.NODE_ENV="production"' && bun scripts/prerender.mjs` | Creates the minified static build in `dist/`, pre-renders the start page with the name for its title from the backend, if present the portrait from `assets/` and, with `TIMELINE_DIR`, the approved AI images of the journey into `dist/index.html` (section 2) and points the stylesheet at the preloaded font files (section 5). `CV_FILE` in the environment names your own CV file for the name ([CVData.md](./CVData.md), section 4); without it the title shows the marked sample name |
 | `preview` | `bun scripts/serve-dist.mjs` | Serves the build from `dist/` at `http://127.0.0.1:4174`. Only `/` returns a page, assets are served under their file name, other paths return `404`. Optional arguments name another build directory and port |
@@ -25,7 +25,7 @@ Dependencies are installed reproducibly from `bun.lock`:
 bun ci
 ```
 
-The backend tests run with `bun run test:backend` (`bun test ./server`) and in the separate backend measurement of `bun run coverage`. There is deliberately no script for Qdrant, Docker, the RAG import or the image tool in `package.json` so that the build and the site stay independent of them. Starting and checking the service is described in section 10, the RAG import in section 11, the image tool (`bun server/timeline.ts`, `bun scripts/timeline-preview.mjs`) in section 12.
+The backend tests run with `bun run test:backend` (`bun test ./server`) and in the separate backend measurement of `bun run coverage`. There is deliberately no script for Qdrant, Docker, the RAG import, the image tool or the release tool in `package.json` so that the build and the site stay independent of them. Starting and checking the service is described in section 10, the RAG import in section 11, the image tool (`bun server/timeline.ts`, `bun scripts/timeline-preview.mjs`) in section 12, the release tool (`bun server/site.ts`) in section 13.
 
 ## 2. Static HTML and single-page application
 
@@ -33,7 +33,7 @@ The website is a single-page application with the single page URL `/`. Chat, pro
 
 - **Bundling:** `bun build ./index.html` bundles `src/main.tsx` and `src/styles.css` with hashed file names and writes `dist/index.html` with an empty mount point `<div id="root"></div>`.
 - **Name in the title and profile:** Before rendering, `scripts/prerender.mjs` asks the backend module `server/startPage.ts` for the name of the person and the public profile (`loadStartPage`). It reads `CV_FILE` from the server configuration of the build process and returns the approved display name, the fictional sample name without a file of your own, or the neutral title ([CVData.md](./CVData.md), section 4), and from a file of your own only the content approved for the "Profil" view (`publicProfile` in `server/profilePage.ts`, [CVData.md](./CVData.md), section 9); without a file of your own there is no profile and the site shows its sample profile. Only these values reach the HTML; the CV file stays on the build machine and the browser bundle contains no server code. An invalid file of your own stops the build with the error list of the backend. The script prints the case as `Vorrendern: Titel der Startseite: …` and the approved profile fields with the number of strengths and work samples, without values, as `Vorrendern: Profil: …`. An optional argument names another build directory than `dist/`.
-- **Portrait:** Next, the script looks for `portrait.webp` and then `portrait.png` in `assets/` (`PORTRAIT_FILES` in `src/portrait.ts`; an optional second argument names another directory, which the browser E2E tests use). `checkPortrait` reads only the file header and checks type, transparency (alpha channel), the format 3:2 with at most `1 %` deviation and at least `1800 × 1200 px` ([DESIGN.md](../DESIGN.md), section 4, portrait). The script copies the file unchanged to `dist/portrait-<hash>.<type>` with the first eight hex digits of its SHA-256 hash, so a new image gets a new address. Copies from earlier builds are removed first, so an image taken out of `assets/` also disappears from `dist/`. It prints `Vorrendern: Bild der Startseite: …` with file, size and copy, or that there is none. A file that does not meet the requirements stops the build with a German message. Without a file, the HTML stays exactly as without this feature. `assets/` is ignored by Git (section 6) but not by `.vercelignore`, because the portrait is part of the delivered page.
+- **Portrait:** Next, the script looks for `portrait.webp` and then `portrait.png` in `assets/` (`PORTRAIT_FILES` in `src/portrait.ts`; an optional second argument names another directory, which the browser E2E tests use). `checkPortrait` reads only the file header and checks type, transparency (alpha channel), the format 3:2 with at most `1 %` deviation and at least `1800 × 1200 px` ([DESIGN.md](../DESIGN.md), section 4, portrait). The script copies the file unchanged to `dist/portrait-<hash>.<type>` with the first eight hex digits of its SHA-256 hash, so a new image gets a new address. Copies from earlier builds are removed first, so an image taken out of `assets/` also disappears from `dist/`. It prints `Vorrendern: Bild der Startseite: …` with file, size and copy, or that there is none. A file that does not meet the requirements stops the build with a German message. Without a file, the HTML stays exactly as without this feature. `assets/` is ignored by Git (section 6) but not by `.vercelignore`, because the portrait is part of the delivered page. The production build of the release tool passes the checked copy of its data store as this directory instead, so a host builds the portrait approved in `published/` (section 13.4).
 - **Images of the journey:** With a CV file of your own and `TIMELINE_DIR` in the build environment, `loadStartPage` also returns the AI images of the image tool approved for the stations of the journey (`approvedJourneyImages` in `server/timelineBuild.ts`, section 12). Each approved file must still match its checksum in the manifest and pass the image checks; otherwise the build stops with a German message. The script copies each image unchanged to `dist/journey-<hash>.png` with the first eight hex digits of its SHA-256 hash and sets its address at the station it was approved for (`journeyImageAddress` in `src/profile.ts`); copies from earlier builds are removed first. It prints `Vorrendern: Bilder der Reise: …` with the number and the file names of the copies, or `keine`. Drafts, discarded variants, reference photos, the preview and the manifest never reach `dist/`. Without `TIMELINE_DIR`, and always without a CV file of your own, the build reads no image folder.
 - **Pre-rendering:** `scripts/prerender.mjs` calls `renderStaticPage` from `src/staticPage.tsx` with the name, the address of the portrait copy (or `null`) and the public profile (or `null`). The function renders the app with `renderToString` from `react-dom/server` once per language. The English markup goes into the mount point of `dist/index.html`, the German markup into an inert `<template data-language="de">` directly after it, followed by the inline script from `languageBootScript` (`src/language.ts`). The document head gets `lang="en"`, title and description of the default language from `src/texts.ts`, both with the name. The root element carries the name in `data-start-name` and `data-display-name`, with a portrait its address in `data-portrait`, and with a file of your own the public profile as JSON in `data-profile`, after it has passed the same reader as in the browser (`parsePublicProfile` in `src/profile.ts`); the image block and the approved profile are then part of the markup in both languages. Profile, projects, experience and contact are therefore text in the delivered HTML, in both languages, and the title already names the person before any script runs. The server part of React does not end up in the browser bundle. `dist/index.html` is about 41 KB instead of 14 KB.
 - **Language for the first paint:** The inline script runs while the page is parsed, before the first paint and before the script bundle. It reads the stored manual choice from `localStorage` (key `its-me.language`) and otherwise the region of the most preferred browser locale (DE, AT and CH German, everything else English, [DESIGN.md](../DESIGN.md), section 10.1). For German it replaces the content of the mount point with the German template. It then sets `lang`, title and description and removes the template. It sends nothing and sets no cookie. If a Content Security Policy is introduced later, it needs to allow this inline script, for example by its hash.
@@ -98,7 +98,7 @@ Local server configuration and local data are excluded as well (section 10.4):
 - `qdrant_storage/`, `/storage/` and `/snapshots/`, the default paths of Qdrant when started directly in the repository
 - `/assets/` for your own portrait on the start page (`assets/portrait.webp` or `assets/portrait.png`), because it shows a real person
 
-The folder of the image tool (`TIMELINE_DIR`, section 12) with reference photos, variants, preview and manifest lies outside the working tree; the tool refuses a folder inside it, so it needs no ignore pattern.
+The folder of the image tool (`TIMELINE_DIR`, section 12) with reference photos, variants, preview and manifest lies outside the working tree; the tool refuses a folder inside it, so it needs no ignore pattern. The same holds for the production data store, its backups and the hosting directory of the release tool (`SITE_DATA_DIR`, `SITE_DIR`, section 13).
 
 `.vercelignore` lists the same patterns for local data and `/tmp/` so that they do not reach a deployment when the working copy is uploaded with the Vercel CLI. It does not exempt the template; the static build does not need it. It deliberately does not list `/assets/`: the portrait is part of the delivered page, and a deployment from the working copy builds it in like the rest of the site. A deployment from the Git repository has no `assets/` and therefore no portrait. `tests/infrastructure.test.ts` checks both files with `git check-ignore`, `tests/cvData.test.ts` with `git add` in a copy of the repository.
 
@@ -175,6 +175,7 @@ Test levels, commands, thresholds, actual values, measurement limits, justified 
 | `tests/infrastructure.test.ts` | Checks `compose.yaml` including the services of the RAG import, the CI job `integration`, `.gitignore`, `.vercelignore` and `.env.example` |
 | `tests/ragImport.test.ts` | Checks the OpenCode project skill against the documented commands and runs the model download with fictional files from `127.0.0.1` |
 | `tests/timeline.test.ts`, `tests/timelinePreview.test.tsx` | Check the OpenCode project skill of the image tool against the documented commands, run the tool, its preview and the build with fictional stations and a fictional reference photo, and check the preview page |
+| `server/site*.test.ts`, `tests/site.test.ts` | The release tool: configuration, data store, data revision, checks, releases, lock, backup and restore with fictional data stores and a fake build in `server/` ([Tests.md](./Tests.md), section 5.5); the whole sequence with the real build and two code states from `git archive` in `tests/site.test.ts` |
 | `tests/cvData.test.ts` | Checks the CV data template, its sample name on the site, the documentation of the fields and that files of your own reach neither Git nor `dist/` |
 | `tests/template.test.ts` | Checks the template name, the README for setting up your own clone, the local README badges against the configured versions and that tracked files contain no former project name, fixed repository owner or machine path |
 
@@ -198,6 +199,7 @@ First step towards answers from approved sources: Qdrant runs as an internal ser
 | `server/start.ts`, `server/main.ts` | Backend start (`bun server/main.ts`): read configuration, load CV data, check connection, report the result, set the exit code |
 | `server/rag*.ts`, `server/embedding.ts` | RAG import, section 11.1 |
 | `server/timeline*.ts`, `server/png.ts` | Image tool for the journey, section 12.1 |
+| `server/site*.ts` | Release tool with the production data store, section 13.1 |
 
 ### 10.2 Backend configuration
 
@@ -240,6 +242,8 @@ The repository contains only infrastructure code, configuration templates and do
 | Server configuration with key | `.env` | `.env` and `.env.*` in `.gitignore` and `.vercelignore` |
 | Your own portrait for the start page | `assets/portrait.webp` or `assets/portrait.png` | `/assets/` in `.gitignore`. The build copies it into `dist/`, because it is part of the delivered page |
 | Reference photos, variants, preview and manifest of the image tool | folder outside the working tree, `TIMELINE_DIR` (default `~/.local/share/its-me/timeline`), section 12.2 | Not in the working tree; the tool refuses a folder inside it. Only approved images reach `dist/`, as copies with a content hash |
+| Production data store: approved CV file, main portrait and images of the journey with their approvals, and private originals | `SITE_DATA_DIR` (default `~/.local/share/its-me/site`) outside every repository, mode `700`, section 13.2 | Not in the working tree; the release tool refuses a data store inside it, inside the hosting directory or open to other accounts. The production build reads a copy of `published/` only; only the checked build output reaches a release |
+| Backups of the data store | a new folder of your choice outside the working tree, section 13.6 | as the data store; contain the private originals |
 
 `bun build` bundles only what `index.html` includes. Neither `server/` nor `data/` nor `.env` nor the file from `CV_FILE` end up in `dist/`, and only `dist/` is delivered. The only local files the build copies are your own portrait from `assets/` and, with `TIMELINE_DIR`, the approved AI images of the journey. `docker volume inspect its-me_qdrant-storage` shows the location of the volume. `docker compose down` keeps the volumes; only `docker compose down --volumes` deletes the data store and snapshots.
 
@@ -580,3 +584,111 @@ The pose and the impression of hands and face are judged by the person in the pr
 5. runs `approve` or `discard` only for the variants or stations the person names in a later message.
 
 It must not read, open or view reference photos, variants, the preview, the manifest, JSONL files or `.env`, must not handle a key and must not run other commands; errors are reported as printed.
+
+## 13. Production data store and releases (`server/site.ts`)
+
+The production build on a host reads the approved content from a data store outside every Git repository and publishes only what the person approved. The release tool keeps that data store apart from the code: GitHub and CI only ever see code and fictional examples, the data store survives every code deployment and rollback, and every release is bound to both its Git commit and the data revision it was built from. Nothing happens on its own; every command is started by hand or by the deployment script of the host.
+
+### 13.1 Structure
+
+| File | Content |
+| :--- | :--- |
+| `server/site.ts`, `server/siteCommands.ts` | Entry point and the commands `init`, `publish-timeline`, `check`, `preview`, `deploy`, `rollback`, `releases`, `backup` and `restore` with their exit codes |
+| `server/siteConfig.ts` | Reads `SITE_DATA_DIR` and `SITE_DIR`; both outside the working tree and not inside each other |
+| `server/siteData.ts` | Layout of the data store, scan of the published area, data revision, the private copy for the build and its checks |
+| `server/siteRelease.ts` | Release IDs, the production build with explicit data paths, the check of the build output, the switch of `current` and `previous`, the lock |
+| `server/siteBackup.ts` | Backup of the whole data store with checksums and restore into a new folder |
+
+The tool runs with Bun on the host, like the image tool, not in a container; it needs the working tree of the release with `bun ci` already run, because `deploy` and `preview` run the build command from `package.json`.
+
+### 13.2 Configuration and data store
+
+| Variable | Required | Meaning |
+| :--- | :--- | :--- |
+| `SITE_DATA_DIR` | no | Production data store outside every Git repository: absolute, relative to the working directory or starting with `~/`. Default `~/.local/share/its-me/site`. It must not lie inside the working tree, inside `SITE_DIR` or contain it |
+| `SITE_DIR` | for `deploy`, `rollback`, `releases` | Hosting directory with `releases/` and the link `current`. The web server delivers `SITE_DIR/current` as its web root. It must lie outside the working tree |
+
+`.env.example` lists both as comments. `init` creates the data store and its two folders only for the owner (mode `700`); every command that reads the data stops if the data store is accessible for other accounts.
+
+| Path in `SITE_DATA_DIR` | Content | Who reads it |
+| :--- | :--- | :--- |
+| `published/cv.jsonl` | The CV file with all its approvals ([CVData.md](./CVData.md)); required | the production build, through a checked copy |
+| `published/portrait.webp` or `published/portrait.png` | The approved main portrait, at most one ([DESIGN.md](../DESIGN.md), section 4) | the production build, through the copy |
+| `published/timeline/manifest.json`, `published/timeline/variants/v-<id>.png` | The approved images of the journey with their approvals, checksums and origin, written by `publish-timeline` | the production build, through the copy |
+| `private/` | Private originals: source documents, reference photos, the working folder of the image tool (`TIMELINE_DIR=<data store>/private/timeline` is a good choice) with drafts, manifest and preview | nothing but `backup` |
+
+Anything else in `published/`, for example a PDF, a reference photo, a hidden file, a folder or a link, stops every release; the message names counts and kinds of the entries, never their names.
+
+### 13.3 Commands
+
+| Command | Effect |
+| :--- | :--- |
+| `bun server/site.ts init` | Creates the data store with `published/` and `private/`; existing files stay unchanged |
+| `bun server/site.ts publish-timeline` | Copies the approved images of the journey from `TIMELINE_DIR` into `published/timeline`, with a manifest of only these variants and their runs. Only images of stations on the journey of `published/cv.jsonl` are taken over; each must still match its checksum and pass the image checks (section 12.5). Drafts, discarded variants, reference photos and the preview stay in the working folder. The old folder is replaced as a whole, and removed when nothing is approved. It sends nothing anywhere |
+| `bun server/site.ts check [--expect <revision>]` | Checks the published data state and prints its data revision and what a release would show: the title case with at most the approved display name, the approved profile fields as labels and counts, the portrait and the number of images. Builds and writes nothing |
+| `bun server/site.ts preview <folder>` | Builds exactly what a release of this data state would deliver into a new private folder, for the person to approve before anything is published. View it with `bun scripts/serve-dist.mjs <folder> 4182` |
+| `bun server/site.ts deploy <commit> [--expect <revision>]` | Checks the data, builds the release, checks its output and switches the web root to it (section 13.4). It runs in the working tree of exactly that commit, for example extracted with `git archive` (section 13.7); the tool cannot see the commit of an extracted tree and takes it from the call |
+| `bun server/site.ts rollback [<release>]` | Switches back to `previous` or to a named existing release; builds nothing and does not read the data store |
+| `bun server/site.ts releases` | Lists the releases, newest first, with code, data revision and which one is active or was active before |
+| `bun server/site.ts backup <folder>` | Copies the whole data store, approvals and private originals included, into a new folder (section 13.6) |
+| `bun server/site.ts restore <backup> <folder>` | Checks a backup and restores it into a new, separate folder (section 13.6) |
+
+`preview`, `backup` and `restore` refuse a target inside the working tree, inside or around the data store or inside the hosting directory, and never overwrite an existing folder.
+
+Exit codes of `bun server/site.ts`:
+
+| Code | Meaning |
+| :--- | :--- |
+| `0` | Success |
+| `1` | Build or switch not possible: the build failed or contains a file that does not belong into a web root, an existing release is incomplete, `current` or `previous` is no link to a release, another run holds the lock, a backup or restore failed, or an unexpected error (reported with its error code only) |
+| `2` | Configuration or call invalid, or a target folder in a forbidden place |
+| `3` | Data missing, invalid or inconsistent (section 13.5). Nothing was built or switched |
+| `4` | The data revision is not the one given with `--expect`. Nothing was built or switched |
+
+### 13.4 Releases bound to code and data
+
+- **Data revision:** the SHA-256 over the paths and checksums of all files in `published/`. Every changed byte, every added, removed or renamed file gives a new revision; `check`, `preview` and `deploy` print its first 16 hex digits.
+- **Release ID:** `<commit>-<revision>`, the 40 hex digits of the Git commit and the 16 hex digits of the data revision, as the folder `SITE_DIR/releases/<id>`. A data change with an unchanged commit therefore gets a release of its own; the same commit with the same data reuses the existing release without a new build. Releases from before this binding are named by the commit only; `releases` lists them and `rollback` accepts them.
+- **The build reads a copy and never writes into the data store:** `deploy` and `preview` read every published file once, check it, and write exactly these bytes into a private temporary folder outside the working tree (mode `700`). The build runs the build command from `package.json` in the working tree of the release with `CV_FILE`, `TIMELINE_DIR` and the portrait folder pointing at that copy (`buildSite` in `server/siteRelease.ts`; the same replacement of the output folder as the browser tests use). Besides those it receives only `PATH`, `HOME` and `TMPDIR`, so keys of other tools never reach it. The copy is removed afterwards. The data store is only read, so a deployment, a failed build or a rollback leaves its checksums unchanged.
+- **Check of the build output:** before a build becomes a release, its folder may contain only `index.html`, the bundles (`*.js`, `*.css`), the fonts (`*.woff2`) and the hashed copies `portrait-<hash>` and `journey-<hash>.png`, flat in one folder. A CV file, a manifest, a PDF, a reference photo, a second HTML document or a sub-folder stops the release.
+- **Atomic switch after a validated build:** the build runs in a hidden folder `releases/.stage-<random>`, gets `deployment-commit.txt` and `deployment-release.txt` (commit and release ID, for the check of the delivered page) and the modes `755` for the folder and `644` for its files independent of the umask, and is then renamed to `releases/<id>`. Only then does a new link `current` replace the old one in one `rename`; the web server sees either the old or the new release. The release active before becomes `previous`. On any failure the stage folder is removed, `current` keeps pointing at the release before and the data store stays unchanged.
+- **Exactly the approved state:** `preview` prints the revision of what the person approves. `deploy <commit> --expect <revision>` builds only if the data state still has exactly that revision; otherwise it ends with exit code `4` before building.
+- **Lock:** `deploy` and `rollback` hold the lock `SITE_DIR/.release-lock`, a link whose target is the process ID. A second run stops with exit code `1`; a lock left by a process that no longer runs is replaced.
+
+### 13.5 Missing, invalid or inconsistent data
+
+`check`, `preview` and `deploy` stop with exit code `3` before any build if:
+- the data store is missing, not readable or accessible for other accounts,
+- `published/` is missing or contains anything outside the layout of section 13.2,
+- `published/cv.jsonl` is missing (there is no fallback to the fictional template, so a production page never shows sample data) or invalid ([CVData.md](./CVData.md), section 6),
+- both `portrait.webp` and `portrait.png` are present,
+- `published/timeline/` has images without a manifest, an invalid manifest, a variant that is not approved, an image without an approved entry, an approved image whose file is missing, changed or failing its checks, or an approved image of a station that is not on the journey (for example after its approval for the profile was withdrawn; `publish-timeline` brings the folder in line again).
+
+The file requirements of the portrait (type, transparency, 3:2, size) are checked by the build itself, as for every build (section 2); a portrait that does not meet them makes the build fail with exit code `1`, and the release before stays active.
+
+### 13.6 Backup and restore
+
+`backup <folder>` creates the new folder (mode `700`) with a copy of every file of the data store in `data/` (mode `600`) and `backup.json`, which lists path, size and SHA-256 of each file and the data revision of the published area. Links or special files in the data store stop the backup. `restore <backup> <folder>` first checks every file of the backup against `backup.json` (no file changed, missing or added) and only then writes into a new folder, which must not be the data store or lie inside it or inside the backup. It prints the data revision of the restored published area, computed from the restored files, next to the one recorded in the backup. A restored folder can serve as `SITE_DATA_DIR` directly. Backups contain the private originals and belong to the same protected place as the data store, never into a repository, a release or a web root.
+
+### 13.7 Deployment on a host
+
+A deployment script on the host runs, as the account that owns `SITE_DIR`, with the commit confirmed on the main branch:
+
+```sh
+work="$(mktemp -d)"
+git archive "$commit" | tar -xf - -C "$work"
+cd "$work"
+bun ci
+SITE_DATA_DIR=<data-store> SITE_DIR=<hosting-directory> bun server/site.ts deploy "$commit" --expect <approved-revision>
+# then check the delivered page, for example that /deployment-release.txt names the new release ID,
+# and on failure: SITE_DATA_DIR=<data-store> SITE_DIR=<hosting-directory> bun server/site.ts rollback
+```
+
+The web server delivers `SITE_DIR/current` as its web root, returns `404` for other paths (section 3) and needs read access to `releases/` and the release folders only, never to the data store. Releases named by the commit only stay valid targets of a rollback; the first deployment with the release tool makes the previously active one `previous`. Removing old releases is a manual step.
+
+### 13.8 Protection of the data
+
+- **Git and CI:** The data store, the backups and the hosting directory lie outside the working tree; the tool refuses paths inside it. The repository contains only code and fictional examples; the tests use fictional data stores in temporary folders, and no CI job sets `SITE_DATA_DIR` or `SITE_DIR`.
+- **Web root:** Only the checked build output reaches `releases/<id>`: the pre-rendered page with the approved values and the hashed copies of the approved portrait and images. The data revision in `deployment-release.txt` is a checksum and reveals no content.
+- **Logs:** The output names counts, kinds of files, technical IDs (release IDs, data revisions, variant IDs), at most the approved display name and the messages of the build, never a path of the data store, a file name of a private original, a value of an unapproved field or an error message with a path; unexpected errors appear with their error code only. The build receives the paths of the copy relative to the working tree, so its messages do not spell out the account either.
+- **External services:** The release tool sends nothing to any service. Reference photos reach an external image service only through the image tool and only with the person's consent to exactly that run (section 12.3).

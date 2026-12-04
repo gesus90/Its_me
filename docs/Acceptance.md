@@ -191,7 +191,23 @@ Checks for the image skill `profile-timeline` ([Configuration.md](./Configuratio
 
 `bun run test:e2e` checks steps 5 and 7 with the placeholder service (`e2e/timeline.spec.ts`, [Tests.md](./Tests.md), section 4.4), and `bun run test:frontend` and the backend tests check steps 1 to 4, 6, 8 and 9 (`tests/timeline.test.ts`, `server/timelineCommands.test.ts`). The judgement of real images, the choice of the external image service and its behaviour with real reference photos remain manual tasks.
 
-## 15. Limits of the manual acceptance
+## 15. Production data store and releases
+
+Checks for the release tool ([Configuration.md](./Configuration.md), section 13). Use fictional data only, in folders outside the working tree: a data store (`SITE_DATA_DIR`), a hosting directory (`SITE_DIR`) and two code states of the repository extracted with `git archive` into two folders, each with `bun ci` run. Never use real personal data for this acceptance. Record the checksums of the data store before and after every step with `find <data-store> -type f -exec sha256sum {} + | sort`.
+
+1. **Data store:** `bun server/site.ts init` creates `published/` and `private/` with mode `700`. Put a fictional `cv.jsonl` with an approved display name, a fictional portrait (`e2e/portraitImage.ts`) as `portrait.png` and a fictional PDF into `private/`. `bun server/site.ts check` names the data revision, the approved display name, the profile fields as labels and the portrait; it names no other value. Put the PDF into `published/`: `check` ends with exit code `3` and names only "Datei mit Endung .pdf". Remove `cv.jsonl`: exit code `3`, no build with sample data.
+2. **Images:** With `TIMELINE_DIR=<data-store>/private/timeline`, create and approve images as in section 14, then `bun server/site.ts publish-timeline`. `published/timeline` contains only the approved images of stations on the journey and their manifest; reference photos, drafts and the preview stay in `private/`.
+3. **Private preview:** `bun server/site.ts preview <folder>`, then `bun scripts/serve-dist.mjs <folder> 4182` and open `http://127.0.0.1:4182/` at `390`, `820`, `1180` and `1440px`. It shows exactly the approved values and images. Note the printed revision.
+4. **Two deployments:** In the first code folder `bun server/site.ts deploy <commit-1> --expect <revision>`, in the second `bun server/site.ts deploy <commit-2>`. `releases/` contains `<commit-1>-<revision>` and `<commit-2>-<revision>`, `current` points at the second, `previous` at the first, each release folder contains only the page, bundles, fonts, `portrait-*`, `journey-*` and the two `deployment-*.txt`. The checksums of the data store are unchanged.
+5. **Data change with the same commit:** Change the display name in `published/cv.jsonl` and run `deploy <commit-2>` again: a new release `<commit-2>-<new revision>` becomes active and shows the new name; the release with the old revision stays. `deploy <commit-2> --expect <old revision>` ends with exit code `4` without building.
+6. **Failed build:** Replace `published/portrait.png` with an opaque PNG (without alpha channel) and run `deploy <commit-2>`: exit code `1` with "Der Build ist fehlgeschlagen", `current` unchanged, no new release, no `.stage-*` folder left, data store checksums as before the call.
+7. **Rollback:** `bun server/site.ts rollback` switches `current` to the release before without a build; a second `rollback` switches back. `bun server/site.ts releases` marks the active and the previous release.
+8. **Backup and restore:** `bun server/site.ts backup <backup-folder>`, then `bun server/site.ts restore <backup-folder> <new-folder>`. The checksums of `<new-folder>` equal those of the data store, the printed revisions match, and `SITE_DATA_DIR=<new-folder> bun server/site.ts check` names the same revision. Change a byte in the backup: `restore` refuses it and writes nothing.
+9. **On the host:** After a deployment with the real data, check the delivered page over HTTPS: `/deployment-release.txt` names the release ID, `/` equals `releases/<id>/index.html`, other paths answer `404`, and neither `cv.jsonl`, `manifest.json`, a PDF nor a reference photo can be fetched.
+
+`bun run test:frontend` runs steps 1 to 8 with fictional data and the real build (`tests/site.test.ts`), the backend tests check every rule on its own (`server/site*.test.ts`, [Tests.md](./Tests.md), section 5.5). The private preview of the real content for the person, the approval of exactly that revision and step 9 on the host remain manual tasks.
+
+## 16. Limits of the manual acceptance
 
 - Smartphone and tablet sizes are emulated in Chrome. A spot check on real devices (Safari on iOS and iPadOS, Chrome on Android), with real iPadOS split-screen sizes and with screen readers complements the emulation.
 - The browser E2E tests run in Chromium only; Firefox and Safari need a manual check.

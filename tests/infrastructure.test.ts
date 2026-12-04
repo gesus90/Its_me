@@ -295,6 +295,8 @@ describe("Lokale Daten bleiben außerhalb von Git, Build und Deployment", () => 
     // So are the settings of the image tool for the journey; the key of an image service only as a placeholder.
     for (const key of ["TIMELINE_DIR", "IMAGE_PROVIDER", "IMAGE_API_URL", "IMAGE_MODEL", "IMAGE_API_KEY", "IMAGE_SIZE", "IMAGE_TIMEOUT_MS"]) expect(template).toMatch(new RegExp(`^# ${key}=`, "m"));
     expect(template).toContain("# IMAGE_API_KEY=<key-of-the-image-service>");
+    // And the data store and the hosting directory of the release tool, both outside every repository.
+    for (const key of ["SITE_DATA_DIR", "SITE_DIR"]) expect(template).toMatch(new RegExp(`^# ${key}=`, "m"));
   });
 
   test("der Anwendungscode der Seite bindet weder Backend noch lokale Daten ein", () => {
