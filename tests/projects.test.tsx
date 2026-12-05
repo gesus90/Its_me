@@ -654,7 +654,11 @@ describe("Projekte in der Seite", () => {
 
   test("„Im Chat fragen“ im Panel öffnet den Chat mit editierbarer Frage und sendet nichts", async () => {
     const container = await renderApp();
+    const { typeInto } = await import("./dom");
+    await typeInto(element<HTMLInputElement>(container, ".cm input"), "Ein Entwurf");
     await click(buttonByText(element(container, "nav"), "Projekte"));
+    // The projects have no input field; as before, the prepared question takes the place of an unsent draft.
+    expect(container.querySelector(".cm")).toBeNull();
     await click(element(rowOf(visibleView(container), "Notizfluss"), ".project-details"));
     await click(element(panel(container), ".pm-ask"));
     expect(container.querySelector(".project-panel")).toBeNull();

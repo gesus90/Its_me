@@ -402,12 +402,15 @@ test("React übernimmt das vorgerenderte HTML ohne Abweichung und macht die Seit
   expect(element(document, "#root > .app") === prerendered).toBe(true);
   expect(document.documentElement.lang).toBe("en");
   expect(element(document, ".foot .mode").textContent).toBe("Demo state: Error");
-  const input = element<HTMLInputElement>(document, ".cm input");
-  expect(input.disabled).toBe(false);
+  expect(element<HTMLInputElement>(document, ".cm input").disabled).toBe(false);
 
+  // The other views have no input field; the chat shows a new, usable one again.
   await click(buttonByText(element(document, "nav"), "Experience"));
   expect(visibleView(document).getAttribute("data-view")).toBe("erfahrungen");
+  expect(document.querySelector(".cm")).toBeNull();
   await click(buttonByText(element(document, "nav"), "Chat"));
+  const input = element<HTMLInputElement>(document, ".cm input");
+  expect(input.disabled).toBe(false);
   await typeInto(input, "What are you working on right now?");
   await click(element(document, ".send"));
   await wait(950);

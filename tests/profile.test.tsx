@@ -784,6 +784,8 @@ describe("Profil in der Seite", () => {
     const container = await renderApp();
     await click(buttonByText(element(container, "nav"), "Profil"));
     expect(element(visibleView(container), ".profile h1").textContent).toBe("Max Beispiel");
+    // The profile has no input field of its own; the button brings the chat with its field.
+    expect(container.querySelector(".cm")).toBeNull();
     await click(element(visibleView(container), ".profile-ask"));
 
     expect(visibleView(container).getAttribute("data-view")).toBe("chat");
@@ -811,7 +813,9 @@ describe("Profil in der Seite", () => {
     const profile = visibleView(container);
     await click(dots(profile)[1]);
     await click(element(profile, ".station.on .station-ask"));
+    expect(visibleView(container).getAttribute("data-view")).toBe("chat");
     expect(element<HTMLInputElement>(container, ".cm input").value).toBe("Erzähl mir mehr über deine Station „B. Sc. Informatik“.");
+    expect(element<HTMLButtonElement>(container, ".send").disabled).toBe(true);
     expect(container.querySelectorAll(".u")).toHaveLength(1);
   });
 

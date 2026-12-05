@@ -1803,6 +1803,13 @@ details[open] > summary .work-toggle {
   text-align: center;
 }
 
+/* The views other than the chat have no input field and no privacy sentence about it; only the line with the links and,
+   below 700px app width, the language switch remains, without the spacing that belongs to the field above it. */
+.composer > .foot:first-child,
+.foot > .legal:first-child {
+  margin-top: 0;
+}
+
 /* The privacy sentence is text and is set in Outfit. */
 .privacy {
   display: flex;

@@ -290,6 +290,8 @@ describe("Startansicht nach Entwurf", () => {
     expect(declarations(rule(".foot a,\n.foot .mode"))).toEqual({ padding: "4px 0", font: "500 11.5px/16px var(--font-mono)" });
     expect(declarations(rule(".foot a"))).toMatchObject({ "text-decoration": "none" });
     expect(declarations(rule(".foot a:hover,\n.foot a:focus-visible"))).toEqual({ "text-decoration": "underline" });
+    // Without the input field outside the chat, the line with the links keeps no spacing to a field above it.
+    expect(declarations(rule(".composer > .foot:first-child,\n.foot > .legal:first-child"))).toEqual({ "margin-top": "0" });
   });
 });
 

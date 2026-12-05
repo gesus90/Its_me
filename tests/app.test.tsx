@@ -536,6 +536,9 @@ describe("Navigation", () => {
     await click(element(visibleView(container), ".ask"));
     expect(buttonByText(nav, "Chat").getAttribute("aria-current")).toBe("page");
     expect(element(container, ".u").textContent).toBe("Wie kann ich Kontakt aufnehmen?");
+    // Back in the chat, the input field is there again, ready for the next question.
+    expect(element<HTMLInputElement>(container, ".cm input").value).toBe("");
+    expect(element(container, ".privacy").textContent).toBe("Kein Tracking. Der Chatverlauf wird nicht gespeichert.");
 
     await click(buttonByText(nav, "Erfahrungen"));
     expect(element<HTMLButtonElement>(visibleView(container), ".ask").disabled).toBe(true);
@@ -590,6 +593,84 @@ describe("Navigation", () => {
     await click(experience);
     expect(document.activeElement === experience).toBe(true);
     expect(visibleView(container).getAttribute("data-view")).toBe("erfahrungen");
+  });
+
+  test("die Eingabe gibt es nur im Chat; Impressum, Datenschutz und der Sprachumschalter bleiben in jedem Bereich", async () => {
+    const container = await renderApp();
+    const nav = element(container, "nav");
+    await askQuestion(container, "Wer steckt hinter dieser Seite?");
+    await wait();
+    // An unsent draft in the field.
+    await typeInto(element<HTMLInputElement>(container, ".cm input"), "Woran arbeitest du gerade?");
+
+    for (const label of ["Profil", "Projekte", "Erfahrungen", "Kontakt"]) {
+      await click(buttonByText(nav, label));
+      // Neither field nor send button nor the privacy sentence about the questions: nothing of it takes room or is a
+      // tab stop. Only the line with the links remains, as the first and only content of the footer.
+      expect(container.querySelector(".cm, .cm input, .send, .privacy, .caret-line")).toBeNull();
+      const composer = element(container, ".dock .composer");
+      expect(Array.from(composer.children, (child) => child.className)).toEqual(["foot"]);
+      expect(Array.from(element(composer, ".foot").children, (child) => child.className)).toEqual(["legal"]);
+      expect(Array.from(element(composer, ".legal").children, (child) => child.className || `${child.tagName}:${child.textContent}`)).toEqual(["A:Impressum", "A:Datenschutz", "lang lang-foot"]);
+      expect(Array.from(container.querySelectorAll(".legal a"), (link) => [link.getAttribute("href"), link.hasAttribute("tabindex")])).toEqual([
+        ["#impressum", false],
+        ["#datenschutz", false],
+      ]);
+      // Both switches stay; the stylesheet shows the one in the header from 700px app width, the other one below.
+      expect(container.querySelectorAll(".lang-top button, .lang-foot button")).toHaveLength(4);
+    }
+
+    // The chat shows the field again with the unsent draft and the history as they were.
+    await click(buttonByText(nav, "Chat"));
+    expect(element<HTMLInputElement>(container, ".cm input").value).toBe("Woran arbeitest du gerade?");
+    expect(element<HTMLButtonElement>(container, ".send").disabled).toBe(false);
+    expect(Array.from(container.querySelectorAll(".u"), (question) => question.textContent)).toEqual(["Wer steckt hinter dieser Seite?"]);
+    expect(lastReply(container).className).toContain("answer");
+    expect(element(container, ".foot").firstElementChild?.className).toBe("privacy");
+
+    // The draft is sent as typed.
+    await click(element(container, ".send"));
+    expect(Array.from(container.querySelectorAll(".u"), (question) => question.textContent)).toEqual(["Wer steckt hinter dieser Seite?", "Woran arbeitest du gerade?"]);
+    expect(element<HTMLInputElement>(container, ".cm input").value).toBe("");
+  });
+
+  test("der Sprachumschalter im Fuß wechselt auch ohne Eingabefeld die Sprache und lässt den Entwurf, wie er ist", async () => {
+    const container = await renderApp();
+    await typeInto(element<HTMLInputElement>(container, ".cm input"), "Wie kann ich Kontakt aufnehmen?");
+    await click(buttonByText(element(container, "nav"), "Kontakt"));
+    expect(container.querySelector(".cm")).toBeNull();
+
+    const english = languageButton(container, "en", "foot");
+    english.focus();
+    await click(english);
+    expect(document.documentElement.lang).toBe("en");
+    expect(visibleView(container).getAttribute("data-view")).toBe("kontakt");
+    expect(element(visibleView(container), ".sec h1").textContent).toBe("Contact");
+    expect(Array.from(container.querySelectorAll(".legal a"), (link) => link.textContent)).toEqual(["Legal notice", "Privacy"]);
+    expect(document.activeElement === english).toBe(true);
+    expect(container.querySelector(".cm")).toBeNull();
+    localStorage.clear();
+
+    await click(buttonByText(element(container, "nav"), "Chat"));
+    expect(element<HTMLInputElement>(container, ".cm input").value).toBe("Wie kann ich Kontakt aufnehmen?");
+    expect(element(container, ".privacy").textContent).toBe(UI_TEXTS.en.privacy);
+  });
+
+  test("ohne Fokus im Feld zeigt der Chat nach einem Bereichswechsel keinen Textcursor", async () => {
+    const container = await renderApp();
+    const input = element<HTMLInputElement>(container, ".cm input");
+    await typeInto(input, "Entwurf");
+    await act(async () => input.focus());
+    expect(container.querySelector(".caret-line")).not.toBeNull();
+
+    // The field disappears with the view; when it comes back nothing has the focus, so there is no caret either.
+    await click(buttonByText(element(container, "nav"), "Projekte"));
+    await act(async () => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
+    await click(buttonByText(element(container, "nav"), "Chat"));
+    expect(document.activeElement === element(container, ".cm input")).toBe(false);
+    expect(container.querySelector(".caret-line")).toBeNull();
   });
 
   test("ein Bereich beginnt oben, der Chat springt zur letzten Frage zurück", async () => {

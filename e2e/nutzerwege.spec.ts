@@ -57,6 +57,88 @@ test.describe("Navigation", () => {
     expect(await page.evaluate(() => history.length)).toBe(historyLength);
   });
 
+  test("die Eingabe steht nur im Chat; in jedem Bereich bleiben Impressum, Datenschutz und der Sprachumschalter erreichbar, Entwurf und Verlauf bleiben", async ({ page }) => {
+    await openStartPage(page);
+    const nav = navigation(page);
+    const field = page.getByRole("textbox", { name: "Frage stellen" });
+    const send = page.getByRole("button", { name: "Frage senden" });
+    await askQuestion(page, "Wer steckt hinter dieser Seite?");
+    await expect(lastReply(page)).toHaveClass(/\banswer\b/);
+    await field.fill("Woran arbeitest du gerade?");
+    // From 700px app width the language switch sits in the header, below that next to the footer links.
+    const narrow = viewportOf(page).width < 700;
+    const visibleSwitch = page.locator(narrow ? ".lang-foot" : ".lang-top");
+
+    for (const { label, view } of SECTIONS) {
+      await nav.getByRole("button", { name: label, exact: true }).click();
+      await expect(visibleView(page)).toHaveAttribute("data-view", view);
+      // Neither field nor send button nor the privacy sentence about the questions are in the page, so they take no
+      // room and are no tab stops.
+      await expect(field).toHaveCount(0);
+      await expect(send).toHaveCount(0);
+      await expect(page.locator(".cm, .privacy")).toHaveCount(0);
+      for (const name of ["Impressum", "Datenschutz"]) await expect(page.getByRole("link", { name })).toBeInViewport({ ratio: 1 });
+      await expect(visibleSwitch).toBeInViewport({ ratio: 1 });
+      // The input dock keeps only the line with the links: its padding and the one line, nothing more.
+      const dock = await page.evaluate(() => {
+        const element = (selector: string) => {
+          const found = document.querySelector<HTMLElement>(selector);
+          if (found === null) throw new Error(`${selector} fehlt.`);
+          return found;
+        };
+        const style = getComputedStyle(element(".dock"));
+        const items = Array.from(document.querySelectorAll(".legal > *"))
+          .filter((item) => item.getClientRects().length > 0)
+          .map((item) => item.getBoundingClientRect());
+        return {
+          rest: element(".dock").getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - element(".legal").getBoundingClientRect().height,
+          rows: new Set(items.map((item) => Math.round((item.top + item.bottom) / 2))).size,
+          bottom: element(".dock").getBoundingClientRect().bottom,
+        };
+      });
+      expect(Math.abs(dock.rest)).toBeLessThanOrEqual(0.5);
+      expect(dock.rows).toBe(1);
+      expect(dock.bottom).toBeLessThanOrEqual(viewportOf(page).height + 0.5);
+      await expectNoHorizontalOverflow(page);
+    }
+
+    // By keyboard: in the contact area, Tab leads from the navigation to the switch and to both links, never to an input.
+    const targets = ["Impressum", "Datenschutz", "Deutsch"];
+    await nav.getByRole("button", { name: "Kontakt", exact: true }).focus();
+    const stops: string[] = [];
+    for (let step = 0; step < 40 && !targets.every((target) => stops.includes(target)); step += 1) {
+      await page.keyboard.press("Tab");
+      stops.push(
+        await page.evaluate(() => {
+          const active = document.activeElement;
+          if (active === null) return "";
+          return active.tagName === "INPUT" ? "INPUT" : (active.getAttribute("aria-label") ?? active.textContent ?? "").trim();
+        }),
+      );
+    }
+    expect(stops).not.toContain("INPUT");
+    expect(stops.filter((stop) => targets.includes(stop))).toEqual(narrow ? ["Impressum", "Datenschutz", "Deutsch"] : ["Deutsch", "Impressum", "Datenschutz"]);
+
+    // The visible switch changes the language without an input field and keeps the area.
+    await visibleSwitch.getByRole("button", { name: "English" }).click();
+    await expect(visibleView(page)).toHaveAttribute("data-view", "kontakt");
+    await expect(visibleView(page).getByRole("heading", { level: 1, name: "Contact" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Legal notice" })).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".cm")).toHaveCount(0);
+    await visibleSwitch.getByRole("button", { name: "Deutsch" }).click();
+
+    // Back in the chat the field holds the unsent draft and the history is unchanged.
+    await nav.getByRole("button", { name: "Chat" }).click();
+    await expect(field).toHaveValue("Woran arbeitest du gerade?");
+    await expect(field).toBeEnabled();
+    await expect(page.locator(".u")).toHaveText(["Wer steckt hinter dieser Seite?"]);
+    await expect(lastReply(page)).toHaveClass(/\banswer\b/);
+    await expect(page.locator(".privacy")).toBeVisible();
+    await send.click();
+    await expect(page.locator(".u")).toHaveText(["Wer steckt hinter dieser Seite?", "Woran arbeitest du gerade?"]);
+    await expect(field).toHaveValue("");
+  });
+
   test("Dokumenttitel und erste Arbeitsprobe tragen den Namen „Its me!“, Profil und Projekte die gekennzeichneten Beispieldaten", async ({ page }) => {
     await openStartPage(page);
     await expect(page).toHaveTitle("Its me! – Max Beispiel: Chat, Profil, Projekte und Erfahrungen (Testvorschau)");

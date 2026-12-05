@@ -86,8 +86,9 @@ Checks for the start view ([DESIGN.md](../DESIGN.md), section 4, start view, and
 6. Click into the field, type, move with the arrow keys and enter a long text. The gradient cursor always sits at the insertion point, also at the right edge. Select with Shift and an arrow key: the cursor disappears. With emulated `forced-colors: active` the native cursor applies.
 7. Tab to "Impressum" and "Datenschutz": underlined with a focus ring. Hover with the mouse: underlined. Otherwise not underlined.
 8. Open `?zustand=laden` and ask a question: the send button is faded. Without the parameter, after an answer and with an empty field: a light circle.
+9. At `390`, `820` and `1440px` ask a question, type a second one without sending it and switch through "Profil", "Projekte", "Erfahrungen" and "Kontakt": no input field, no send button and no privacy sentence, at the bottom only "Impressum" and "Datenschutz" (at `390px` with "DE | EN" next to them, otherwise the switch at the top right); Tab never lands in an input. Change the language in one of the areas and back. In the chat the unsent question is still in the field and the history is unchanged. "Im Chat fragen" in the profile and in the project panel opens the chat with the editable question in the field; in "Erfahrungen" and "Kontakt" it opens the chat and sends its question.
 
-`bun run test:e2e` checks the measurable points of this section on all four target sizes (group "Startansicht", `e2e/start-name.spec.ts`, the `200 %` zoom test and the test for `?zustand=laden`, see [Tests.md](./Tests.md), section 4). The visual comparison with the design images remains a manual task.
+`bun run test:e2e` checks the measurable points of this section on all four target sizes (group "Startansicht", `e2e/start-name.spec.ts`, the `200 %` zoom test, the test for `?zustand=laden` and the input only in the chat in the group "Navigation", see [Tests.md](./Tests.md), section 4). The visual comparison with the design images remains a manual task.
 
 ## 8. Qdrant infrastructure
 

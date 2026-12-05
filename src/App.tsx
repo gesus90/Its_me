@@ -104,7 +104,8 @@ export function App({ demoMode: requestedMode, language: initial, startName, por
   const [openProject, setOpenProject] = useState<OpenProject | null>(null);
   // The button that opened the project panel; focus returns to it when the panel closes.
   const projectTrigger = useRef<HTMLElement | null>(null);
-  // Text of the input field. It lives here so the profile can prepare a question in it without sending it.
+  // Text of the input field. It lives here so the profile can prepare a question in it without sending it, and so an
+  // unsent draft survives the other views, which show no input field.
   const [draft, setDraft] = useState("");
   // Counts prepared questions; every new one moves focus to the end of the input field.
   const [prepared, setPrepared] = useState(0);
@@ -299,6 +300,7 @@ export function App({ demoMode: requestedMode, language: initial, startName, por
                     onValueChange={setDraft}
                     inputRef={input}
                     languageSwitch={<LanguageSwitch placement="foot" onSelect={chooseLanguage} />}
+                    showInput={view === "chat"}
                   />
                 </div>
               </div>
