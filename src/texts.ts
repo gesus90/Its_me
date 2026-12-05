@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import type { ForcedDemoMode } from "./chat";
-import type { ApiAnswer, SourceType } from "./chatApi";
+import type { ApiAnswer, DirectKind, SourceType } from "./chatApi";
 import { DEFAULT_LANGUAGE, type DocumentText, type Language } from "./language";
 import type { FactId, StationKind } from "./profile";
 import type { MediaKind } from "./projects";
@@ -86,6 +86,11 @@ export interface ApiTexts {
   origin: Record<ApiAnswer["origin"], string>;
   /** Text of an answer that consists of matching sources only. */
   sourcesOnly: string;
+  /**
+   * Reply to a greeting or short small talk by its kind. It invites questions and states nothing about the person,
+   * because it has no source.
+   */
+  direct: Record<DirectKind, string>;
   /** Label on the source cards of an answer. */
   approved: string;
   /** Label in the source panel. */
@@ -352,6 +357,12 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
       rephrase: "Frag zum Beispiel nach Ausbildung, Stationen, Projekten oder Fähigkeiten.",
       origin: { faq: "Antwort aus den FAQ", model: "Antwort aus freigegebenen Quellen", sources: "Passende Quellen" },
       sourcesOnly: "Eine geprüfte Antwort in Worten gibt es dazu nicht. Diese freigegebenen Quellen kommen deiner Frage am nächsten:",
+      direct: {
+        greeting: "Hallo! Schön, dass du da bist. Frag mich gern nach meiner Ausbildung, meinen Stationen, Projekten oder Fähigkeiten.",
+        thanks: "Gern geschehen! Wenn du noch etwas wissen möchtest, frag einfach weiter.",
+        farewell: "Danke für deinen Besuch und bis bald! Wenn du später noch etwas wissen möchtest, frag gern wieder.",
+        smalltalk: "Ich beantworte hier gern Fragen zu meiner Ausbildung, meinen Stationen, Projekten und Fähigkeiten. Was möchtest du wissen?",
+      },
       approved: "Freigegeben",
       approvedSource: "Freigegebene Quelle",
       types: { profile: "Profil", station: "Station", skill: "Fähigkeit", project: "Projekt", faq: "FAQ" },
@@ -487,6 +498,12 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
       rephrase: "Ask, for example, about education, stations, projects or skills.",
       origin: { faq: "Answer from the FAQ", model: "Answer from approved sources", sources: "Matching sources" },
       sourcesOnly: "There is no verified answer in words for this. These approved sources come closest to your question:",
+      direct: {
+        greeting: "Hi! Good to have you here. Feel free to ask me about my education, stations, projects or skills.",
+        thanks: "You are welcome! If there is anything else you would like to know, just ask.",
+        farewell: "Thanks for stopping by, and see you soon! If you would like to know more later, just ask again.",
+        smalltalk: "I am happy to answer questions about my education, stations, projects and skills here. What would you like to know?",
+      },
       approved: "Approved",
       approvedSource: "Approved source",
       types: { profile: "Profile", station: "Station", skill: "Skill", project: "Project", faq: "FAQ" },

@@ -1,6 +1,6 @@
 # Configuration and operation
 
-Documentation of the technical configuration of **Its me** (state: static prototype with prepared Qdrant infrastructure and CV data import in the backend, section 10, a manually started RAG import of approved entries with a local embedding model, section 11, an image tool that creates AI images for the stations of the journey, which the person approves one by one, section 12, a release tool that builds production releases from a separate data store and binds them to code and data, section 13, and a chat API that answers questions from the approved entries with source cards through a local answer model, section 14).
+Documentation of the technical configuration of **Its me** (state: static prototype with prepared Qdrant infrastructure and CV data import in the backend, section 10, a manually started RAG import of approved entries with a local embedding model, section 11, an image tool that creates AI images for the stations of the journey, which the person approves one by one, section 12, a release tool that builds production releases from a separate data store and binds them to code and data, section 13, and a chat API that lets a local answer model decide whether a message needs evidence, replies directly to greetings and answers questions and follow-ups from the approved entries with source cards, section 14).
 
 ## 1. Package manager and scripts (`package.json`)
 
@@ -43,7 +43,7 @@ The website is a single-page application with the single page URL `/`. Chat, pro
 - **Navigation:** The navigation only switches React state. It changes neither the path nor the fragment and creates no entries in the browser history. The stylesheet hides views that are not selected with `.view.off`.
 - **Language switch:** Switching the language also only changes React state; `App` then sets `lang`, title and description of the document. The manual choice is written to `localStorage` under `its-me.language`, the only value the site stores in the browser. A test in `tests/chat.test.ts` allows `localStorage` only in `src/language.ts` and rules out cookies, session storage and other browser storage in the application code.
 - **Without JavaScript:** The rule `@media (scripting: none)` in `src/styles.css` shows all views stacked on a normally scrolling page, in English. Navigation, further questions, input field, "Im Chat fragen", the skill selection and the language switch are omitted because they need JavaScript. Design see [DESIGN.md](../DESIGN.md), section 9.
-- **Chat mode:** `CHAT_MODE` in the build environment decides where the chat gets its answers (`readChatMode` in `server/startPage.ts`). Without a value (`demo`) it answers from the fictional demo answers in the browser and sends nothing, as in the template, on the development server and in the protected preview. With `api` the root element carries `data-chat="api"`, the chat sends every question to the chat API of the same site (`POST /api/chat`, section 14) and shows its answers with their source cards; the demo states from `?zustand=` and the demo questions are then omitted, and the input field, the privacy note and the states speak of approved sources instead of the demo. Another value stops the build. The script prints the mode as `Vorrendern: Chat: …`. The release tool always builds with `api` (section 13.4).
+- **Chat mode:** `CHAT_MODE` in the build environment decides where the chat gets its answers (`readChatMode` in `server/startPage.ts`). Without a value (`demo`) it answers from the fictional demo answers in the browser and sends nothing, as in the template, on the development server and in the protected preview. With `api` the root element carries `data-chat="api"`, the chat sends every question with the last exchanges of the same tab to the chat API of the same site (`POST /api/chat`, section 14) and shows its answers with their source cards and, for a greeting or short small talk, a fixed sentence; the demo states from `?zustand=` and the demo questions are then omitted, and the input field, the privacy note and the states speak of approved sources instead of the demo. Another value stops the build. The script prints the mode as `Vorrendern: Chat: …`. The release tool always builds with `api` (section 13.4).
 - **Independent of the backend service:** The build and the site need neither a running backend nor a Qdrant service nor the embedding model. Qdrant as an internal service, a connection check, the CV data import, the manually started RAG import and the chat API in the backend under `server/` run separately (sections 10, 11 and 14). Of these, the build uses only the import, to read the name for the start page title and the content approved for the profile; in the demo mode the chat answers from demo data in the browser. `bun build` bundles only what `index.html` includes; code under `server/`, the CV data template, the file from `CV_FILE` and local data do not reach `dist/`, except the approved display name and the approved profile content in `dist/index.html`. `tests/cvData.test.ts` builds a copy of the repository with fictional files of your own and searches `dist/`. A test in `tests/chat.test.ts` ensures that the code under `src/` and `scripts/` reads no environment variables, so the only server configuration the build reads is `CV_FILE` and `TIMELINE_DIR`, through `server/startPage.ts`. The same test ensures that `package.json` contains neither a Qdrant package nor a script for Qdrant or Docker. Another test allows exactly one network request in the application code: the question to the relative address `/api/chat` in `src/chatApi.ts`.
 
 ## 3. Indexing and public page URL
@@ -701,7 +701,7 @@ The web server delivers `SITE_DIR/current` as its web root, forwards `/api/` to 
 
 ## 14. Chat API (`server/chat.ts`)
 
-With your own data, the chat of the site answers questions about the CV from the entries approved for the chat, with source cards. The site sends every question to a chat API of the same site (`POST /api/chat`); the chat API searches the approved entries with the local embedding model in Qdrant, checks every hit against the current source files and answers either directly from an unambiguous FAQ entry or through a local answer model behind an OpenAI-compatible chat interface. Without a matching, still approved entry it gives no answer.
+With your own data, the chat of the site answers questions about the CV from the entries approved for the chat, with source cards. The site sends every question to a chat API of the same site (`POST /api/chat`), together with the last exchanges of the same tab. A local answer model behind an OpenAI-compatible chat interface first decides whether the message needs evidence at all: a greeting or short small talk gets a direct reply of a fixed kind, for which the site shows a fixed sentence. For everything else the chat API searches the approved entries with the local embedding model in Qdrant, for a follow-up with the standalone question the model wrote, checks every hit against the current source files and answers either directly from an unambiguous FAQ entry or through the answer model. Statements about the person come from the evidence only: without a matching, still approved entry, and whenever the decision of the model is unclear, there is no answer in words. The chat API keeps no conversation; the history exists only in the tab and in the request.
 
 ### 14.1 Choice of the framework
 
@@ -724,21 +724,29 @@ The chat API therefore uses `Bun.serve`. The HTTP contract (section 14.3) and th
 | `server/chatConfig.ts` | Reads the configuration (section 14.4) together with Qdrant, embedding model, data directory and collection of the import (section 11.2) |
 | `server/chatEvidence.ts` | Search: embeds the question with the local model, searches Qdrant and keeps only hits that still match the current source files; builds the source cards from the approved records |
 | `server/chatModel.ts` | Client of the answer model through `POST <CHAT_MODEL_URL>/v1/chat/completions` |
-| `server/chatAnswer.ts` | Answering: FAQ entry directly, otherwise the answer model with the instructions and the check of its result (section 14.5) |
-| `src/chatApi.ts` | The site's side: the only request of the site, `POST /api/chat`, and the strict reading of the reply |
+| `server/chatRouting.ts` | Routing decision: instructions and worked examples for the model, the request with the earlier exchanges, and the reading of the decision with its limits (section 14.5) |
+| `server/chatAnswer.ts` | Answering: the routing decision first, then an FAQ entry directly, otherwise the answer model with the instructions and the check of its result (section 14.5) |
+| `server/chatWords.ts` | Content words of a text, shared by the check of a standalone question and the check of a model answer |
+| `src/chatApi.ts`, `src/chat.ts` | The site's side: the only request of the site, `POST /api/chat`, the strict reading of the reply, and the history of the tab that accompanies a question (`chatHistory`) |
 | `compose.yaml` | Services `chat` (profile `chat`) and `llama-server` (profile `chat-llama-server`), networks `model-intern` and `chat-web` |
 
 ### 14.3 HTTP contract
 
 The site and the chat API share the address of the site; the web server forwards `/api/` to the chat API (section 14.8). The contract is plain JSON and the same for any implementation.
 
-`POST /api/chat` with `content-type: application/json` and exactly these fields:
+`POST /api/chat` with `content-type: application/json`, the fields `question` and `language` and optionally `history`; any other field makes the request invalid:
 
 ```json
-{ "question": "Wann hast du dein Abitur gemacht?", "language": "de" }
+{
+  "question": "Welchen Abschluss hat er gemacht?",
+  "language": "de",
+  "history": [{ "question": "Wann hat er die Schule beendet?", "answer": "Ich habe die Schule 2013 mit dem Abitur beendet." }]
+}
 ```
 
-`question` has 1 to 500 characters after whitespace has been collapsed, without control characters; `language` is `de` or `en`, the visible language of the site, in which the answer has to be. The body may have at most 8 KiB.
+`question` has 1 to 500 characters after whitespace has been collapsed, without control characters; `language` is `de` or `en`, the visible language of the site, in which the answer has to be. The body may have at most 8 KiB; the largest valid request stays below it.
+
+`history` holds the earlier exchanges of the same conversation, oldest first: at most three entries, each with a `question` (1 to 300 characters after whitespace has been collapsed, without control characters) and optionally an `answer` (at most 300 characters; `null`, an empty text or no field for a question that got no answer in words). The site sends the latest exchanges of the tab and leaves out greetings and small talk (section 14.5). A request without the field is valid and counts as a conversation without earlier exchanges, so a client that sends only `question` and `language` keeps working. The history is context for the routing decision only; it is never evidence, and the chat API keeps none of it after the reply.
 
 Replies with status `200`:
 
@@ -747,6 +755,7 @@ Replies with status `200`:
 | `answer` | `origin` (`faq` or `model`), `language`, `paragraphs`, `sources` | An answer in words. `faq`: the approved answer text of an unambiguous FAQ entry, unchanged. `model`: formulated by the local answer model and checked (section 14.5). Citation markers `[n]` in `paragraphs` refer to the card at position `n` in `sources` |
 | `sources` | `reason` (`kein-modell` or `nicht-belegt`), `language`, `sources` | Matching evidence without words: no answer model is configured, or its result could not be verified. The site shows the cards with a fixed sentence |
 | `no-source` | `language` | No matching, still approved evidence, or the model found no answer in it |
+| `direct` | `kind` (`greeting`, `thanks`, `farewell` or `smalltalk`), `language` | The message is a greeting or short small talk and asks nothing about the person. The reply names only the kind and carries no text and no sources; the site shows the fixed sentence of that kind (`api.direct` in `src/texts.ts`) |
 
 A source card (`sources[]`) has `id` (the point UUID of the entry, which names neither file nor record), `type` (`profile`, `station`, `skill`, `project`, `faq`), `title`, `excerpt`, `period` (for stations `{ "from": "YYYY-MM", "to": "YYYY-MM" | null }`, otherwise `null`) and `body` (the lines of the evidence text exactly as embedded). Every value comes from the approved record, none from model text. Example:
 
@@ -764,7 +773,7 @@ Errors always have the body `{ "status": "error", "reason": "<reason>" }`:
 
 | HTTP | `reason` | When |
 | :--- | :--- | :--- |
-| `400` | `ungueltige-anfrage` | Not JSON, other or missing fields, empty or too long question, unknown language |
+| `400` | `ungueltige-anfrage` | Not JSON, other or missing fields, empty or too long question, unknown language, a `history` that is no list of at most three exchanges within the limits |
 | `413` | `ungueltige-anfrage` | Body larger than 8 KiB |
 | `415` | `ungueltige-anfrage` | No `content-type: application/json` |
 | `404` | `nicht-gefunden` | Another path below `/api/` |
@@ -772,7 +781,7 @@ Errors always have the body `{ "status": "error", "reason": "<reason>" }`:
 | `503` | `ausgelastet` | Already four questions in progress; the site shows the error state with "Erneut versuchen" |
 | `503` | `quellen-ungueltig` | A source file in the data directory is invalid, so no hit can be checked |
 | `503` | `suche-nicht-verfuegbar` | Embedding model or Qdrant unavailable, rejecting or too slow |
-| `503` | `modell-nicht-verfuegbar` | Answer model unavailable, rejecting, too slow or answering in another format |
+| `503` | `modell-nicht-verfuegbar` | Answer model unavailable, rejecting, too slow or answering in another format, at the routing decision or at the answer |
 | `500` | `intern` | Unexpected error; the log names only its kind |
 
 Every reply has `cache-control: no-store` and `x-content-type-options: nosniff`. The chat API sends no CORS headers; together with the required content type, browsers refuse requests from other sites. `GET /api/health` answers `{ "status": "ok" }` while the process runs; it checks no other service.
@@ -781,10 +790,10 @@ Every reply has `cache-control: no-store` and `x-content-type-options: nosniff`.
 
 | Variable | Required | Meaning |
 | :--- | :--- | :--- |
-| `CHAT_MODEL_URL` | no | Base address of the answer model with an OpenAI-compatible chat interface, without a path (the chat API adds `/v1/chat/completions`), without credentials, query or fragment. Only local addresses as for the embedding model (section 11.2): a service name without a dot, `localhost` or a loopback, private or link-local IP address. Without it there is no answer model |
+| `CHAT_MODEL_URL` | no | Base address of the answer model with an OpenAI-compatible chat interface, without a path (the chat API adds `/v1/chat/completions`), without credentials, query or fragment. Only local addresses as for the embedding model (section 11.2): a service name without a dot, `localhost` or a loopback, private or link-local IP address. Without it there is no answer model and no routing decision: every message is searched as it is, and a greeting ends as `no-source` |
 | `CHAT_MODEL_ID` | with `CHAT_MODEL_URL` | Model ID the service expects in the field `model` |
 | `CHAT_MODEL_API_KEY` | no | Key the chat API sends as `Authorization: Bearer …`; only visible ASCII characters. It lives only in the server configuration and appears in no message |
-| `CHAT_MODEL_TIMEOUT_MS` | no | Maximum duration of a request to the answer model, connection and complete answer, from `1` to `300000` milliseconds, default `30000` |
+| `CHAT_MODEL_TIMEOUT_MS` | no | Maximum duration of the model work for one message, from `1` to `300000` milliseconds, default `30000`. It covers the routing decision and the answer together, connection and complete texts included: the answer gets the time the decision and the search left |
 | `CHAT_MIN_SCORE` | no | Minimum similarity of a hit from `0` to `1`, default `0.4` (section 14.6) |
 | `CHAT_FAQ_SCORE` | no | Minimum similarity of an FAQ entry for a direct answer, at least `CHAT_MIN_SCORE`, default `0.65` |
 | `CHAT_SOURCE_LANGUAGE` | no | Language of your source texts, `de` (default) or `en`. An FAQ answer is quoted directly only for questions in this language, and the check of a model answer is stricter in it |
@@ -829,25 +838,35 @@ volumes:
   ollama-models:
 ```
 
-Reasoning models should answer without a thinking phase: llama-server with `--reasoning off`, Qwen3 in Ollama or vLLM through their chat templates. The chat API removes a `<think>…</think>` block anyway, and an answer cut off at the token limit (`320`) never counts.
+Reasoning models should answer without a thinking phase: llama-server with `--reasoning off`, Qwen3 in Ollama or vLLM through their chat templates. The chat API removes a `<think>…</think>` block anyway, and a text cut off at its token limit (`96` for the routing decision, `320` for the answer) never counts.
 
 ### 14.5 Answering and checks
 
-Every question runs through these steps; nothing is cached:
+Every message runs through these steps; nothing is cached, and nothing of a request is kept for the next one:
 
-1. **Current sources:** The chat API reads and validates every source file of the data directory as the import does (section 11.5) and derives the entries approved for the chat with their point IDs and content hashes. If a file is invalid, it answers `quellen-ungueltig`; without any approved entry, `no-source` without asking a service.
-2. **Search:** It embeds the question with the local embedding model and asks Qdrant for the eight most similar points. A hit counts only with at least `CHAT_MIN_SCORE` and only if its point ID still exists in the current files with the same content hash. A withdrawn chat approval, a removed record or a changed text therefore stops counting at once, before the next import removes or updates the entry. At most four hits remain, the evidence. Without evidence the reply is `no-source`; a missing collection also counts as no evidence.
-3. **FAQ directly:** If the best hit is an FAQ entry with at least `CHAT_FAQ_SCORE` and a lead of at least `0.1` over the next hit, and the question is in `CHAT_SOURCE_LANGUAGE` or no answer model is configured, the reply is its approved answer text with its card.
-4. **Without an answer model** the reply is `sources` with up to three cards (`kein-modell`).
-5. **Answer model:** It receives fixed instructions (`SYSTEM_PROMPT` in `server/chatAnswer.ts`: only the facts of the numbered evidence, in the answer language, at most three short sentences, every sentence with the number of its evidence, otherwise only `NO_EVIDENCE`) and a user message with the numbered evidence, the question and the answer language. Temperature `0`, at most `320` tokens, no streaming.
-6. **Check:** `checkModelAnswer` turns the result into an answer only if all rules hold; otherwise the reply is `sources` (`nicht-belegt`), and `NO_EVIDENCE` anywhere gives `no-source`:
+1. **Routing decision:** With an answer model, the model first gets fixed instructions (`ROUTING_PROMPT` in `server/chatRouting.ts`), a few worked examples as earlier turns (`ROUTING_EXAMPLES`, all fictional) and a user message with the numbered earlier exchanges from `history` and the new message. It replies with one line: `DIRECT: <kind>` for a greeting, thanks, a goodbye or other short small talk, or `SEARCH: <question>` for everything else and for everything it is not sure about. Temperature `0`, at most `96` tokens, no streaming. `readRoute` reads only the first line and applies these rules:
+   - A direct reply counts for one of the four kinds and a message of at most 60 characters. The reply is `direct` with that kind; nothing is embedded or searched, and no text of the model reaches the site. A sentence about the person the model might add is therefore never shown.
+   - For `SEARCH` with earlier exchanges, the question of the model becomes the standalone question of the search and of the answer, for example "Welchen Abschluss hat er an der Musterschule gemacht?" for "Welchen Abschluss hat er gemacht?" after a question about the school. It counts only with at most 300 characters in one line and only if it keeps at least half of the content words of the message: the model may add what the message refers to and reword it, but not replace what the visitor asked. Without earlier exchanges there is nothing a message could refer to, and it is searched exactly as written.
+   - Everything else is an unclear decision: another form, an unknown kind, a direct reply to a long message, a question that replaces the words of the message, or a decision cut off at the token limit. The message is then searched as written, so the evidence decides and never the model alone.
+   - A message that is searched as written after earlier exchanges may still continue them, because a small model does not rewrite every follow-up. The chat API then keeps the question asked before it (only the question of the last exchange, never an answer text) for steps 3 and 6.
+   - If the model fails or does not decide in time, the reply is the error `modell-nicht-verfuegbar`; no route is guessed.
+
+   Without an answer model there is no decision: the message is searched as it is and `history` stays unused.
+2. **Current sources:** The chat API reads and validates every source file of the data directory as the import does (section 11.5) and derives the entries approved for the chat with their point IDs and content hashes. If a file is invalid, it answers `quellen-ungueltig`; without any approved entry, `no-source` without asking the embedding model or Qdrant.
+3. **Search:** It embeds the question of step 1 with the local embedding model and asks Qdrant for the eight most similar points. A hit counts only with at least `CHAT_MIN_SCORE` and only if its point ID still exists in the current files with the same content hash. A withdrawn chat approval, a removed record or a changed text therefore stops counting at once, before the next import removes or updates the entry. At most four hits remain, the evidence. A follow-up that was left as written and finds nothing on its own, such as "Und danach?", is searched once more together with the question before it. Without evidence the reply is `no-source`; a missing collection also counts as no evidence.
+4. **FAQ directly:** If the best hit is an FAQ entry with at least `CHAT_FAQ_SCORE` and a lead of at least `0.1` over the next hit, and the question is in `CHAT_SOURCE_LANGUAGE` or no answer model is configured, the reply is its approved answer text with its card.
+5. **Without an answer model** the reply is `sources` with up to three cards (`kein-modell`).
+6. **Answer model:** It receives fixed instructions (`SYSTEM_PROMPT` in `server/chatAnswer.ts`: only the facts of the numbered evidence, in the answer language, at most three short sentences, every sentence with the number of its evidence, otherwise only `NO_EVIDENCE`) and a user message with the numbered evidence, the question of step 1 and the answer language. For a follow-up that was left as written, the message also names the question before it, marked as context that is neither evidence nor to be answered, so that the model reads "Welchen Abschluss hat er gemacht?" after a question about the school as a question about the school. It receives nothing else of the history, and for a request without earlier exchanges or with a standalone question the message is the same as without a history. Temperature `0`, at most `320` tokens, no streaming, within the time the decision and the search left of `CHAT_MODEL_TIMEOUT_MS`.
+7. **Check:** `checkModelAnswer` turns the result into an answer only if all rules hold; otherwise the reply is `sources` (`nicht-belegt`), and `NO_EVIDENCE` anywhere gives `no-source`:
    - complete (not cut off), at most 800 characters in at most three paragraphs, no leftovers of the prompt format such as "Question:"; of a reply after a label such as "Answer:" only the text after the last label counts,
    - only citations of evidence that was sent, every paragraph ends with a citation, and at least one claim with text,
    - claim by claim (the text up to a group of citations): every number occurs in exactly the evidence it cites, and the claim shares content words with that evidence: in `CHAT_SOURCE_LANGUAGE` at least half of its content words, in the other language at least one word or number, because a translation shares only names, terms and numbers with the source. A claim with nothing of its evidence, such as "Ja [1]." or a statement taken over from the question, is rejected,
    - not clearly in the other language than the one asked for.
-7. **Cards:** The citations are renumbered in the order of their first use, and the cards are those of exactly the cited evidence.
+8. **Cards:** The citations are renumbered in the order of their first use, and the cards are those of exactly the cited evidence.
 
-These rules follow the findings of the model trial with a small local model (wrong answer language, invented or wrong citations, statements about the person without evidence, successful prompt injections). They prevent statements without evidence; they cannot judge whether a model draws the right conclusion from the evidence it cites, such as reading "finish school" as the end of studies. Section 14.9 describes how to judge a model choice.
+These rules follow the findings of the model trials with small local models (wrong answer language, invented or wrong citations, statements about the person without evidence, successful prompt injections, greetings sorted as the wrong kind, follow-ups left unresolved or rewritten into another question). They prevent statements without evidence; they cannot judge whether a model draws the right conclusion from the evidence it cites, such as reading "finish school" as the end of studies, or whether it understands every follow-up. Section 14.9 describes how to judge a model choice.
+
+**History and privacy:** The history is client data. A changed or invented history can only change which question is searched and what the model takes a follow-up to refer to; every answer in words still has to pass the checks against the approved evidence found for it, and the history itself is never cited. The chat API holds it in memory only while it answers the request and writes neither it nor the question to a log or a file.
 
 ### 14.6 Thresholds
 
@@ -884,7 +903,12 @@ Requirements as in sections 10.5 and 11.3. All examples use fictional data; your
    curl -s http://127.0.0.1:8787/api/chat -H 'content-type: application/json' -d '{"question":"Wie arbeitest du am liebsten?","language":"de"}'
    ```
 
-   A question about an approved record gives `answer` with its card; an unrelated question `no-source`; with the model stopped (`docker compose stop llama-server`) `503` with `modell-nicht-verfuegbar`; with the embedding model stopped `503` with `suche-nicht-verfuegbar`.
+   A question about an approved record gives `answer` with its card; an unrelated question `no-source`; a greeting `direct` with its kind; with the model stopped (`docker compose stop llama-server`) `503` with `modell-nicht-verfuegbar`; with the embedding model stopped `503` with `suche-nicht-verfuegbar`. A follow-up needs its history, as the site sends it:
+
+   ```sh
+   curl -s http://127.0.0.1:8787/api/chat -H 'content-type: application/json' -d '{"question":"Hi","language":"de"}'
+   curl -s http://127.0.0.1:8787/api/chat -H 'content-type: application/json' -d '{"question":"Und seit wann?","language":"de","history":[{"question":"Wo arbeitest du?","answer":"Ich arbeite bei der Beispiel GmbH."}]}'
+   ```
 5. Build the site for the chat API and look at it in the browser: `CV_FILE=<data-directory>/cv.jsonl CHAT_MODE=api bun run build`, then either the web server of section 14.8 or, for a quick check, the chat API itself on the host with `CHAT_STATIC_DIR=dist` and the addresses of section 14.4 pointing at local services. The release tool always builds with `CHAT_MODE=api` (section 13.4).
 6. Switch the model service: change `CHAT_MODEL_URL` and `CHAT_MODEL_ID` in `.env` and restart only the chat API (`docker compose --profile chat up -d chat`). The build in the web root stays as it is.
 
@@ -903,19 +927,22 @@ location /api/ {
 }
 ```
 
-The request body with the question is never part of an access log line; `access_log off` keeps even the path and the time of questions out of the log. The proxy time limit should be longer than `CHAT_MODEL_TIMEOUT_MS`; the site waits at most 90 seconds.
+The request body with the question and its history is never part of an access log line; `access_log off` keeps even the path and the time of questions out of the log. The proxy time limit should be longer than `CHAT_MODEL_TIMEOUT_MS`, which covers the routing decision and the answer of a message together; the site waits at most 90 seconds.
 
 ### 14.9 Choice of the model
 
-A model choice is judged with the same fictional questions on every candidate, with the same build and only `CHAT_MODEL_URL` and `CHAT_MODEL_ID` changed ([Acceptance.md](./Acceptance.md), section 16): questions about approved records in both languages, questions without evidence, a withdrawn approval and prompt injections. What to expect from small local models on the CPU (about 2 to 3 billion parameters, for example Qwen3-1.7B with llama-server or Qwen2.5-3B with Ollama):
+A model choice is judged with the same fictional questions on every candidate, with the same build and only `CHAT_MODEL_URL` and `CHAT_MODEL_ID` changed ([Acceptance.md](./Acceptance.md), section 16): greetings, questions about approved records in both languages, follow-ups in the same tab, questions without evidence, a withdrawn approval and prompt injections. What to expect from small local models on the CPU (about 2 to 3 billion parameters, for example Qwen3-1.7B with llama-server or Qwen2.5-3B with Ollama):
 - Without the claim-by-claim check, a small model can state personal facts that are not in the evidence and still cite it, for example after a prompt injection. The checks of section 14.5 keep such answers off the page; the chat then shows the cards only or no answer.
 - A smaller model falls back to cards only more often, for example when it answers a German question in English; a somewhat larger one answers more questions in words.
 - Ambiguous questions can be read differently from the evidence, for example "When did you finish school?" as the end of studies. Questions that matter for applications, such as the year of the school degree, are best also approved as FAQ entries in the language of the sources, which the chat answers directly, without a model.
-- Answers take seconds on the CPU; the time limit `CHAT_MODEL_TIMEOUT_MS` and the limit of four simultaneous questions keep the chat API responsive.
+- Routing: a model of this size sorts greetings, thanks and questions about the person reliably, but can name the wrong kind for a greeting and send small talk such as "How are you?" to the search, where it ends as `no-source`. None of this produces a statement without evidence. The fixed sentences of the site therefore fit any greeting or small talk and invite a question.
+- Follow-ups: in a trial with fictional exchanges such a model wrote a usable standalone question for about two of three follow-ups and left the others unchanged, for example "Und danach?", or reworded them into another question, which the check of the content words drops. These follow-ups are therefore answered with the question before them as context (section 14.5). A follow-up can still be read differently from what the visitor meant, for example "What degree did he get?" as the degree of the studies instead of the school; the answer always cites the evidence it comes from.
+- Answers take seconds on the CPU, and every message with an answer needs two requests to the model, a short one for the decision and one for the answer; the time limit `CHAT_MODEL_TIMEOUT_MS` for both together and the limit of four simultaneous questions keep the chat API responsive.
 
 ### 14.10 Protection of the data
 
 - **Local only:** The chat API accepts only local addresses for the embedding and the answer model. In `compose.yaml` the answer model hangs only in the internal, isolated network `model-intern`, the embedding model in `embedding-intern`, Qdrant in `qdrant-intern`. The chat API also hangs in the normal network `chat-web`, which Docker needs for its port on `127.0.0.1`; its code sends only to the configured local services.
-- **Browser:** The site knows only the relative address `/api/chat`. Model address, model ID, keys and the Qdrant address exist only in the server configuration; `src/` contains no service address and reads no environment variable.
-- **Logs:** The chat API logs its start (address, collection, models, whether a key is set, never the key) and failures with their kind, the address of the service and the HTTP status. It never logs a question, an evidence text, a model answer or a response body; an unexpected error appears with its kind only. Questions and answers are not stored.
+- **Browser:** The site knows only the relative address `/api/chat`. Model address, model ID, keys and the Qdrant address exist only in the server configuration; `src/` contains no service address and reads no environment variable. The conversation lives only in the memory of the tab (React state): it is neither written to `localStorage`, `sessionStorage` or a cookie nor shared between tabs, and a reload starts without it. A question takes along at most the last three exchanges, each text cut to 300 characters.
+- **Server:** The chat API has no session and no conversation store. It reads the history from the request, hands it to the local answer model for the routing decision and forgets it with the reply; two requests share nothing but the count of questions in progress.
+- **Logs:** The chat API logs its start (address, collection, models, whether a key is set, never the key) and failures with their kind, the address of the service and the HTTP status. It never logs a question, its history, an evidence text, a model answer or a response body; an unexpected error appears with its kind only. Questions and answers are not stored.
 - **Git, build and CI:** Source files, index contents, model files and keys stay in the installation (data directory, Docker volumes, `LLAMA_MODEL_DIR`, `.env`). The tests use fictional records, simulated services on `127.0.0.1` and, in the container `rag-import`, the real local embedding model; no CI job runs a language model or sets a model address.

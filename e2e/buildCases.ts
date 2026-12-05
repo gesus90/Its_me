@@ -114,7 +114,7 @@ export const REVOKED_QUESTION = "Wie hoch ist dein Gehaltswunsch?";
  * new import, so the entry is still in the index but no longer approved.
  */
 export const CHAT_RECORDS = [
-  { type: "station", id: "schule-intern", kind: "school", title: "Abitur", organization: "Musterschule", location: "Musterstadt", from: "2004-08", to: "2013-06", description: "Fiktiv: Schulabschluss mit Abitur an der Musterschule.", publish: { profile: true, chat: true } },
+  { type: "station", id: "schule-intern", kind: "school", title: "Abitur", organization: "Musterschule", location: "Musterstadt", from: "2004-08", to: "2013-06", description: "Fiktiv: Schule mit dem Abschluss Abitur beendet.", publish: { profile: true, chat: true } },
   { type: "faq", id: "faq-remote", question: "Arbeitest du remote?", answer: "Fiktiv: ja, an bis zu drei Tagen pro Woche.", publish: { chat: true } },
   { type: "faq", id: "faq-gehalt", question: REVOKED_QUESTION, answer: HIDDEN, publish: { chat: true } },
 ];

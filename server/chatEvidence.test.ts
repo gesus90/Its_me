@@ -33,7 +33,7 @@ describe("Belege für eine Frage", () => {
       title: "Abitur",
       excerpt: "Musterschule, Musterstadt",
       period: { from: "2004-08", to: "2013-06" },
-      body: ["Station: Abitur bei Musterschule", "Ort: Musterstadt", "Zeitraum: 2004-08 bis 2013-06", "Fiktiv: Schulabschluss mit Abitur an der Musterschule."],
+      body: ["Station: Abitur bei Musterschule", "Ort: Musterstadt", "Zeitraum: 2004-08 bis 2013-06", "Fiktiv: Schule mit dem Abschluss Abitur beendet."],
     });
     expect(found.evidence[0].faqAnswer).toBeNull();
     expect(found.evidence.every((item) => item.score >= config.minScore)).toBe(true);

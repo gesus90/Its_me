@@ -34,6 +34,18 @@ describe("Antwortmodell über die OpenAI-kompatible Chat-Schnittstelle", () => {
     ]);
   });
 
+  test("eigene Grenzen einer Anfrage ersetzen Tokenlimit und Zeitlimit der Konfiguration", async () => {
+    const model = start(async () => {
+      await Bun.sleep(200);
+      return Response.json({ choices: [{ message: { content: "zu spät" } }] });
+    });
+    // The message names the configured limit, the one a person can change, not the rest that was left of it.
+    expect(await completeChat(config(model.url), MESSAGES, { maxTokens: 96, timeoutMs: 50 })).toEqual({ ok: false, reason: "zeitueberschreitung", message: `Das Antwortmodell unter ${model.url} hat nicht innerhalb von 2000 ms geantwortet.` });
+    expect(model.requests[0].body.max_tokens).toBe(96);
+    expect(await completeChat(config(model.url, { timeoutMs: 50 }), MESSAGES, { timeoutMs: 2000 })).toEqual({ ok: true, text: "zu spät", complete: true });
+    expect(model.requests[1].body.max_tokens).toBe(MAX_ANSWER_TOKENS);
+  });
+
   test("ohne Schlüssel sendet der Client keinen Authorization-Header; ein abgeschnittener Text gilt als unvollständig", async () => {
     const model = start(() => ({ text: "Abgeschnit", finish: "length" }));
     expect(await completeChat(config(model.url), MESSAGES)).toEqual({ ok: true, text: "Abgeschnit", complete: false });

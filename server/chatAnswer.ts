@@ -1,6 +1,8 @@
 import type { ChatConfig, ChatLanguage } from "./chatConfig";
 import { findEvidence, type Evidence, type EvidenceFailure, type SourceCard } from "./chatEvidence";
 import { completeChat, type ModelFailure, type ModelMessage } from "./chatModel";
+import { routeMessage, type ChatTurn, type DirectKind } from "./chatRouting";
+import { contentWords, occursIn } from "./chatWords";
 
 /**
  * Reply of the chat API in the HTTP contract (docs/Configuration.md, section 14.3). Every answer in words carries its
@@ -10,9 +12,11 @@ import { completeChat, type ModelFailure, type ModelMessage } from "./chatModel"
  * - `sources`: matching evidence without an answer in words, because no answer model is configured (`kein-modell`) or
  *   its result could not be verified (`nicht-belegt`)
  * - `no-source`: no matching, still approved evidence, or the model found none in the evidence
+ * - `direct`: a greeting or short small talk that asks nothing about the person; only its kind, never a model text
  */
 export type ChatReply =
   | { status: "answer"; origin: "faq" | "model"; language: ChatLanguage; paragraphs: string[]; sources: SourceCard[] }
+  | { status: "direct"; kind: DirectKind; language: ChatLanguage }
   | { status: "sources"; reason: "kein-modell" | "nicht-belegt"; language: ChatLanguage; sources: SourceCard[] }
   | { status: "no-source"; language: ChatLanguage };
 
@@ -51,23 +55,50 @@ export const SYSTEM_PROMPT = [
   `- For "What is your favourite food?" the whole reply is: ${NO_EVIDENCE}`,
 ].join("\n");
 
-/** The user message: numbered evidence, the question and the answer language. */
-export function userPrompt(evidence: Evidence[], question: string, language: ChatLanguage): string {
+/**
+ * The user message: numbered evidence, the question and the answer language. For a follow-up the model left as written,
+ * `previous` names the question asked before it, so that the model can read the question in its conversation; the line
+ * says that it is neither evidence nor a question to answer.
+ */
+export function userPrompt(evidence: Evidence[], question: string, language: ChatLanguage, previous: string | null = null): string {
   const entries = evidence.map((item, index) => `[${index + 1}] (${item.entry.type})\n${item.entry.text}`).join("\n\n");
-  return `Evidence:\n\n${entries}\n\nQuestion: ${question}\n\nAnswer language: ${LANGUAGE_NAMES[language]}`;
+  const context = previous === null ? "" : `Earlier question of the same conversation (only to understand what the question refers to, not evidence and not to be answered): ${previous}\n\n`;
+  return `Evidence:\n\n${entries}\n\n${context}Question: ${question}\n\nAnswer language: ${LANGUAGE_NAMES[language]}`;
 }
 
+
 /**
- * Answers a question from the approved evidence only.
- * 1. Without matching, still approved evidence there is no answer (`no-source`).
- * 2. An FAQ entry that is clearly the best hit is answered with its approved answer text, if the question is in the
+ * Answers a message. Statements about the person come from the approved evidence only.
+ * 1. With an answer model, the model first decides from the message and the earlier exchanges of the same conversation
+ *    (`history`) whether evidence is needed (`routeMessage`). A greeting or short small talk gets a direct reply of a
+ *    fixed kind without a search. For everything else, and whenever the decision is unclear, the search follows; for a
+ *    follow-up it uses the standalone question the model wrote. Without an answer model the message is searched as it is.
+ *    A message the model left as written after an earlier exchange may still continue it: if the search finds nothing
+ *    for it alone, it is repeated together with the question before it, and the answer model is told that question.
+ * 2. Without matching, still approved evidence there is no answer (`no-source`).
+ * 3. An FAQ entry that is clearly the best hit is answered with its approved answer text, if the question is in the
  *    language of the sources or no answer model is configured.
- * 3. Without an answer model the evidence comes back as source cards only.
- * 4. Otherwise the model formulates the answer; a result that fails `checkModelAnswer` is never shown, only the source
+ * 4. Without an answer model the evidence comes back as source cards only.
+ * 5. Otherwise the model formulates the answer; a result that fails `checkModelAnswer` is never shown, only the source
  *    cards of the evidence.
+ * The time limit of the answer model covers the routing decision and the answer of one message together.
  */
-export async function answerQuestion(config: ChatConfig, question: string, language: ChatLanguage): Promise<ChatOutcome> {
-  const found = await findEvidence(config, question);
+export async function answerQuestion(config: ChatConfig, question: string, language: ChatLanguage, history: ChatTurn[] = []): Promise<ChatOutcome> {
+  const started = Date.now();
+  let query = question;
+  // The question before this one, while the message may still depend on it: the model decided to search and wrote no
+  // standalone question that counts.
+  let previous: string | null = null;
+  if (config.model !== null) {
+    const routed = await routeMessage(config.model, question, history);
+    if (!routed.ok) return { ok: false, reason: "modell-nicht-verfuegbar", detail: routed.reason, message: routed.message };
+    if (routed.route.kind === "direct") return { ok: true, reply: { status: "direct", kind: routed.route.reply, language } };
+    query = routed.route.query;
+    if (query === question) previous = history.at(-1)?.question ?? null;
+  }
+  let found = await findEvidence(config, query);
+  // A short follow-up such as "And after that?" finds nothing on its own; together with the question before it, it can.
+  if (found.ok && found.evidence.length === 0 && previous !== null) found = await findEvidence(config, `${previous} ${question}`);
   if (!found.ok) return { ok: false, reason: found.reason, detail: null, message: found.message };
   const { evidence } = found;
   if (evidence.length === 0) return { ok: true, reply: { status: "no-source", language } };
@@ -83,9 +114,12 @@ export async function answerQuestion(config: ChatConfig, question: string, langu
 
   const messages: ModelMessage[] = [
     { role: "system", content: SYSTEM_PROMPT },
-    { role: "user", content: userPrompt(evidence, question, language) },
+    { role: "user", content: userPrompt(evidence, query, language, previous) },
   ];
-  const result = await completeChat(config.model, messages);
+  // The answer gets the time the routing decision and the search left of the limit; at least a moment, so that an
+  // exhausted limit ends as a timeout of the model and not as an invalid duration.
+  const remaining = Math.max(1, config.model.timeoutMs - (Date.now() - started));
+  const result = await completeChat(config.model, messages, { timeoutMs: remaining });
   if (!result.ok) return { ok: false, reason: "modell-nicht-verfuegbar", detail: result.reason, message: result.message };
   const checked = checkModelAnswer(result.text, result.complete, evidence.map((item) => item.entry.text), language, config.sourceLanguage);
   if (checked.kind === "no-evidence") return { ok: true, reply: { status: "no-source", language } };
@@ -105,30 +139,6 @@ const CITATION = /\[(\d+)\]/g;
 const CLAIM = /([^[\]]*)((?:\s*\[\d+\])+)/g;
 const GERMAN = /\b(und|der|die|das|ich|habe|nicht|mit|ist|bei|von|zu|den|dem|ein|eine|einen|im|für|auf|als|auch|wurde|war|mein|meine|meinen)\b/giu;
 const ENGLISH = /\b(and|the|i|have|not|with|is|at|of|to|a|for|on|as|also|was|were|my|from|this|that)\b/giu;
-/**
- * Frequent words of short answers in both languages that carry no fact of their own, such as pronouns, auxiliary and
- * modal verbs, negations and adverbs of time. All other words with at least four letters count as content words.
- */
-const FILLER = new Set(
-  (
-    "aber also auch bevor bis dann dabei damit danach dass davon dein deine deinen deinem deiner derzeit diese dieser dieses dort durch eine einem einen einer etwa gerade gemacht habe haben hast hatte hatten heute hier immer jetzt kann kannst kein keine keinen konnte machen mache meine meinem meinen meiner mich mir nach nicht noch oder schon sehr seit sind sowie über unter viel vorher waren wird wurde wurden zwar zuvor arbeite arbeitet arbeiten tätig " +
-    "about after also been before being both currently does done during each from have having here into just made make more most much never none only over since some such than that their them then there these they this those through very were what when where which while will with would your yours work works worked working yes"
-  ).split(" "),
-);
-
-/** Content words of a text: words with at least four letters that are not {@link FILLER}, in lower case. */
-function contentWords(text: string): string[] {
-  return (text.toLowerCase().match(/\p{L}[\p{L}\p{N}]*/gu) ?? []).filter((word) => word.length >= 4 && !FILLER.has(word));
-}
-
-/**
- * Whether a word occurs in the evidence: its first five letters (all of a shorter word) appear in it, so that inflected
- * forms and parts of compounds count, such as "Projekte" in "Projektleitung" or "remotely" in "remote".
- */
-function occursIn(word: string, evidence: string): boolean {
-  return evidence.includes(word.slice(0, 5));
-}
-
 /**
  * Checks a model answer before anything of it reaches the site. A usable answer
  * - is complete, at most {@link MAX_ANSWER_LENGTH} characters in at most {@link MAX_PARAGRAPHS} paragraphs, without

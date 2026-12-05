@@ -2,6 +2,7 @@ import { stat } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { answerQuestion, type ChatReply } from "./chatAnswer";
 import { isChatLanguage, readChatConfig, type ChatConfig, type ChatLanguage } from "./chatConfig";
+import { MAX_HISTORY_TEXT, MAX_HISTORY_TURNS, type ChatTurn } from "./chatRouting";
 import type { Environment } from "./config";
 import type { Log } from "./start";
 
@@ -11,7 +12,7 @@ export const CHAT_PATH = "/api/chat";
 export const HEALTH_PATH = "/api/health";
 /** Longest question in characters after whitespace has been collapsed. */
 export const MAX_QUESTION_LENGTH = 500;
-/** Largest request body in bytes; a question of 500 characters needs far less. */
+/** Largest request body in bytes; a question of 500 characters with the largest history needs less. */
 export const MAX_BODY_BYTES = 8192;
 /** Questions answered at the same time; further ones get `ausgelastet` instead of queueing up at the model. */
 export const MAX_PENDING = 4;
@@ -30,33 +31,72 @@ export type ChatErrorReason =
   | "modell-nicht-verfuegbar"
   | "intern";
 
-/** A valid question: text with collapsed whitespace and the language of the site the answer has to be in. */
+/**
+ * A valid question: text with collapsed whitespace, the language of the site the answer has to be in, and the earlier
+ * exchanges of the same conversation the browser sent along (none without the field).
+ */
 export interface ChatRequest {
   question: string;
   language: ChatLanguage;
+  history: ChatTurn[];
 }
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" };
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 /**
- * Reads the body of `POST /api/chat`: exactly the fields `question` (1 to {@link MAX_QUESTION_LENGTH} characters) and
- * `language` (`de` or `en`). Anything else is not a valid request.
+ * Reads the body of `POST /api/chat`: the fields `question` (1 to {@link MAX_QUESTION_LENGTH} characters) and
+ * `language` (`de` or `en`) and optionally `history`, the earlier exchanges of the same conversation. Anything else is
+ * not a valid request.
  */
 export function readChatRequest(body: unknown): ChatRequest | null {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
-  const fields = body as Record<string, unknown>;
-  if (Object.keys(fields).sort().join(",") !== "language,question") return null;
-  if (typeof fields.question !== "string" || !isChatLanguage(fields.language)) return null;
-  const question = fields.question.replace(/\s+/g, " ").trim();
-  if (question === "" || question.length > MAX_QUESTION_LENGTH || CONTROL.test(question)) return null;
-  return { question, language: fields.language };
+  if (!isRecord(body)) return null;
+  if (!hasOnly(body, ["question", "language", "history"]) || !isChatLanguage(body.language)) return null;
+  const question = readLine(body.question, MAX_QUESTION_LENGTH);
+  const history = readHistory(body.history);
+  if (question === null || question === "" || history === null) return null;
+  return { question, language: body.language, history };
 }
 
 /**
- * Request handler of the chat API and, with `staticDir`, of the static build on the same address. Questions and
- * evidence never reach the log: it records only failures, with their kind, the address of the service and the HTTP
- * status. `answer` replaces the answering in tests of the HTTP layer.
+ * Reads `history`: at most {@link MAX_HISTORY_TURNS} exchanges, oldest first, each with a `question` and optionally an
+ * `answer` of at most {@link MAX_HISTORY_TEXT} characters. Without the field there is no history, as for requests
+ * that know only `question` and `language`.
+ */
+function readHistory(value: unknown): ChatTurn[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MAX_HISTORY_TURNS) return null;
+  const turns: ChatTurn[] = [];
+  for (const item of value) {
+    if (!isRecord(item) || !hasOnly(item, ["question", "answer"])) return null;
+    const question = readLine(item.question, MAX_HISTORY_TEXT);
+    const answer = item.answer === undefined || item.answer === null ? "" : readLine(item.answer, MAX_HISTORY_TEXT);
+    if (question === null || question === "" || answer === null) return null;
+    turns.push({ question, answer: answer === "" ? null : answer });
+  }
+  return turns;
+}
+
+/** A text with collapsed whitespace, or `null` if it is no text, too long or contains control characters. */
+function readLine(value: unknown, limit: number): string | null {
+  if (typeof value !== "string") return null;
+  const line = value.replace(/\s+/g, " ").trim();
+  return line.length > limit || CONTROL.test(line) ? null : line;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function hasOnly(fields: Record<string, unknown>, known: string[]): boolean {
+  return Object.keys(fields).every((field) => known.includes(field));
+}
+
+/**
+ * Request handler of the chat API and, with `staticDir`, of the static build on the same address. Questions, their
+ * history and evidence never reach the log: it records only failures, with their kind, the address of the service and
+ * the HTTP status. The history lives only in the request; the handler keeps nothing between two requests but the
+ * number of questions in progress. `answer` replaces the answering in tests of the HTTP layer.
  */
 export function createChatHandler(config: ChatConfig, log: Log, answer: typeof answerQuestion = answerQuestion): (request: Request) => Promise<Response> {
   let pending = 0;
@@ -77,7 +117,7 @@ export function createChatHandler(config: ChatConfig, log: Log, answer: typeof a
 
     pending += 1;
     try {
-      const outcome = await answer(config, question.question, question.language);
+      const outcome = await answer(config, question.question, question.language, question.history);
       if (outcome.ok) return reply(200, outcome.reply);
       log.error(`Chat: Keine Antwort möglich (${outcome.reason}${outcome.detail === null ? "" : `, ${outcome.detail}`}). ${outcome.message}`);
       return failure(503, outcome.reason);

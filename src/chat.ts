@@ -1,4 +1,4 @@
-import type { ApiAnswer, ApiReply } from "./chatApi";
+import { MAX_HISTORY_TEXT, MAX_HISTORY_TURNS, type ApiAnswer, type ApiReply, type ChatTurn, type DirectKind } from "./chatApi";
 import { DEMO_ANSWERS, type DemoAnswer } from "./demoData";
 import { LANGUAGES, type Language } from "./language";
 
@@ -8,7 +8,7 @@ export type DemoMode = "normal" | "laden" | "keine-quelle" | "fehler";
 /** A demo state other than the normal one; the footer names it while it is forced. */
 export type ForcedDemoMode = Exclude<DemoMode, "normal">;
 
-export type ReplyStatus = "loading" | "answer" | "no-source" | "error";
+export type ReplyStatus = "loading" | "answer" | "direct" | "no-source" | "error";
 
 export interface UserMessage {
   id: string;
@@ -28,6 +28,8 @@ export interface AssistantMessage {
   language: Language;
   /** Answer of the chat API with its source cards; `null` in the demo and until the chat API has answered. */
   api: ApiAnswer | null;
+  /** Kind of a direct reply of the chat API to a greeting or short small talk, otherwise `null`. */
+  direct: DirectKind | null;
 }
 
 export type ChatMessage = UserMessage | AssistantMessage;
@@ -78,8 +80,36 @@ export function resolveReply(message: AssistantMessage, mode: DemoMode): Assista
 
 /** Completes a pending question with the reply of the chat API. */
 export function applyApiReply(message: AssistantMessage, reply: ApiReply): AssistantMessage {
-  if (reply.status === "answer") return { ...message, status: "answer", answerId: null, api: reply.answer };
-  return { ...message, status: reply.status, answerId: null, api: null };
+  if (reply.status === "answer") return { ...message, status: "answer", answerId: null, api: reply.answer, direct: null };
+  if (reply.status === "direct") return { ...message, status: "direct", answerId: null, api: null, direct: reply.kind };
+  return { ...message, status: reply.status, answerId: null, api: null, direct: null };
+}
+
+/**
+ * The earlier exchanges that accompany the question of the answer with the ID `before` to the chat API: the latest
+ * {@link MAX_HISTORY_TURNS} questions asked before it in this tab, each with its answer if it got one in words.
+ * Greetings and small talk are left out, because nothing can refer to them. The history exists only in the messages
+ * of this tab; a reload or another tab starts without one.
+ */
+export function chatHistory(messages: ChatMessage[], before: string): ChatTurn[] {
+  const earlier = messages.slice(0, messages.findIndex((message) => message.id === before));
+  const turns = earlier.flatMap((message): ChatTurn[] => {
+    if (message.role !== "assistant" || message.status === "direct") return [];
+    const question = clip(message.question);
+    // Citation markers belong to the source cards of that answer, not to its words.
+    const answer = message.api === null ? "" : clip(message.api.paragraphs.join(" ").replace(/\s*\[\d+\]/g, ""));
+    return [answer === "" ? { question } : { question, answer }];
+  });
+  return turns.slice(-MAX_HISTORY_TURNS);
+}
+
+/**
+ * A text as the chat API accepts it in the history: one line without control characters, at most
+ * {@link MAX_HISTORY_TEXT} characters, and not cut through a character that takes two code units, such as an emoji.
+ */
+function clip(text: string): string {
+  const line = text.replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, " ").trim();
+  return line.slice(0, MAX_HISTORY_TEXT).replace(/[\ud800-\udbff]$/, "").trimEnd();
 }
 
 /** Splits an answer paragraph into text segments and zero-based source indices. */

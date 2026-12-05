@@ -101,6 +101,10 @@ function ReplyBody({ message, chatMode, activeSource, projects, openProject, onR
     );
   }
 
+  // A greeting or short small talk: the fixed sentence of its kind in the visible language. It says nothing about the
+  // person and therefore has neither a status tag nor sources.
+  if (message.direct !== null) return <p>{texts.api.direct[message.direct]}</p>;
+
   const open = (index: number) => onOpenSource({ messageId: message.id, index });
   const links = { projects, openProject, onOpenProject };
   if (message.api !== null) {

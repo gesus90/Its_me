@@ -18,23 +18,31 @@ export type ModelResult = { ok: true; text: string; complete: boolean } | { ok: 
 /** Upper limit of the answer length in tokens; three short sentences need far less. */
 export const MAX_ANSWER_TOKENS = 320;
 
+/** Limits of one request that differ from the defaults: a shorter text, or the time another request left. */
+export interface ModelLimits {
+  /** Upper limit of the text in tokens instead of {@link MAX_ANSWER_TOKENS}. */
+  maxTokens?: number;
+  /** Maximum duration in milliseconds instead of the configured one, for the rest of a time limit already running. */
+  timeoutMs?: number;
+}
+
 /**
  * Sends the conversation to the OpenAI-compatible endpoint `POST <url>/v1/chat/completions` of the local model
  * service (Ollama, llama-server, vLLM) without streaming and with temperature `0`, so that the same question gives the
  * same answer as far as the service allows. The key, if configured, goes only into the `Authorization` header. The
  * maximum duration covers the connection and the complete answer.
  */
-export async function completeChat(config: AnswerModelConfig, messages: ModelMessage[]): Promise<ModelResult> {
+export async function completeChat(config: AnswerModelConfig, messages: ModelMessage[], limits: ModelLimits = {}): Promise<ModelResult> {
   const headers: Record<string, string> = { "content-type": "application/json", accept: "application/json" };
   if (config.apiKey !== null) headers.authorization = `Bearer ${config.apiKey}`;
-  const signal = AbortSignal.timeout(config.timeoutMs);
+  const signal = AbortSignal.timeout(limits.timeoutMs ?? config.timeoutMs);
 
   let response: Response;
   try {
     response = await fetch(`${config.url}/v1/chat/completions`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ model: config.model, messages, temperature: 0, max_tokens: MAX_ANSWER_TOKENS, stream: false }),
+      body: JSON.stringify({ model: config.model, messages, temperature: 0, max_tokens: limits.maxTokens ?? MAX_ANSWER_TOKENS, stream: false }),
       redirect: "error",
       signal,
     });

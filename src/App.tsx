@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { applyApiReply, isPendingReply, resolveReply, type ChatMessage, type DemoMode } from "./chat";
+import { applyApiReply, chatHistory, isPendingReply, resolveReply, type ChatMessage, type DemoMode } from "./chat";
 import { askChat, type ChatMode } from "./chatApi";
 import { Backdrop } from "./components/Backdrop";
 import { panelSources } from "./components/AssistantReply";
@@ -127,15 +127,16 @@ export function App({ demoMode: requestedMode, language: initial, startName, por
 
   useEffect(() => {
     // Exactly one request per pending question. A new attempt or leaving the page aborts it, and a late reply of an
-    // aborted request changes nothing.
+    // aborted request changes nothing. The question takes the earlier exchanges of this tab along, so that a
+    // follow-up can be understood; they come from the messages in memory and are stored nowhere.
     if (pending === undefined || chatMode !== "api") return;
     const controller = new AbortController();
-    void requestAnswer(pending.question, pending.language, controller.signal).then((reply) => {
+    void requestAnswer(pending.question, pending.language, chatHistory(messages, pending.id), controller.signal).then((reply) => {
       if (controller.signal.aborted) return;
       setMessages((current) => current.map((message) => (message.id === pending.id ? applyApiReply(pending, reply) : message)));
     });
     return () => controller.abort();
-  }, [pending, chatMode, requestAnswer]);
+  }, [pending, messages, chatMode, requestAnswer]);
 
   useEffect(() => {
     // In the "laden" state the request stays open so the loading view can be inspected at leisure.
@@ -173,7 +174,7 @@ export function App({ demoMode: requestedMode, language: initial, startName, por
     setMessages((current) => [
       ...current,
       { id: `frage-${id}`, role: "user", text },
-      { id: `antwort-${id}`, role: "assistant", question: text, status: "loading", attempt: 1, answerId: null, language, api: null },
+      { id: `antwort-${id}`, role: "assistant", question: text, status: "loading", attempt: 1, answerId: null, language, api: null, direct: null },
     ]);
     setView("chat");
     setOpenSource(null);

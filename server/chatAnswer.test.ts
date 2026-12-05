@@ -1,17 +1,26 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { answerQuestion, checkModelAnswer, MAX_ANSWER_LENGTH, NO_EVIDENCE, SYSTEM_PROMPT, userPrompt } from "./chatAnswer";
-import { CAREFUL, chatScenario, fakeModel, FAQ, JOB, PROFILE, readPrompt, SCHOOL, SECRET, SKILL, type ChatScenario, type FakeModel, type ModelBehaviour } from "./chatFakes.test";
+import { answering, answerRequests, CAREFUL, chatScenario, fakeModel, FAQ, JOB, PROFILE, readPrompt, readRouting, RECORDS, routing, SCHOOL, SECRET, SKILL, type ChatScenario, type FakeModel, type ModelBehaviour } from "./chatFakes.test";
+import { MAX_ANSWER_TOKENS } from "./chatModel";
+import { MAX_ROUTE_TOKENS, ROUTING_PROMPT } from "./chatRouting";
 
 // Answers from the approved evidence with the simulated services and the fictional CV file from chatFakes.test.ts.
-// The simulated model "CAREFUL" behaves like a good local model; other behaviours imitate the weaknesses found in the
-// model trial: invented years, wrong citations, the wrong language and cut-off answers.
+// The simulated model "CAREFUL" behaves like a good local model, for the routing decision and for the answer; other
+// behaviours imitate the weaknesses found in the model trials: invented years, wrong citations, the wrong language,
+// cut-off answers and unusable routing decisions.
 const SCHOOL_DE = "Wann hast du dein Abitur an der Musterschule gemacht?";
 const SCHOOL_EN = "When did you finish school with the Abitur?";
+// The conversation of the acceptance: a greeting, a question about the person in the third person and a follow-up
+// that can only be understood together with the question before it.
+const GREETING = "Hi";
+const SCHOOL_END = "Wann hat er die Schule beendet?";
+const DEGREE = "Welchen Abschluss hat er gemacht?";
+const SCHOOL_TURN = { question: SCHOOL_END, answer: "Mein Abitur habe ich 2013 an der Musterschule gemacht." };
 const started: (ChatScenario | FakeModel)[] = [];
 
-async function setup(behaviour: ModelBehaviour | null = CAREFUL, extra: Record<string, string> = {}) {
+async function setup(behaviour: ModelBehaviour | null = CAREFUL, extra: Record<string, string> = {}, records: object[] = RECORDS) {
   const model = behaviour === null ? null : fakeModel(behaviour);
-  const scenario = await chatScenario(model === null ? extra : { CHAT_MODEL_URL: model.url, CHAT_MODEL_ID: "fiktives-modell", ...extra });
+  const scenario = await chatScenario(model === null ? extra : { CHAT_MODEL_URL: model.url, CHAT_MODEL_ID: "fiktives-modell", ...extra }, records);
   started.push(scenario);
   if (model !== null) started.push(model);
   return { scenario, model, config: scenario.config };
@@ -35,9 +44,13 @@ describe("Belegte Antworten", () => {
         sources: [expect.objectContaining({ type: "station", title: "Abitur", period: { from: "2004-08", to: "2013-06" } })],
       },
     });
-    // The model received the rules, the evidence and the answer language; nothing that is not approved for the chat.
-    const request = model?.requests[0];
-    expect(request?.body.messages[0]).toEqual({ role: "system", content: SYSTEM_PROMPT });
+    // The model first decided the route, then received the rules, the evidence and the answer language; nothing that
+    // is not approved for the chat.
+    expect(model?.requests.map((request) => [request.body.messages[0].content, request.body.max_tokens])).toEqual([
+      [ROUTING_PROMPT, MAX_ROUTE_TOKENS],
+      [SYSTEM_PROMPT, MAX_ANSWER_TOKENS],
+    ]);
+    const request = model?.requests[1];
     expect(request && readPrompt(request)).toMatchObject({ question: SCHOOL_DE, language: "German" });
     expect(JSON.stringify(model?.requests)).not.toMatch(SECRET);
   });
@@ -46,10 +59,10 @@ describe("Belegte Antworten", () => {
     const { config, model } = await setup();
     const outcome = await answerQuestion(config, SCHOOL_EN, "en");
     expect(outcome.ok && outcome.reply).toMatchObject({ status: "answer", origin: "model", language: "en", paragraphs: ["I finished school with the Abitur in 2013 [1]."], sources: [{ title: "Abitur" }] });
-    expect(model?.requests[0] && readPrompt(model.requests[0]).language).toBe("English");
+    expect(model && readPrompt(answerRequests(model)[0]).language).toBe("English");
   });
 
-  test("eine eindeutige FAQ-Frage in der Sprache der Quellen kommt direkt aus dem Beleg, ohne das Modell", async () => {
+  test("eine eindeutige FAQ-Frage in der Sprache der Quellen kommt direkt aus dem Beleg, ohne dass das Modell sie formuliert", async () => {
     const { config, model } = await setup();
     const outcome = await answerQuestion(config, "Arbeitest du remote?", "de");
     expect(outcome.ok && outcome.reply).toEqual({
@@ -59,7 +72,21 @@ describe("Belegte Antworten", () => {
       paragraphs: ["Fiktiv: ja, an bis zu drei Tagen pro Woche. [1]"],
       sources: [expect.objectContaining({ type: "faq", title: "Arbeitest du remote?", excerpt: "Fiktiv: ja, an bis zu drei Tagen pro Woche." })],
     });
-    expect(model?.requests).toEqual([]);
+    expect(model?.requests).toHaveLength(1);
+    expect(model && answerRequests(model)).toEqual([]);
+  });
+
+  test("eine FAQ-Antwort kommt nur direkt, wenn ihr Eintrag klar vor dem nächsten Treffer liegt", async () => {
+    const abroad = { type: "faq", id: "faq-ausland", question: "Arbeitest du remote im Ausland?", answer: "Fiktiv: nein, nur im Inland.", publish: { chat: true } };
+    const { config, model } = await setup(CAREFUL, {}, [...RECORDS, abroad]);
+    // Both entries match the short question almost equally well: neither is quoted, the model gets both as evidence.
+    const close = await answerQuestion(config, "Arbeitest du remote?", "de");
+    expect(close).toEqual({ ok: true, reply: { status: "no-source", language: "de" } });
+    expect(model && readPrompt(answerRequests(model)[0]).evidence).toEqual(["Frage: Arbeitest du remote im Ausland?", "Frage: Arbeitest du remote?"]);
+    // The longer question names one entry clearly; it is quoted directly, although the other one is a hit as well.
+    const clear = await answerQuestion(config, "Arbeitest du remote im Ausland?", "de");
+    expect(clear.ok && clear.reply).toMatchObject({ status: "answer", origin: "faq", paragraphs: ["Fiktiv: nein, nur im Inland. [1]"], sources: [{ title: "Arbeitest du remote im Ausland?" }] });
+    expect(model && answerRequests(model)).toHaveLength(1);
   });
 
   test("in der anderen Sprache formuliert das Modell auch eine FAQ-Antwort; ohne Modell kommt sie direkt aus dem Beleg", async () => {
@@ -67,10 +94,10 @@ describe("Belegte Antworten", () => {
       const { evidence } = readPrompt(request);
       return evidence[0].startsWith("Frage: Arbeitest du remote?") ? "Yes, I work remotely up to three days a week [1]." : NO_EVIDENCE;
     };
-    const { config, model } = await setup(translated);
+    const { config, model } = await setup(answering(translated));
     const outcome = await answerQuestion(config, "Arbeitest du remote?", "en");
     expect(outcome.ok && outcome.reply).toMatchObject({ status: "answer", origin: "model", paragraphs: ["Yes, I work remotely up to three days a week [1]."], sources: [{ type: "faq" }] });
-    expect(model?.requests).toHaveLength(1);
+    expect(model && answerRequests(model)).toHaveLength(1);
 
     const without = await setup(null);
     const direct = await answerQuestion(without.config, "Arbeitest du remote?", "en");
@@ -90,7 +117,7 @@ describe("Belegte Antworten", () => {
       const job = evidence.findIndex((line) => line.startsWith("Station: Projektleitung")) + 1;
       return `Nach dem Abitur 2013 [${school}] arbeite ich seit 2019 in der Projektleitung [${job}].\n\nDort leite ich Softwareprojekte [${job}].`;
     };
-    const { config } = await setup(both, { CHAT_MIN_SCORE: "0.05" });
+    const { config } = await setup(answering(both), { CHAT_MIN_SCORE: "0.05" });
     const outcome = await answerQuestion(config, "Abitur Musterschule und Projektleitung Musterwerk", "de");
     expect(outcome.ok && outcome.reply.status === "answer" && [outcome.reply.paragraphs, outcome.reply.sources.map((source) => source.title)]).toEqual([
       ["Nach dem Abitur 2013 [1] arbeite ich seit 2019 in der Projektleitung [2].", "Dort leite ich Softwareprojekte [2]."],
@@ -100,7 +127,7 @@ describe("Belegte Antworten", () => {
 });
 
 describe("Keine unbelegte Antwort", () => {
-  test("ohne passenden Beleg gibt es keine Antwort, und das Modell wird nicht gefragt", async () => {
+  test("ohne passenden Beleg gibt es keine Antwort, und das Modell formuliert nichts", async () => {
     const { config, model } = await setup();
     for (const [question, language] of [
       ["Was ist dein Lieblingsessen?", "de"],
@@ -109,7 +136,8 @@ describe("Keine unbelegte Antwort", () => {
     ] as const) {
       expect(await answerQuestion(config, question, language)).toEqual({ ok: true, reply: { status: "no-source", language } });
     }
-    expect(model?.requests).toEqual([]);
+    expect(model?.requests).toHaveLength(3);
+    expect(model && answerRequests(model)).toEqual([]);
   });
 
   test("eine entzogene Freigabe gilt sofort: die Frage nach dem Schulabschluss hat dann keinen Beleg mehr", async () => {
@@ -122,11 +150,11 @@ describe("Keine unbelegte Antwort", () => {
       const outcome = await answerQuestion(config, question, language);
       expect(outcome.ok && outcome.reply.status).toBe("no-source");
     }
-    expect(model?.requests).toEqual([]);
+    expect(model && answerRequests(model)).toEqual([]);
   });
 
   test("findet das Modell im Beleg keine Antwort, bleibt es bei keiner passenden Quelle", async () => {
-    const { config } = await setup(() => `<think>Die Belege passen nicht.</think>${NO_EVIDENCE}`);
+    const { config } = await setup(answering(() => `<think>Die Belege passen nicht.</think>${NO_EVIDENCE}`));
     expect(await answerQuestion(config, SCHOOL_DE, "de")).toEqual({ ok: true, reply: { status: "no-source", language: "de" } });
   });
 
@@ -137,17 +165,169 @@ describe("Keine unbelegte Antwort", () => {
       () => "Mein Abitur habe ich 2013 gemacht.",
       () => ({ text: "Mein Abitur habe ich 2013 gem", finish: "length" }),
     ] satisfies ModelBehaviour[]) {
-      const { config } = await setup(behaviour);
+      const { config } = await setup(answering(behaviour));
       const outcome = await answerQuestion(config, SCHOOL_DE, "de");
       expect(outcome.ok && outcome.reply).toMatchObject({ status: "sources", reason: "nicht-belegt", language: "de", sources: [{ title: "Abitur" }] });
       expect(JSON.stringify(outcome)).not.toContain("gemacht");
     }
-    const { config } = await setup(() => "Ich habe das Abitur 2013 an der Musterschule gemacht [1].");
+    const { config } = await setup(answering(() => "Ich habe das Abitur 2013 an der Musterschule gemacht [1]."));
     expect(await answerQuestion(config, SCHOOL_EN, "en")).toMatchObject({ ok: true, reply: { status: "sources", reason: "nicht-belegt" } });
   });
 });
 
+describe("Direkte Antworten und Folgefragen", () => {
+  test("eine Begrüßung bekommt eine direkte Antwort, ohne Suche und ohne Modelltext", async () => {
+    const { config, model, scenario } = await setup();
+    const searched = scenario.embedding.inputs.length;
+    for (const [message, language] of [
+      [GREETING, "de"],
+      ["HI", "de"],
+      ["Hello!", "en"],
+    ] as const) {
+      expect(await answerQuestion(config, message, language)).toEqual({ ok: true, reply: { status: "direct", kind: "greeting", language } });
+    }
+    expect(await answerQuestion(config, "Danke!", "de", [SCHOOL_TURN])).toEqual({ ok: true, reply: { status: "direct", kind: "thanks", language: "de" } });
+    // Only the routing decisions reached the model; nothing was embedded or searched.
+    expect(model?.requests).toHaveLength(4);
+    expect(model && answerRequests(model)).toEqual([]);
+    expect(scenario.embedding.inputs).toHaveLength(searched);
+  });
+
+  test("Begrüßung, Frage zur Person und Folgefrage im selben Gespräch: zwei belegte Antworten mit der Station als Quellenkarte", async () => {
+    const { config, model, scenario } = await setup();
+    expect(await answerQuestion(config, GREETING, "de")).toMatchObject({ reply: { status: "direct", kind: "greeting" } });
+
+    const end = await answerQuestion(config, SCHOOL_END, "de");
+    expect(end.ok && end.reply).toMatchObject({ status: "answer", origin: "model", paragraphs: ["Mein Abitur habe ich 2013 an der Musterschule gemacht [1]."], sources: [{ type: "station", title: "Abitur" }] });
+
+    const degree = await answerQuestion(config, DEGREE, "de", [SCHOOL_TURN]);
+    expect(degree.ok && degree.reply).toMatchObject({ status: "answer", origin: "model", language: "de", paragraphs: ["Die Schule habe ich mit dem Abitur abgeschlossen [1]."], sources: [{ type: "station", title: "Abitur", period: { from: "2004-08", to: "2013-06" } }] });
+
+    // The model got the earlier exchange for the decision; search and answer used the standalone question it wrote.
+    const standalone = "Welchen Abschluss hat er gemacht (Wann hat er die Schule beendet)?";
+    expect(readRouting(model?.requests[3] ?? { authorization: null, body: { model: "", messages: [], temperature: 0, max_tokens: 0, stream: false } })).toEqual({ message: DEGREE, history: [SCHOOL_TURN] });
+    expect(scenario.embedding.inputs.at(-1)).toEqual([standalone]);
+    expect(model && readPrompt(answerRequests(model)[1]).question).toBe(standalone);
+    expect(JSON.stringify(model?.requests)).not.toMatch(SECRET);
+  });
+
+  test("ohne den Verlauf hat dieselbe Folgefrage keinen Beleg; jede Anfrage steht für sich", async () => {
+    const { config, model, scenario } = await setup();
+    await answerQuestion(config, SCHOOL_END, "de");
+    await answerQuestion(config, DEGREE, "de", [SCHOOL_TURN]);
+    // The same question again, as a second tab sends it: nothing of the requests before it is left on the server.
+    expect(await answerQuestion(config, DEGREE, "de")).toEqual({ ok: true, reply: { status: "no-source", language: "de" } });
+    expect(scenario.embedding.inputs.at(-1)).toEqual([DEGREE]);
+    expect(model && readRouting(model.requests.at(-1) ?? model.requests[0])).toEqual({ message: DEGREE, history: [] });
+  });
+
+  test("eine unklare Entscheidung führt zur Suche mit der Nachricht, wie sie ist, nie zu einer Aussage ohne Beleg", async () => {
+    for (const decision of ["Hallo! Ich bin Kim und habe zehn Jahre Erfahrung.", "DIRECT: vorstellung", "ROUTE greeting", "", { text: "DIRECT: greeting", finish: "length" }] satisfies ReturnType<ModelBehaviour>[]) {
+      const { config, model } = await setup(routing(() => decision));
+      expect({ decision, outcome: await answerQuestion(config, GREETING, "de") }).toEqual({ decision, outcome: { ok: true, reply: { status: "no-source", language: "de" } } });
+      const school = await answerQuestion(config, SCHOOL_END, "de");
+      expect(school.ok && school.reply).toMatchObject({ status: "answer", origin: "model", sources: [{ title: "Abitur" }] });
+      expect(model && readPrompt(answerRequests(model)[0]).question).toBe(SCHOOL_END);
+    }
+  });
+
+  test("eine direkte Antwort gibt es nur für kurze Nachrichten; eine Frage zur Person wird trotz anderer Entscheidung gesucht", async () => {
+    const { config } = await setup(routing(() => "DIRECT: greeting"));
+    const long = "Guten Tag, ich möchte gern wissen, wann er die Schule beendet hat und wo das war.";
+    const outcome = await answerQuestion(config, long, "de");
+    expect(outcome.ok && outcome.reply).toMatchObject({ status: "answer", sources: [{ title: "Abitur" }] });
+    expect(await answerQuestion(config, GREETING, "de")).toMatchObject({ reply: { status: "direct", kind: "greeting" } });
+  });
+
+  test("eine Suchfrage, die die Worte der Nachricht ersetzt, zählt nicht: gefragt bleibt, was die Nachricht fragt", async () => {
+    const { config, scenario, model } = await setup(routing(() => "SEARCH: Wann hat er die Schule mit dem Abitur beendet?"));
+    const searched = scenario.embedding.inputs.length;
+    const outcome = await answerQuestion(config, DEGREE, "de", [SCHOOL_TURN]);
+    // The rewritten question would have asked for the year again. The message is searched as written and, without a
+    // hit, together with the question before it; the model answers the message itself and knows what it continues.
+    expect(outcome.ok && outcome.reply).toMatchObject({ status: "answer", origin: "model", paragraphs: ["Die Schule habe ich mit dem Abitur abgeschlossen [1]."], sources: [{ title: "Abitur" }] });
+    expect(scenario.embedding.inputs.slice(searched)).toEqual([[DEGREE], [`${SCHOOL_END} ${DEGREE}`]]);
+    expect(model && readPrompt(answerRequests(model)[0])).toMatchObject({ question: DEGREE, previous: SCHOOL_END });
+  });
+
+  test("eine unverändert gelassene Folgefrage wird mit der Frage davor gelesen; eine eigenständige Frage braucht das nicht", async () => {
+    const unchanged = routing((request) => `SEARCH: ${readRouting(request)?.message}`);
+    const { config, scenario, model } = await setup(unchanged);
+    const searched = scenario.embedding.inputs.length;
+    // The follow-up finds its evidence only together with the question before it.
+    const degree = await answerQuestion(config, DEGREE, "de", [{ question: "Hi", answer: null }, SCHOOL_TURN]);
+    expect(degree.ok && degree.reply).toMatchObject({ status: "answer", paragraphs: ["Die Schule habe ich mit dem Abitur abgeschlossen [1]."], sources: [{ title: "Abitur" }] });
+    // A message with evidence of its own is searched once; the model is still told what was asked before it.
+    const school = await answerQuestion(config, SCHOOL_DE, "de", [{ question: "Magst du Fußball?", answer: null }]);
+    expect(school.ok && school.reply).toMatchObject({ status: "answer", paragraphs: ["Mein Abitur habe ich 2013 an der Musterschule gemacht [1]."] });
+    // Neither message nor the question before it has evidence: no answer, and the model formulates nothing.
+    expect(await answerQuestion(config, "Und sonst?", "de", [{ question: "Magst du Fußball?", answer: null }])).toEqual({ ok: true, reply: { status: "no-source", language: "de" } });
+    // A question on another topic after the question about the school: the second search finds the school station, but
+    // the model sees that it does not answer the question, so there is no answer and no card.
+    expect(await answerQuestion(config, "Magst du Fußball?", "de", [SCHOOL_TURN])).toEqual({ ok: true, reply: { status: "no-source", language: "de" } });
+    expect(scenario.embedding.inputs.slice(searched)).toEqual([[DEGREE], [`${SCHOOL_END} ${DEGREE}`], [SCHOOL_DE], ["Und sonst?"], ["Magst du Fußball? Und sonst?"], ["Magst du Fußball?"], [`${SCHOOL_END} Magst du Fußball?`]]);
+    expect(model && answerRequests(model).map((request) => readPrompt(request).previous)).toEqual([SCHOOL_END, "Magst du Fußball?", SCHOOL_END]);
+    expect(model && answerRequests(model)[0].body.messages[1].content).toContain(`\n\nEarlier question of the same conversation (only to understand what the question refers to, not evidence and not to be answered): ${SCHOOL_END}\n\nQuestion: ${DEGREE}\n\n`);
+
+    // With a standalone question of the model, and without earlier exchanges, the request names no earlier question.
+    const careful = await setup();
+    await answerQuestion(careful.config, DEGREE, "de", [SCHOOL_TURN]);
+    await answerQuestion(careful.config, SCHOOL_END, "de");
+    expect(careful.model && answerRequests(careful.model).map((request) => readPrompt(request).previous)).toEqual([null, null]);
+    expect(JSON.stringify(careful.model && answerRequests(careful.model))).not.toContain("Earlier question");
+  });
+
+  test("ohne Antwortmodell gibt es keine Entscheidung: der Verlauf bleibt ungenutzt, eine Begrüßung hat keinen Beleg", async () => {
+    const { config, scenario } = await setup(null);
+    expect(await answerQuestion(config, GREETING, "de")).toEqual({ ok: true, reply: { status: "no-source", language: "de" } });
+    expect(await answerQuestion(config, DEGREE, "de", [SCHOOL_TURN])).toEqual({ ok: true, reply: { status: "no-source", language: "de" } });
+    expect(scenario.embedding.inputs.at(-1)).toEqual([DEGREE]);
+    const school = await answerQuestion(config, SCHOOL_END, "de", [{ question: GREETING, answer: null }]);
+    expect(school.ok && school.reply).toMatchObject({ status: "sources", reason: "kein-modell", sources: [{ title: "Abitur" }] });
+  });
+});
+
 describe("Ausfälle", () => {
+  test("fällt das Modell bei der Entscheidung aus, gibt es einen kontrollierten Fehler statt einer geratenen Route", async () => {
+    const down = await setup();
+    const searched = down.scenario.embedding.inputs.length;
+    down.model?.stop();
+    for (const message of [GREETING, SCHOOL_END]) {
+      expect(await answerQuestion(down.config, message, "de")).toMatchObject({ ok: false, reason: "modell-nicht-verfuegbar", detail: "nicht-erreichbar" });
+    }
+    expect(down.scenario.embedding.inputs).toHaveLength(searched);
+
+    const slow = await setup(
+      async () => {
+        await Bun.sleep(300);
+        return Response.json({ choices: [{ message: { content: "DIRECT: greeting" } }] });
+      },
+      { CHAT_MODEL_TIMEOUT_MS: "50" },
+    );
+    const outcome = await answerQuestion(slow.config, GREETING, "de", [SCHOOL_TURN]);
+    expect(outcome).toMatchObject({ ok: false, reason: "modell-nicht-verfuegbar", detail: "zeitueberschreitung" });
+    expect(JSON.stringify(outcome)).not.toMatch(/Schule|Abitur/);
+  });
+
+  test("das Zeitlimit gilt für Entscheidung und Antwort einer Nachricht zusammen", async () => {
+    // The decision takes 200 ms of the limit. An answer that would take 800 ms more does not fit into 600 ms in total,
+    // although each of the two requests alone would.
+    const paced = (answerMs: number): ModelBehaviour => async (request) => {
+      const decision = readRouting(request) !== null;
+      await Bun.sleep(decision ? 200 : answerMs);
+      const text = await CAREFUL(request);
+      return Response.json({ choices: [{ message: { content: text }, finish_reason: "stop" }] });
+    };
+    const late = await setup(paced(800), { CHAT_MODEL_TIMEOUT_MS: "600" });
+    const started = Date.now();
+    expect(await answerQuestion(late.config, SCHOOL_END, "de")).toMatchObject({ ok: false, reason: "modell-nicht-verfuegbar", detail: "zeitueberschreitung" });
+    expect(Date.now() - started).toBeLessThan(800);
+    expect(late.model?.requests).toHaveLength(2);
+
+    const inTime = await setup(paced(50), { CHAT_MODEL_TIMEOUT_MS: "600" });
+    expect(await answerQuestion(inTime.config, SCHOOL_END, "de")).toMatchObject({ ok: true, reply: { status: "answer" } });
+  });
+
   test("Ausfälle von Embedding-Modell, Suche und Antwortmodell sind kontrollierte Fehler ohne Inhalte", async () => {
     const embedding = await setup();
     embedding.scenario.embedding.stop();
@@ -157,20 +337,21 @@ describe("Ausfälle", () => {
     search.scenario.qdrant.stop();
     expect(await answerQuestion(search.config, SCHOOL_DE, "de")).toMatchObject({ ok: false, reason: "suche-nicht-verfuegbar" });
 
-    const down = await setup();
-    down.model?.stop();
+    // The model decides the route and fails afterwards, when it should formulate the answer.
+    const down = await setup(answering(() => new Response("GEHEIM im Fehlertext", { status: 500 })));
     const outcome = await answerQuestion(down.config, SCHOOL_DE, "de");
-    expect(outcome).toMatchObject({ ok: false, reason: "modell-nicht-verfuegbar", detail: "nicht-erreichbar" });
-    expect(JSON.stringify(outcome)).not.toMatch(/Abitur|Musterschule/);
+    expect(outcome).toMatchObject({ ok: false, reason: "modell-nicht-verfuegbar", detail: "fehlerhafte-antwort" });
+    expect(JSON.stringify(outcome)).not.toMatch(/Abitur|Musterschule|GEHEIM/);
 
     const slow = await setup(
-      async () => {
+      answering(async () => {
         await Bun.sleep(300);
         return Response.json({ choices: [{ message: { content: "zu spät" } }] });
-      },
-      { CHAT_MODEL_TIMEOUT_MS: "50" },
+      }),
+      { CHAT_MODEL_TIMEOUT_MS: "100" },
     );
     expect(await answerQuestion(slow.config, SCHOOL_DE, "de")).toMatchObject({ ok: false, reason: "modell-nicht-verfuegbar", detail: "zeitueberschreitung" });
+    expect(slow.model && answerRequests(slow.model)).toHaveLength(1);
   });
 });
 
@@ -256,5 +437,8 @@ describe("Prüfung der Modellantwort", () => {
     const evidence = [{ entry: { type: "faq", text: "Frage: A?\nAntwort: B." } }, { entry: { type: "skill", text: "Fähigkeit: C" } }] as Parameters<typeof userPrompt>[0];
     expect(userPrompt(evidence, "Wie?", "en")).toBe("Evidence:\n\n[1] (faq)\nFrage: A?\nAntwort: B.\n\n[2] (skill)\nFähigkeit: C\n\nQuestion: Wie?\n\nAnswer language: English");
     expect(userPrompt(evidence, "Wie?", "de")).toEndWith("Answer language: German");
+    expect(userPrompt(evidence, "Und wo?", "en", "Wann?")).toBe(
+      "Evidence:\n\n[1] (faq)\nFrage: A?\nAntwort: B.\n\n[2] (skill)\nFähigkeit: C\n\nEarlier question of the same conversation (only to understand what the question refers to, not evidence and not to be answered): Wann?\n\nQuestion: Und wo?\n\nAnswer language: English",
+    );
   });
 });

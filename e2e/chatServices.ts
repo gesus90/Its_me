@@ -80,21 +80,53 @@ export function qdrantService() {
 /** Question that the simulated model answers with an outage, to show the error state. */
 export const MODEL_OUTAGE = "Modellausfall";
 
+/** Question for which the simulated model takes longer than {@link MODEL_TIME_LIMIT_MS}, to show the time limit. */
+export const MODEL_SLOW = "Zeitlimit";
+
+/** Time limit of the answer model in the build case `chat`: short, so that a test of the limit does not wait long. */
+export const MODEL_TIME_LIMIT_MS = 1500;
+
 /**
- * Answer model with the OpenAI-compatible endpoint `POST /v1/chat/completions`. Like a careful model it answers only
- * questions about the school station, in the requested language and with the number of that evidence; everything else
- * gets the fixed refusal. A question that names {@link MODEL_OUTAGE} gets HTTP 500.
+ * Answer model with the OpenAI-compatible endpoint `POST /v1/chat/completions`, for both requests the chat API sends.
+ * - Routing decision (the request with "New message:"): like a careful model it replies directly to a greeting and to
+ *   thanks and sends everything else to the search; a message that refers to something, such as "er" or "that", after
+ *   earlier exchanges keeps its words and names the last question it continues. A new message that names
+ *   {@link MODEL_OUTAGE} gets HTTP 500, one that names {@link MODEL_SLOW} a decision after the limit.
+ * - Answer from evidence: only about the school station, if the question is about the school or refers back to an
+ *   earlier question about it, in the requested language and with the number of that evidence, the degree if the
+ *   question asks for it and otherwise the year; everything else gets the fixed refusal, also a question on another
+ *   topic that only follows a question about the school.
  */
 export function modelService() {
   return serve(async (request) => {
     const body = (await request.json()) as { messages: { role: string; content: string }[] };
-    const user = body.messages.find((message) => message.role === "user")?.content ?? "";
-    const question = /\nQuestion: (.*)\n/.exec(user)?.[1] ?? "";
-    if (question.includes(MODEL_OUTAGE)) return new Response("Fehler", { status: 500 });
-    const evidence = Array.from(user.matchAll(/^\[(\d+)\] \(\w+\)\n([^\n]*)/gm), (match) => match[2]);
-    const school = evidence.findIndex((line) => line.startsWith("Station: Abitur")) + 1;
-    const english = user.endsWith("Answer language: English");
-    const text = school === 0 || !/abitur|schul|school/i.test(question) ? "NO_EVIDENCE" : english ? `I got my Abitur at the Musterschule in 2013 [${school}].` : `Mein Abitur habe ich 2013 an der Musterschule gemacht [${school}].`;
-    return Response.json({ object: "chat.completion", choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: "stop" }] });
+    // The request of the chat API always ends with its user message, also after the worked examples of the routing.
+    const user = body.messages.at(-1)?.content ?? "";
+    const message = /\n\nNew message: (.*)$/.exec(user)?.[1];
+    if (message?.includes(MODEL_OUTAGE)) return new Response("Fehler", { status: 500 });
+    if (message?.includes(MODEL_SLOW)) await Bun.sleep(MODEL_TIME_LIMIT_MS * 2);
+    return Response.json({ object: "chat.completion", choices: [{ index: 0, message: { role: "assistant", content: message === undefined ? answer(user) : route(user, message) }, finish_reason: "stop" }] });
   });
+}
+
+/** Words with which a message refers to something said before; the simulated model takes such a message as a follow-up. */
+const REFERS = /\b(er|sie|es|das|dort|danach|he|she|it|that|there)\b/i;
+
+function route(user: string, message: string): string {
+  if (/^(hi|hallo|hello|guten (morgen|tag|abend))[\s!.]*$/i.test(message)) return "DIRECT: greeting";
+  if (/^(danke|vielen dank|thanks|thank you)[\s!.]*$/i.test(message)) return "DIRECT: thanks";
+  const last = Array.from(user.matchAll(/^\d+\. Visitor: (.*)$/gm), (match) => match[1]).at(-1);
+  return `SEARCH: ${last === undefined || !REFERS.test(message) ? message : `${message.replace(/\?$/, "")} (${last.replace(/\?$/, "")})?`}`;
+}
+
+function answer(user: string): string {
+  const question = /\nQuestion: (.*)\n/.exec(user)?.[1] ?? "";
+  const evidence = Array.from(user.matchAll(/^\[(\d+)\] \(\w+\)\n([^\n]*)/gm), (match) => match[2]);
+  const school = evidence.findIndex((line) => line.startsWith("Station: Abitur")) + 1;
+  const previous = /\nEarlier question of the same conversation \([^)]*\): (.*)\n/.exec(user)?.[1];
+  const topic = previous !== undefined && REFERS.test(question) ? `${previous} ${question}` : question;
+  if (school === 0 || !/abitur|schul|school/i.test(topic)) return "NO_EVIDENCE";
+  const english = user.endsWith("Answer language: English");
+  if (/abschluss|degree/i.test(question)) return english ? `I finished school with the Abitur [${school}].` : `Die Schule habe ich mit dem Abitur abgeschlossen [${school}].`;
+  return english ? `I got my Abitur at the Musterschule in 2013 [${school}].` : `Mein Abitur habe ich 2013 an der Musterschule gemacht [${school}].`;
 }

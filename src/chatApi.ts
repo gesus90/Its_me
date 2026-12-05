@@ -16,6 +16,28 @@ export const CHAT_API_PATH = "/api/chat";
 /** Longest wait for an answer in the browser; the chat API itself limits the model to a shorter time. */
 export const CHAT_TIMEOUT_MS = 90000;
 
+/**
+ * Kinds of a direct reply: a greeting or short small talk that asks nothing about the person. The chat API names only
+ * the kind; the chat shows its fixed sentence, so there is never a text without a source that says something about the
+ * person.
+ */
+export const DIRECT_KINDS = ["greeting", "thanks", "farewell", "smalltalk"] as const;
+export type DirectKind = (typeof DIRECT_KINDS)[number];
+
+/**
+ * An earlier exchange of this tab that accompanies a question, so that a follow-up such as "And after that?" can be
+ * understood: the question and, if it got one, the answer in words.
+ */
+export interface ChatTurn {
+  question: string;
+  answer?: string;
+}
+
+/** At most this many earlier exchanges accompany a question, the latest ones; the chat API accepts no more. */
+export const MAX_HISTORY_TURNS = 3;
+/** Longest question or answer of an earlier exchange in characters; longer ones are cut. */
+export const MAX_HISTORY_TEXT = 300;
+
 export const SOURCE_TYPES = ["profile", "station", "skill", "project", "faq"] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
@@ -40,8 +62,11 @@ export interface ApiAnswer {
   sources: ApiSource[];
 }
 
-/** Reply of the chat API as the chat needs it: an answer, no matching source, or an error of any kind. */
-export type ApiReply = { status: "answer"; answer: ApiAnswer } | { status: "no-source" } | { status: "error" };
+/**
+ * Reply of the chat API as the chat needs it: an answer from sources, a direct reply of a fixed kind, no matching
+ * source, or an error of any kind.
+ */
+export type ApiReply = { status: "answer"; answer: ApiAnswer } | { status: "direct"; kind: DirectKind } | { status: "no-source" } | { status: "error" };
 
 const MAX_SOURCES = 4;
 const MAX_PARAGRAPHS = 3;
@@ -52,15 +77,16 @@ export function readChatMode(root: Element): ChatMode {
 }
 
 /**
- * Sends a question to the chat API of the same site and reads the reply. Every failure, from a missing network to an
- * unexpected body, ends as `error`, so the chat shows the error state and offers another attempt.
+ * Sends a question with the earlier exchanges of this tab to the chat API of the same site and reads the reply. Every
+ * failure, from a missing network to an unexpected body, ends as `error`, so the chat shows the error state and offers
+ * another attempt.
  */
-export async function askChat(question: string, language: Language, signal: AbortSignal, request: typeof fetch = fetch): Promise<ApiReply> {
+export async function askChat(question: string, language: Language, history: ChatTurn[], signal: AbortSignal, request: typeof fetch = fetch): Promise<ApiReply> {
   try {
     const response = await request(CHAT_API_PATH, {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ question, language }),
+      body: JSON.stringify({ question, language, history }),
       credentials: "same-origin",
       cache: "no-store",
       signal: AbortSignal.any([signal, AbortSignal.timeout(CHAT_TIMEOUT_MS)]),
@@ -76,6 +102,10 @@ export async function askChat(question: string, language: Language, signal: Abor
 export function parseChatReply(body: unknown): ApiReply {
   if (!isRecord(body)) return { status: "error" };
   if (body.status === "no-source") return { status: "no-source" };
+  if (body.status === "direct") {
+    const kind = DIRECT_KINDS.find((entry) => entry === body.kind);
+    return kind === undefined ? { status: "error" } : { status: "direct", kind };
+  }
   const sources = readSources(body.sources);
   if (sources === null) return { status: "error" };
   if (body.status === "sources") return { status: "answer", answer: { origin: "sources", paragraphs: [], sources } };

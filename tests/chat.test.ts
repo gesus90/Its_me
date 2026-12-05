@@ -15,7 +15,7 @@ import { LANGUAGES } from "../src/language";
 import { sampleProfile } from "../src/profile";
 
 function pendingReply(question: string, attempt = 1): AssistantMessage {
-  return { id: "antwort-1", role: "assistant", question, status: "loading", attempt, answerId: null, language: "de", api: null };
+  return { id: "antwort-1", role: "assistant", question, status: "loading", attempt, answerId: null, language: "de", api: null, direct: null };
 }
 
 /** IDs, order and structure of content that has to be identical in every language; only the texts may differ. */
@@ -344,11 +344,15 @@ describe("Auslieferung ohne Tracking und fremde Server", () => {
     expect([...new Set(Array.from(language.matchAll(/localStorage\.?(\w*)/g), (match) => match[1]))].sort()).toEqual(["", "getItem"]);
     expect(language).toContain('storage.setItem(STORAGE_KEY, language)');
     expect(language).toContain('storage.getItem(STORAGE_KEY)');
-    // The chat module sends to the relative address of the chat API only, with the question and the language.
+    // The chat module sends to the relative address of the chat API only, with the question, the language and the
+    // earlier exchanges of the same tab, which exist only in the messages the page holds in memory.
     const chat = await Bun.file(new URL("../src/chatApi.ts", import.meta.url)).text();
     expect(chat).toContain('export const CHAT_API_PATH = "/api/chat";');
     expect(Array.from(chat.matchAll(/\brequest\(([^,]+),/g), (match) => match[1])).toEqual(["CHAT_API_PATH"]);
-    expect(chat).toContain("body: JSON.stringify({ question, language }),");
+    expect(chat).toContain("body: JSON.stringify({ question, language, history }),");
+    const app = await Bun.file(new URL("../src/App.tsx", import.meta.url)).text();
+    expect(app).toContain("chatHistory(messages, pending.id)");
+    expect(app).toContain("const [messages, setMessages] = useState<ChatMessage[]>([]);");
   });
 
   test("Build und Seite hängen weder von einem Backend noch von einem Qdrant-Dienst ab", async () => {

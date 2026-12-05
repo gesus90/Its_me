@@ -10,7 +10,8 @@ import { fakeEmbedding, type FakeEmbedding } from "./ragFakes.test";
 // into a test collection of its own, which the test removes afterwards; the real chat API (`bun server/chat.ts`) runs as
 // a separate process and answers over HTTP. With EMBEDDING_URL (in the "rag-import" container of compose.yaml) the real
 // local embedding model computes the vectors with the default thresholds; without it (in the CI job "integration") a
-// simulated model on 127.0.0.1 stands in. The answer model is always simulated: no CI job runs a language model.
+// simulated model on 127.0.0.1 stands in. The answer model is always simulated, for the routing decision and for the
+// answer: no CI job runs a language model.
 // Without QDRANT_URL the cases are visibly skipped. "GEHEIM" marks content that must never reach a reply or the log.
 const ROOT = resolve(import.meta.dir, "..");
 const configured = readQdrantConfig(process.env);
@@ -65,8 +66,9 @@ async function startChat(extra: Record<string, string> = {}) {
   }
   const url = /API unter (http:\/\/\S+\/api\/chat) bereit/.exec(output)?.[1] ?? "";
   return {
-    ask: async (question: string, language: "de" | "en") => {
-      const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question, language }) });
+    // Without a history the request has only the two fields every earlier client sends.
+    ask: async (question: string, language: "de" | "en", history?: { question: string; answer?: string }[]) => {
+      const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question, language, history }) });
       return { status: response.status, body: (await response.json()) as Record<string, unknown> };
     },
     stop: async () => {
@@ -88,7 +90,7 @@ afterAll(async () => {
 
 describe(`Integration der Chat-API mit Qdrant und ${realModel ? "dem lokalen Embedding-Modell" : "einem simulierten Embedding-Modell"}`, () => {
   withService(
-    "belegte Fragen auf Deutsch und Englisch, FAQ direkt, ohne Beleg, entzogene Freigabe und Ausfälle",
+    "Begrüßung und Folgefrage mit Verlauf, belegte Fragen auf Deutsch und Englisch, FAQ direkt, ohne Beleg, entzogene Freigabe und Ausfälle",
     async () => {
       // The import writes the approved records, including an FAQ entry whose approval is withdrawn afterwards.
       mkdirSync(DATA, { recursive: true });
@@ -98,6 +100,17 @@ describe(`Integration der Chat-API mit Qdrant und ${realModel ? "dem lokalen Emb
       writeFileSync(FILE, jsonl(PROFILE, SCHOOL, JOB, SKILL, FAQ, HIDDEN));
 
       const chat = await startChat();
+      // A conversation as one tab sends it: a greeting, a question about the person and a follow-up with its history.
+      for (const greeting of ["Hi", "HI"]) expect(await chat.ask(greeting, "de")).toEqual({ status: 200, body: { status: "direct", kind: "greeting", language: "de" } });
+      const end = await chat.ask("Wann hat er die Schule beendet?", "de", []);
+      expect(end.body).toMatchObject({ status: "answer", origin: "model", paragraphs: ["Mein Abitur habe ich 2013 an der Musterschule gemacht [1]."], sources: [{ type: "station", title: "Abitur" }] });
+      const turn = { question: "Wann hat er die Schule beendet?", answer: "Mein Abitur habe ich 2013 an der Musterschule gemacht." };
+      const degree = await chat.ask("Welchen Abschluss hat er gemacht?", "de", [turn]);
+      expect(degree.body).toMatchObject({ status: "answer", origin: "model", paragraphs: ["Die Schule habe ich mit dem Abitur abgeschlossen [1]."], sources: [{ type: "station", title: "Abitur", period: { from: "2004-08", to: "2013-06" } }] });
+      // The same follow-up without its history, as another tab sends it: the process has kept nothing of the tab before.
+      expect(await chat.ask("Welchen Abschluss hat er gemacht?", "de", [])).toEqual({ status: 200, body: { status: "no-source", language: "de" } });
+      expect((await chat.ask("Danke!", "de", [turn])).body).toEqual({ status: "direct", kind: "thanks", language: "de" });
+
       const school = await chat.ask("Wann hast du dein Abitur an der Musterschule gemacht?", "de");
       expect(school.status).toBe(200);
       expect(school.body).toMatchObject({ status: "answer", origin: "model", paragraphs: ["Mein Abitur habe ich 2013 an der Musterschule gemacht [1]."], sources: [{ type: "station", title: "Abitur", period: { from: "2004-08", to: "2013-06" } }] });
@@ -122,7 +135,7 @@ describe(`Integration der Chat-API mit Qdrant und ${realModel ? "dem lokalen Emb
       expect(down).toEqual({ status: 503, body: { status: "error", reason: "modell-nicht-verfuegbar" } });
       const log = await chat.stop();
       expect(log).toContain("Chat: Keine Antwort möglich (modell-nicht-verfuegbar, nicht-erreichbar).");
-      expect(log).not.toMatch(/GEHEIM|Abitur|Musterschule|Gehaltswunsch|remote/);
+      expect(log).not.toMatch(/GEHEIM|Abitur|Musterschule|Gehaltswunsch|remote|Schule|Abschluss|Danke/);
       expect(log).not.toContain(String(process.env.QDRANT_API_KEY));
       model = null;
 

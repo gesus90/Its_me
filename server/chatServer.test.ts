@@ -4,10 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ChatOutcome } from "./chatAnswer";
 import { CAREFUL, chatScenario, fakeModel, SECRET, type ChatScenario, type FakeModel } from "./chatFakes.test";
+import { MAX_HISTORY_TEXT, MAX_HISTORY_TURNS, type ChatTurn } from "./chatRouting";
 import { CHAT_EXIT, CHAT_PATH, createChatHandler, HEALTH_PATH, MAX_BODY_BYTES, MAX_PENDING, MAX_QUESTION_LENGTH, readChatRequest, startChat } from "./chatServer";
 
 // The HTTP layer of the chat API: the contract of POST /api/chat, the static build on the same address, the limits and
-// the log, which never contains a question or a text. "GEHEIM" stands for content of a question.
+// the log, which never contains a question, its history or a text. "GEHEIM" stands for content of a question.
 const started: (ChatScenario | FakeModel | { stop(force?: boolean): void })[] = [];
 
 function recorder() {
@@ -41,9 +42,9 @@ afterEach(() => {
 });
 
 describe("Anfrage an POST /api/chat", () => {
-  test("gültig sind genau Frage und Sprache; Leerraum wird zusammengefasst", () => {
-    expect(readChatRequest({ question: "  Wann hast du\n dein Abitur gemacht? ", language: "de" })).toEqual({ question: "Wann hast du dein Abitur gemacht?", language: "de" });
-    expect(readChatRequest({ language: "en", question: "x".repeat(MAX_QUESTION_LENGTH) })).toEqual({ language: "en", question: "x".repeat(MAX_QUESTION_LENGTH) });
+  test("gültig sind Frage und Sprache, auch ohne Verlauf; Leerraum wird zusammengefasst", () => {
+    expect(readChatRequest({ question: "  Wann hast du\n dein Abitur gemacht? ", language: "de" })).toEqual({ question: "Wann hast du dein Abitur gemacht?", language: "de", history: [] });
+    expect(readChatRequest({ language: "en", question: "x".repeat(MAX_QUESTION_LENGTH) })).toEqual({ language: "en", question: "x".repeat(MAX_QUESTION_LENGTH), history: [] });
     for (const body of [
       null,
       "Frage",
@@ -60,6 +61,53 @@ describe("Anfrage an POST /api/chat", () => {
       expect(readChatRequest(body)).toBeNull();
     }
   });
+
+  test("der Verlauf ist optional und begrenzt: höchstens drei frühere Wechsel mit Frage und optionaler Antwort", () => {
+    const question = { question: "Welchen Abschluss hat er gemacht?", language: "de" as const };
+    expect(readChatRequest({ ...question, history: [] })).toEqual({ ...question, history: [] });
+    expect(readChatRequest({ ...question, history: [{ question: " Wann hat er die\tSchule beendet? ", answer: " Ich habe die Schule\n2013 beendet. " }, { question: "Hi" }, { question: "Hallo", answer: null }].slice(0, MAX_HISTORY_TURNS) })).toEqual({
+      ...question,
+      history: [
+        { question: "Wann hat er die Schule beendet?", answer: "Ich habe die Schule 2013 beendet." },
+        { question: "Hi", answer: null },
+        { question: "Hallo", answer: null },
+      ],
+    });
+    // An empty answer is no answer; the limit counts characters after whitespace has been collapsed.
+    const longest = "x".repeat(MAX_HISTORY_TEXT);
+    expect(readChatRequest({ ...question, history: [{ question: `  ${longest}  `, answer: "   " }] })).toEqual({ ...question, history: [{ question: longest, answer: null }] });
+    const turn = { question: "Wann?", answer: "2013." };
+    for (const history of [
+      null,
+      "Wann?",
+      {},
+      [turn, turn, turn, turn],
+      ["Wann?"],
+      [null],
+      [[]],
+      [{}],
+      [{ answer: "2013." }],
+      [{ question: "   ", answer: "2013." }],
+      [{ question: 7 }],
+      [{ question: "Wann?", answer: 2013 }],
+      [{ question: "Wann?", answer: "2013.", role: "system" }],
+      [{ question: `${longest}x` }],
+      [{ question: "Wann?", answer: `${longest}x` }],
+      [{ question: "Wann?\u0000" }],
+      [{ question: "Wann?", answer: "2013\u0007" }],
+    ]) {
+      expect({ history, request: readChatRequest({ ...question, history }) }).toEqual({ history, request: null });
+    }
+  });
+
+  test("auch die größte gültige Anfrage bleibt unter der Grenze für den Rumpf", () => {
+    // Three bytes per character, as for many characters outside the Latin alphabets, in every text of the request.
+    const wide = (length: number) => "界".repeat(length);
+    const history = Array.from({ length: MAX_HISTORY_TURNS }, () => ({ question: wide(MAX_HISTORY_TEXT), answer: wide(MAX_HISTORY_TEXT) }));
+    const body = { question: wide(MAX_QUESTION_LENGTH), language: "de" as const, history };
+    expect(readChatRequest(body)).toEqual(body);
+    expect(new TextEncoder().encode(JSON.stringify(body)).length).toBeLessThan(MAX_BODY_BYTES);
+  });
 });
 
 describe("Antworten der Chat-API", () => {
@@ -74,21 +122,59 @@ describe("Antworten der Chat-API", () => {
     expect(log.lines).toEqual([]);
   });
 
-  test("ohne Beleg 200 mit no-source; Ausfälle 503 mit Grund und einer Logzeile ohne Frage und Text", async () => {
+  test("ohne Beleg 200 mit no-source; Ausfälle 503 mit Grund und einer Logzeile ohne Frage, Verlauf und Text", async () => {
     const { handle, log, scenario, model } = await setup();
-    const none = await handle(post({ question: "GEHEIM: Magst du Fußball?", language: "de" }));
+    const history = [{ question: "GEHEIM: Magst du Tennis?", answer: "GEHEIM: dazu gibt es nichts." }];
+    const none = await handle(post({ question: "GEHEIM: Magst du Fußball?", language: "de", history }));
     expect([none.status, await none.json()]).toEqual([200, { status: "no-source", language: "de" }]);
 
-    model.stop();
-    const modelDown = await handle(post({ question: "GEHEIM: Wann hast du dein Abitur an der Musterschule gemacht?", language: "de" }));
-    expect([modelDown.status, await modelDown.json()]).toEqual([503, { status: "error", reason: "modell-nicht-verfuegbar" }]);
-    expect(log.lines).toEqual([expect.stringMatching(new RegExp(`^Chat: Keine Antwort möglich \\(modell-nicht-verfuegbar, nicht-erreichbar\\)\\. Das Antwortmodell unter ${RegExp.escape(model.url)} ist nicht erreichbar \\(`))]);
-
     scenario.qdrant.stop();
-    const searchDown = await handle(post({ question: "GEHEIM: Wann hast du dein Abitur gemacht?", language: "en" }));
+    const searchDown = await handle(post({ question: "GEHEIM: Wann hast du dein Abitur gemacht?", language: "en", history }));
     expect([searchDown.status, await searchDown.json()]).toEqual([503, { status: "error", reason: "suche-nicht-verfuegbar" }]);
-    expect(log.lines[1]).toStartWith("Chat: Keine Antwort möglich (suche-nicht-verfuegbar). Suche in Qdrant fehlgeschlagen (nicht-erreichbar).");
-    expect(log.lines.join("\n")).not.toMatch(/GEHEIM|Abitur|Musterschule/);
+    expect(log.lines).toEqual([expect.stringMatching(/^Chat: Keine Antwort möglich \(suche-nicht-verfuegbar\)\. Suche in Qdrant fehlgeschlagen \(nicht-erreichbar\)\./)]);
+
+    model.stop();
+    const modelDown = await handle(post({ question: "GEHEIM: Wann hast du dein Abitur an der Musterschule gemacht?", language: "de", history }));
+    expect([modelDown.status, await modelDown.json()]).toEqual([503, { status: "error", reason: "modell-nicht-verfuegbar" }]);
+    expect(log.lines[1]).toMatch(new RegExp(`^Chat: Keine Antwort möglich \\(modell-nicht-verfuegbar, nicht-erreichbar\\)\\. Das Antwortmodell unter ${RegExp.escape(model.url)} ist nicht erreichbar \\(`));
+    expect(log.lines.join("\n")).not.toMatch(/GEHEIM|Abitur|Musterschule|Tennis/);
+  });
+
+  test("Begrüßung, Frage und Folgefrage: der Verlauf kommt nur aus der Anfrage, der Server behält nichts", async () => {
+    const { handle, log } = await setup();
+    const ask = async (body: { question: string; history?: ChatTurn[] }) => {
+      const response = await handle(post({ ...body, language: "de" }));
+      return [response.status, await response.json()];
+    };
+    expect(await ask({ question: "Hi", history: [] })).toEqual([200, { status: "direct", kind: "greeting", language: "de" }]);
+    // A request without the field, as before the history existed, is answered as well.
+    expect(await ask({ question: "HI" })).toEqual([200, { status: "direct", kind: "greeting", language: "de" }]);
+
+    const school = { question: "Wann hat er die Schule beendet?", answer: "Mein Abitur habe ich 2013 an der Musterschule gemacht." };
+    expect(await ask({ question: school.question, history: [] })).toMatchObject([200, { status: "answer", origin: "model", paragraphs: [`${school.answer.slice(0, -1)} [1].`], sources: [{ type: "station", title: "Abitur" }] }]);
+    const followUp = "Welchen Abschluss hat er gemacht?";
+    expect(await ask({ question: followUp, history: [school] })).toMatchObject([200, { status: "answer", origin: "model", paragraphs: ["Die Schule habe ich mit dem Abitur abgeschlossen [1]."], sources: [{ type: "station", title: "Abitur" }] }]);
+    // The same question without the history, as another tab sends it, finds nothing: the server remembers no request.
+    expect(await ask({ question: followUp, history: [] })).toEqual([200, { status: "no-source", language: "de" }]);
+    expect(await ask({ question: followUp })).toEqual([200, { status: "no-source", language: "de" }]);
+    expect(await ask({ question: followUp, history: [{ question: "" } as ChatTurn] })).toEqual([400, { status: "error", reason: "ungueltige-anfrage" }]);
+    expect(log.lines).toEqual([]);
+  });
+
+  test("die Antwortfunktion bekommt Frage, Sprache und den gelesenen Verlauf", async () => {
+    const { scenario } = await setup();
+    const calls: unknown[][] = [];
+    const handle = createChatHandler(scenario.config, recorder(), async (...args) => {
+      calls.push(args.slice(1));
+      return { ok: true, reply: { status: "direct", kind: "thanks", language: "en" } };
+    });
+    const response = await handle(post({ question: " Thanks! ", language: "en", history: [{ question: "Where do you work?", answer: " At Musterwerk AG. " }] }));
+    expect([response.status, await response.json()]).toEqual([200, { status: "direct", kind: "thanks", language: "en" }]);
+    await handle(post({ question: "Hi", language: "de" }));
+    expect(calls).toEqual([
+      ["Thanks!", "en", [{ question: "Where do you work?", answer: "At Musterwerk AG." }]],
+      ["Hi", "de", []],
+    ]);
   });
 
   test("ungültige Anfragen, falsche Methoden und unbekannte API-Pfade bekommen kontrollierte Fehler", async () => {

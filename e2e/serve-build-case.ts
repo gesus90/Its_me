@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BUILD_CASES, CHAT_RECORDS, INTERNAL_NAME, isBuildCase, PROFILE_FIELDS, PROFILE_RECORDS, TIMELINE_DECISIONS, TIMELINE_STATIONS } from "./buildCases";
-import { embeddingService, FAKE_QDRANT_KEY, modelService, qdrantService } from "./chatServices";
+import { embeddingService, FAKE_QDRANT_KEY, MODEL_TIME_LIMIT_MS, modelService, qdrantService } from "./chatServices";
 import { portraitPng } from "./portraitImage";
 
 // Builds the site like `bun run build`, but into a temporary directory outside the working tree, with the CV file, the
@@ -54,7 +54,7 @@ if (chat) {
   const dataDir = join(dir, "daten");
   mkdirSync(dataDir);
   writeFileSync(join(dataDir, "cv.jsonl"), readFileSync(cvFile));
-  chatEnv = { QDRANT_URL: qdrant.url, QDRANT_API_KEY: FAKE_QDRANT_KEY, EMBEDDING_URL: embedding.url, EMBEDDING_MODEL: "fiktives-modell", RAG_DATA_DIR: dataDir, CHAT_MODEL_URL: model.url, CHAT_MODEL_ID: "fiktives-antwortmodell", CHAT_MODEL_API_KEY: "", CHAT_MODEL_TIMEOUT_MS: "", RAG_COLLECTION: "", CHAT_SOURCE_LANGUAGE: "de", CHAT_MIN_SCORE: "0.15", CHAT_FAQ_SCORE: "0.4" };
+  chatEnv = { QDRANT_URL: qdrant.url, QDRANT_API_KEY: FAKE_QDRANT_KEY, EMBEDDING_URL: embedding.url, EMBEDDING_MODEL: "fiktives-modell", RAG_DATA_DIR: dataDir, CHAT_MODEL_URL: model.url, CHAT_MODEL_ID: "fiktives-antwortmodell", CHAT_MODEL_API_KEY: "", CHAT_MODEL_TIMEOUT_MS: String(MODEL_TIME_LIMIT_MS), RAG_COLLECTION: "", CHAT_SOURCE_LANGUAGE: "de", CHAT_MIN_SCORE: "0.15", CHAT_FAQ_SCORE: "0.4" };
   const rag = async (...args: string[]) => {
     const child = Bun.spawn({ cmd: [process.execPath, "server/rag.ts", ...args], env: { ...process.env, ...chatEnv }, stdout: "pipe", stderr: "inherit" });
     const [output, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
