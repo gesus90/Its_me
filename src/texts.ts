@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { ForcedDemoMode } from "./chat";
+import type { ApiAnswer, SourceType } from "./chatApi";
 import { DEFAULT_LANGUAGE, type DocumentText, type Language } from "./language";
 import type { FactId, StationKind } from "./profile";
 
@@ -64,6 +65,34 @@ export interface UiTexts {
   profile: ProfileTexts;
   /** Texts of the journey "Von der Schule bis heute" below the main profile. */
   journey: JourneyTexts;
+  /** Texts of the chat that answers through the chat API from approved sources instead of the demo. */
+  api: ApiTexts;
+}
+
+/**
+ * Texts of the chat with the chat API (`CHAT_MODE=api`). They replace the demo wording of the states, the input field
+ * and the privacy note; an answer itself stays in the language it was asked in.
+ */
+export interface ApiTexts {
+  searching: string;
+  errorText: string;
+  noSourceText: (question: string) => string;
+  /** Second paragraph without a matching source; there are no sample questions with your own data. */
+  rephrase: string;
+  /** Status tag of an answer by its origin. */
+  origin: Record<ApiAnswer["origin"], string>;
+  /** Text of an answer that consists of matching sources only. */
+  sourcesOnly: string;
+  /** Label on the source cards of an answer. */
+  approved: string;
+  /** Label in the source panel. */
+  approvedSource: string;
+  /** Category of a source card by the type of its record. */
+  types: Record<SourceType, string>;
+  /** Period of a station on its source card, from months in the format `YYYY-MM`. */
+  period: (from: string, to: string | null) => string;
+  placeholder: string;
+  privacy: string;
 }
 
 /** Texts of the main profile. Questions prepared from here are put into the input field and never sent on their own. */
@@ -220,6 +249,20 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
       stations: "Stationen",
       imageAlt: (name, title) => `Porträt von ${name} in der Station ${title}`,
     },
+    api: {
+      searching: "Durchsuche die freigegebenen Quellen …",
+      errorText: "Die Antwort konnte gerade nicht erstellt werden. Der Chatverlauf wird nicht gespeichert.",
+      noSourceText: (question) => `Zu „${question}“ gibt es in den freigegebenen Quellen keine passende Quelle. Ohne Quelle gibt es keine Antwort.`,
+      rephrase: "Frag zum Beispiel nach Ausbildung, Stationen, Projekten oder Fähigkeiten.",
+      origin: { faq: "Antwort aus den FAQ", model: "Antwort aus freigegebenen Quellen", sources: "Passende Quellen" },
+      sourcesOnly: "Eine geprüfte Antwort in Worten gibt es dazu nicht. Diese freigegebenen Quellen kommen deiner Frage am nächsten:",
+      approved: "Freigegeben",
+      approvedSource: "Freigegebene Quelle",
+      types: { profile: "Profil", station: "Station", skill: "Fähigkeit", project: "Projekt", faq: "FAQ" },
+      period: (from, to) => (to === null ? `seit ${from}` : `${from} – ${to}`),
+      placeholder: "Stell eine Frage …",
+      privacy: "Kein Tracking. Fragen gehen nur an diese Website und werden nicht gespeichert.",
+    },
   },
   en: {
     document: (name) =>
@@ -304,6 +347,20 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
       dot: (number, count, title) => `Station ${number} of ${count}: ${title}`,
       stations: "Stations",
       imageAlt: (name, title) => `Portrait of ${name} at the station ${title}`,
+    },
+    api: {
+      searching: "Searching the approved sources …",
+      errorText: "The answer could not be created right now. The chat history is not saved.",
+      noSourceText: (question) => `There is no matching source for “${question}” in the approved sources. Without a source, there is no answer.`,
+      rephrase: "Ask, for example, about education, stations, projects or skills.",
+      origin: { faq: "Answer from the FAQ", model: "Answer from approved sources", sources: "Matching sources" },
+      sourcesOnly: "There is no verified answer in words for this. These approved sources come closest to your question:",
+      approved: "Approved",
+      approvedSource: "Approved source",
+      types: { profile: "Profile", station: "Station", skill: "Skill", project: "Project", faq: "FAQ" },
+      period: (from, to) => (to === null ? `since ${from}` : `${from} – ${to}`),
+      placeholder: "Ask a question …",
+      privacy: "No tracking. Questions go to this website only and are not saved.",
     },
   },
 };

@@ -115,11 +115,11 @@ describe("Suche für die Testfrage", () => {
     const target = config(qdrant.url);
     await createCollection(target, "wissen", 2);
     await upsertPoints(target, "wissen", [
-      { id: "a", vector: [1, 0], payload: { text: "GEHEIM", sourceId: "q-1", type: "faq" } },
+      { id: "a", vector: [1, 0], payload: { text: "GEHEIM", sourceId: "q-1", type: "faq", contentHash: "h-a" } },
       { id: "b", vector: [0, 1], payload: { text: "GEHEIM", sourceId: "q-1", type: "station" } },
     ]);
     const hits = await searchIndex(target, "wissen", [0.9, 0.1], 1);
-    expect(hits).toEqual({ ok: true, value: [{ id: "a", score: 0.9, sourceId: "q-1", type: "faq" }] });
+    expect(hits).toEqual({ ok: true, value: [{ id: "a", score: 0.9, sourceId: "q-1", type: "faq", contentHash: "h-a" }] });
     expect(JSON.stringify(hits)).not.toContain("GEHEIM");
   });
 

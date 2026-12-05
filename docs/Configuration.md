@@ -1,6 +1,6 @@
 # Configuration and operation
 
-Documentation of the technical configuration of **Its me** (state: static prototype with prepared Qdrant infrastructure and CV data import in the backend, section 10, a manually started RAG import of approved entries with a local embedding model, section 11, an image tool that creates AI images for the stations of the journey, which the person approves one by one, section 12, and a release tool that builds production releases from a separate data store and binds them to code and data, section 13).
+Documentation of the technical configuration of **Its me** (state: static prototype with prepared Qdrant infrastructure and CV data import in the backend, section 10, a manually started RAG import of approved entries with a local embedding model, section 11, an image tool that creates AI images for the stations of the journey, which the person approves one by one, section 12, a release tool that builds production releases from a separate data store and binds them to code and data, section 13, and a chat API that answers questions from the approved entries with source cards through a local answer model, section 14).
 
 ## 1. Package manager and scripts (`package.json`)
 
@@ -17,7 +17,7 @@ The local README badges under `docs/badges/` show the versions of Bun, React, Ty
 | `coverage` | `bun run test:frontend --coverage && bun scripts/check-coverage.mjs && bun scripts/measure-coverage.mjs` | First creates an LCOV report with Bun and checks that all executable files under `src/` are included and reach full line and function coverage. Then `scripts/measure-coverage.mjs` measures frontend (`src/`) and backend (`server/`) separately on the same commit with statements, branches, functions and lines, including untested files, writes the combined Istanbul report to `coverage/lcov.info` and fails below the thresholds (section 9) |
 | `build` | `bun build ./index.html --outdir=dist --minify --define 'process.env.NODE_ENV="production"' && bun scripts/prerender.mjs` | Creates the minified static build in `dist/`, pre-renders the start page with the name for its title from the backend, if present the portrait from `assets/` and, with `TIMELINE_DIR`, the approved AI images of the journey into `dist/index.html` (section 2) and points the stylesheet at the preloaded font files (section 5). `CV_FILE` in the environment names your own CV file for the name ([CVData.md](./CVData.md), section 4); without it the title shows the marked sample name |
 | `preview` | `bun scripts/serve-dist.mjs` | Serves the build from `dist/` at `http://127.0.0.1:4174`. Only `/` returns a page, assets are served under their file name, other paths return `404`. Optional arguments name another build directory and port |
-| `test:e2e` | `playwright test` | Rebuilds eight builds in temporary directories (the default state of the template, three with fictional CV files, two with a fictional placeholder portrait, one with AI images of the image tool and its preview page), serves them like `preview` and checks the most important user journeys, the start page title in its three cases, the portrait, the profile with its journey and images and the language selection in Chromium on four target sizes (`playwright.config.ts`, tests under `e2e/`, section 9) |
+| `test:e2e` | `playwright test` | Rebuilds nine builds in temporary directories (the default state of the template, three with fictional CV files, two with a fictional placeholder portrait, one with AI images of the image tool and its preview page, one for the chat API), serves them like `preview` (the chat build through the real chat API with simulated services) and checks the most important user journeys, the start page title in its three cases, the portrait, the profile with its journey and images, the chat with the chat API and the language selection in Chromium on four target sizes (`playwright.config.ts`, tests under `e2e/`, section 9) |
 
 Dependencies are installed reproducibly from `bun.lock`:
 
@@ -25,7 +25,7 @@ Dependencies are installed reproducibly from `bun.lock`:
 bun ci
 ```
 
-The backend tests run with `bun run test:backend` (`bun test ./server`) and in the separate backend measurement of `bun run coverage`. There is deliberately no script for Qdrant, Docker, the RAG import, the image tool or the release tool in `package.json` so that the build and the site stay independent of them. Starting and checking the service is described in section 10, the RAG import in section 11, the image tool (`bun server/timeline.ts`, `bun scripts/timeline-preview.mjs`) in section 12, the release tool (`bun server/site.ts`) in section 13.
+The backend tests run with `bun run test:backend` (`bun test ./server`) and in the separate backend measurement of `bun run coverage`. There is deliberately no script for Qdrant, Docker, the RAG import, the image tool, the release tool or the chat API in `package.json` so that the build and the site stay independent of them. Starting and checking the service is described in section 10, the RAG import in section 11, the image tool (`bun server/timeline.ts`, `bun scripts/timeline-preview.mjs`) in section 12, the release tool (`bun server/site.ts`) in section 13, the chat API (`bun server/chat.ts`) in section 14.
 
 ## 2. Static HTML and single-page application
 
@@ -35,7 +35,7 @@ The website is a single-page application with the single page URL `/`. Chat, pro
 - **Name in the title and profile:** Before rendering, `scripts/prerender.mjs` asks the backend module `server/startPage.ts` for the name of the person and the public profile (`loadStartPage`). It reads `CV_FILE` from the server configuration of the build process and returns the approved display name, the fictional sample name without a file of your own, or the neutral title ([CVData.md](./CVData.md), section 4), and from a file of your own only the content approved for the "Profil" view (`publicProfile` in `server/profilePage.ts`, [CVData.md](./CVData.md), section 9); without a file of your own there is no profile and the site shows its sample profile. Only these values reach the HTML; the CV file stays on the build machine and the browser bundle contains no server code. An invalid file of your own stops the build with the error list of the backend. The script prints the case as `Vorrendern: Titel der Startseite: …` and the approved profile fields with the number of strengths and work samples, without values, as `Vorrendern: Profil: …`. An optional argument names another build directory than `dist/`.
 - **Portrait:** Next, the script looks for `portrait.webp` and then `portrait.png` in `assets/` (`PORTRAIT_FILES` in `src/portrait.ts`; an optional second argument names another directory, which the browser E2E tests use). `checkPortrait` reads only the file header and checks type, transparency (alpha channel), the format 3:2 with at most `1 %` deviation and at least `1800 × 1200 px` ([DESIGN.md](../DESIGN.md), section 4, portrait). The script copies the file unchanged to `dist/portrait-<hash>.<type>` with the first eight hex digits of its SHA-256 hash, so a new image gets a new address. Copies from earlier builds are removed first, so an image taken out of `assets/` also disappears from `dist/`. It prints `Vorrendern: Bild der Startseite: …` with file, size and copy, or that there is none; it names the folder only when it is the default `assets/`, so a temporary copy such as that of the release tool never appears with its path. A file that does not meet the requirements stops the build with a German message. Without a file, the HTML stays exactly as without this feature. `assets/` is ignored by Git (section 6) but not by `.vercelignore`, because the portrait is part of the delivered page. The production build of the release tool passes the checked copy of its data store as this directory instead, so a host builds the portrait approved in `published/` (section 13.4).
 - **Images of the journey:** With a CV file of your own and `TIMELINE_DIR` in the build environment, `loadStartPage` also returns the AI images of the image tool approved for the stations of the journey (`approvedJourneyImages` in `server/timelineBuild.ts`, section 12). Each approved file must still match its checksum in the manifest and pass the image checks; otherwise the build stops with a German message. The script copies each image unchanged to `dist/journey-<hash>.png` with the first eight hex digits of its SHA-256 hash and sets its address at the station it was approved for (`journeyImageAddress` in `src/profile.ts`); copies from earlier builds are removed first. It prints `Vorrendern: Bilder der Reise: …` with the number and the file names of the copies, or `keine`. Drafts, discarded variants, reference photos, the preview and the manifest never reach `dist/`. Without `TIMELINE_DIR`, and always without a CV file of your own, the build reads no image folder.
-- **Pre-rendering:** `scripts/prerender.mjs` calls `renderStaticPage` from `src/staticPage.tsx` with the name, the address of the portrait copy (or `null`) and the public profile (or `null`). The function renders the app with `renderToString` from `react-dom/server` once per language. The English markup goes into the mount point of `dist/index.html`, the German markup into an inert `<template data-language="de">` directly after it, followed by the inline script from `languageBootScript` (`src/language.ts`). The document head gets `lang="en"`, title and description of the default language from `src/texts.ts`, both with the name. The root element carries the name in `data-start-name` and `data-display-name`, with a portrait its address in `data-portrait`, and with a file of your own the public profile as JSON in `data-profile`, after it has passed the same reader as in the browser (`parsePublicProfile` in `src/profile.ts`); the image block and the approved profile are then part of the markup in both languages. Profile, projects, experience and contact are therefore text in the delivered HTML, in both languages, and the title already names the person before any script runs. The server part of React does not end up in the browser bundle. `dist/index.html` is about 41 KB instead of 14 KB.
+- **Pre-rendering:** `scripts/prerender.mjs` calls `renderStaticPage` from `src/staticPage.tsx` with the name, the address of the portrait copy (or `null`) and the public profile (or `null`). The function renders the app with `renderToString` from `react-dom/server` once per language. The English markup goes into the mount point of `dist/index.html`, the German markup into an inert `<template data-language="de">` directly after it, followed by the inline script from `languageBootScript` (`src/language.ts`). The document head gets `lang="en"`, title and description of the default language from `src/texts.ts`, both with the name. The root element carries the name in `data-start-name` and `data-display-name`, with a portrait its address in `data-portrait`, with `CHAT_MODE=api` the chat mode in `data-chat`, and with a file of your own the public profile as JSON in `data-profile`, after it has passed the same reader as in the browser (`parsePublicProfile` in `src/profile.ts`); the image block and the approved profile are then part of the markup in both languages. Profile, projects, experience and contact are therefore text in the delivered HTML, in both languages, and the title already names the person before any script runs. The server part of React does not end up in the browser bundle. `dist/index.html` is about 41 KB instead of 14 KB.
 - **Language for the first paint:** The inline script runs while the page is parsed, before the first paint and before the script bundle. It reads the stored manual choice from `localStorage` (key `its-me.language`) and otherwise the region of the most preferred browser locale (DE, AT and CH German, everything else English, [DESIGN.md](../DESIGN.md), section 10.1). For German it replaces the content of the mount point with the German template. It then sets `lang`, title and description and removes the template. It sends nothing and sets no cookie. If a Content Security Policy is introduced later, it needs to allow this inline script, for example by its hash.
 - **Checks in the build:** The script fails if `dist/` contains another HTML document besides `index.html`, and `renderStaticPage` fails if the document does not have exactly one empty mount point.
 - **Fonts in the stylesheet:** Afterwards the script replaces the embedded fonts in the stylesheet with references to the font files in the build (section 5).
@@ -43,7 +43,8 @@ The website is a single-page application with the single page URL `/`. Chat, pro
 - **Navigation:** The navigation only switches React state. It changes neither the path nor the fragment and creates no entries in the browser history. The stylesheet hides views that are not selected with `.view.off`.
 - **Language switch:** Switching the language also only changes React state; `App` then sets `lang`, title and description of the document. The manual choice is written to `localStorage` under `its-me.language`, the only value the site stores in the browser. A test in `tests/chat.test.ts` allows `localStorage` only in `src/language.ts` and rules out cookies, session storage and other browser storage in the application code.
 - **Without JavaScript:** The rule `@media (scripting: none)` in `src/styles.css` shows all views stacked on a normally scrolling page, in English. Navigation, further questions, input field, "Im Chat fragen", the skill selection and the language switch are omitted because they need JavaScript. Design see [DESIGN.md](../DESIGN.md), section 9.
-- **Independent of the backend service:** The build and the site need neither a running backend nor a Qdrant service nor the embedding model. Only Qdrant as an internal service, a connection check, the CV data import and the manually started RAG import in the backend under `server/` are prepared (sections 10 and 11). Of these, the build uses only the import, to read the name for the start page title and the content approved for the profile; the chat answers from demo data in the browser. `bun build` bundles only what `index.html` includes; code under `server/`, the CV data template, the file from `CV_FILE` and local data do not reach `dist/`, except the approved display name and the approved profile content in `dist/index.html`. `tests/cvData.test.ts` builds a copy of the repository with fictional files of your own and searches `dist/`. A test in `tests/chat.test.ts` ensures that the code under `src/` and `scripts/` reads no environment variables, so the only server configuration the build reads is `CV_FILE` and `TIMELINE_DIR`, through `server/startPage.ts`. The same test ensures that `package.json` contains neither a Qdrant package nor a script for Qdrant or Docker. Another test rules out network requests in the application code.
+- **Chat mode:** `CHAT_MODE` in the build environment decides where the chat gets its answers (`readChatMode` in `server/startPage.ts`). Without a value (`demo`) it answers from the fictional demo answers in the browser and sends nothing, as in the template, on the development server and in the protected preview. With `api` the root element carries `data-chat="api"`, the chat sends every question to the chat API of the same site (`POST /api/chat`, section 14) and shows its answers with their source cards; the demo states from `?zustand=` and the demo questions are then omitted, and the input field, the privacy note and the states speak of approved sources instead of the demo. Another value stops the build. The script prints the mode as `Vorrendern: Chat: …`. The release tool always builds with `api` (section 13.4).
+- **Independent of the backend service:** The build and the site need neither a running backend nor a Qdrant service nor the embedding model. Qdrant as an internal service, a connection check, the CV data import, the manually started RAG import and the chat API in the backend under `server/` run separately (sections 10, 11 and 14). Of these, the build uses only the import, to read the name for the start page title and the content approved for the profile; in the demo mode the chat answers from demo data in the browser. `bun build` bundles only what `index.html` includes; code under `server/`, the CV data template, the file from `CV_FILE` and local data do not reach `dist/`, except the approved display name and the approved profile content in `dist/index.html`. `tests/cvData.test.ts` builds a copy of the repository with fictional files of your own and searches `dist/`. A test in `tests/chat.test.ts` ensures that the code under `src/` and `scripts/` reads no environment variables, so the only server configuration the build reads is `CV_FILE` and `TIMELINE_DIR`, through `server/startPage.ts`. The same test ensures that `package.json` contains neither a Qdrant package nor a script for Qdrant or Docker. Another test allows exactly one network request in the application code: the question to the relative address `/api/chat` in `src/chatApi.ts`.
 
 ## 3. Indexing and public page URL
 
@@ -126,7 +127,7 @@ Job `integration` in the container `oven/bun:1.4.5-slim`, at most 10 minutes:
 1. Qdrant `v1.20.3` starts as the service container `qdrant` with a fictional key and without telemetry. The service has no `ports` entry and therefore publishes no port on the runner. Only the job container reaches it in the job network at `http://qdrant:6333`. GitHub Actions waits until the `--health-cmd` check reports the HTTP port.
 2. Check out the repository (`actions/checkout@v4`)
 3. Start the backend (`bun server/main.ts`): without `CV_FILE` it loads the fictional CV data template and then checks the connection. Exit code `0` only with valid data and a reachable service
-4. Run the unit and integration tests of the backend (`bun test ./server`). With `QDRANT_URL` from the job, the cases against the empty instance run as well ([Tests.md](./Tests.md), section 5.1). The CV data import runs with fictional files in temporary directories: a valid file of your own, a missing file with fallback to the template, invalid lines without partial import ([Tests.md](./Tests.md), section 5.2). The RAG import runs through its real entry point against the empty instance, in its own test collection that the test removes afterwards, with fictional source files and a simulated embedding model on `127.0.0.1` in the job container; the job downloads no model ([Tests.md](./Tests.md), section 5.3)
+4. Run the unit and integration tests of the backend (`bun test ./server`). With `QDRANT_URL` from the job, the cases against the empty instance run as well ([Tests.md](./Tests.md), section 5.1). The CV data import runs with fictional files in temporary directories: a valid file of your own, a missing file with fallback to the template, invalid lines without partial import ([Tests.md](./Tests.md), section 5.2). The RAG import runs through its real entry point against the empty instance, in its own test collection that the test removes afterwards, with fictional source files and a simulated embedding model on `127.0.0.1` in the job container; the job downloads no model ([Tests.md](./Tests.md), section 5.3). The chat API runs through its real entry point against records imported the same way, with a simulated embedding and answer model ([Tests.md](./Tests.md), section 5.6)
 
 The job needs no package installation because the backend uses only Bun's built-in APIs. The images of job and service match `compose.yaml`; `tests/infrastructure.test.ts` compares both. When Bun or Qdrant is updated, `package.json`, `compose.yaml`, `ci.yml` and the matching README badge have to be raised together.
 
@@ -163,9 +164,11 @@ Test levels, commands, thresholds, actual values, measurement limits, justified 
 | `scripts/coverage-config.mjs` | Measured areas frontend (`src/`, tests in `tests/`) and backend (`server/`, tests as `*.test.*` under `server/`), thresholds per metric, justified exceptions |
 | `scripts/measure-coverage.mjs` | Measures both areas in the same run on the same commit, adds untested files with empty counters, reports an area without measurable files as "kein Anwendungscode" (no application code), writes `coverage/<area>/`, the combined report `coverage/lcov.info` and `coverage/summary.json`, and checks the thresholds. `tests/coverage.test.ts` checks the script on sample projects |
 | `scripts/coverage-preload.mjs` | Loaded via `bun test --preload`; instruments the source files of the measured area with Istanbul. It receives the area and the output file via `coverage/preload-target.json`, not via environment variables |
-| `playwright.config.ts` | Browser E2E: four projects for the target sizes, Chromium, locale `de-DE` (the German page) as the default, dark mode, trace on failure. Eight web servers, one per build from `e2e/buildCases.ts`, each started with `bun e2e/serve-build-case.ts <case>`: `example` at port `4174` (base address, default state of the template), `approved` and `neutral` at `4175` and `4176`, `portrait` and `portrait-example` at `4177` and `4178`, `profile` with approved and unapproved profile content at `4179`, `timeline` with approved AI images at `4180` and `timeline-preview` with the preview page of the image tool at `4181`. `e2e/language.spec.ts` sets other locales per test |
-| `e2e/fixtures.ts` | Isolation per test (requests only to the local build, no console errors) and shared helpers, including the measurement of the line break before the name in the title |
-| `e2e/buildCases.ts`, `e2e/serve-build-case.ts` | The eight builds for the browser tests. The script writes the fictional CV file and the placeholder portrait of its case into a temporary directory outside the working tree; for the timeline cases it runs the real image tool there with a fictional reference photo, the consent to the planned run, the local placeholder and the decisions per station, and for `timeline-preview` the preview script. It builds with the build command from `package.json` into the directory, passing `CV_FILE` and `TIMELINE_DIR` (empty without them) and the portrait directory explicitly, so neither a local `.env` nor the local `assets/` affect the tests. It serves the build (or the preview) with `scripts/serve-dist.mjs` and removes the directory when Playwright ends it with `SIGTERM` |
+| `playwright.config.ts` | Browser E2E: four projects for the target sizes, Chromium, locale `de-DE` (the German page) as the default, dark mode, trace on failure. Nine web servers, one per build from `e2e/buildCases.ts`, each started with `bun e2e/serve-build-case.ts <case>`: `example` at port `4174` (base address, default state of the template), `approved` and `neutral` at `4175` and `4176`, `portrait` and `portrait-example` at `4177` and `4178`, `profile` with approved and unapproved profile content at `4179`, `timeline` with approved AI images at `4180`, `timeline-preview` with the preview page of the image tool at `4181` and `chat` with the chat API at `4183` (`4182` stays free for the preview of the release tool, section 13.3). `e2e/language.spec.ts` sets other locales per test |
+| `e2e/fixtures.ts` | Isolation per test (requests only to the local build, no console errors except those a test names in `allowedConsoleErrors`, such as the status `503` of the chat API during a simulated outage) and shared helpers, including the measurement of the line break before the name in the title |
+| `e2e/buildCases.ts`, `e2e/serve-build-case.ts` | The nine builds for the browser tests. The script writes the fictional CV file and the placeholder portrait of its case into a temporary directory outside the working tree; for the timeline cases it runs the real image tool there with a fictional reference photo, the consent to the planned run, the local placeholder and the decisions per station, and for `timeline-preview` the preview script. It builds with the build command from `package.json` into the directory, passing `CV_FILE` and `TIMELINE_DIR` (empty without them) and the portrait directory explicitly, so neither a local `.env` nor the local `assets/` affect the tests. For the chat case it starts the simulated services from `e2e/chatServices.ts`, runs the real import (preview and apply) into the simulated Qdrant, withdraws one approval in the file afterwards and builds with `CHAT_MODE=api`. It serves the build (or the preview) with `scripts/serve-dist.mjs`, the chat case with the real chat API (`server/chat.ts` with `CHAT_STATIC_DIR`), and removes the directory when Playwright ends it with `SIGTERM` |
+| `e2e/chatServices.ts` | Simulated embedding model, Qdrant and answer model on `127.0.0.1` for the chat case, with the interfaces of the real services |
+| `e2e/chat.spec.ts` | Browser E2E for the chat with the chat API ([Tests.md](./Tests.md), section 4.5) |
 | `e2e/portraitImage.ts` | Generates the fictional placeholder portrait as a PNG: a coloured silhouette in 3:2 with `1800 × 1200 px`, transparent background and hands at known positions |
 | `e2e/start-name.spec.ts` | Browser E2E for the start page title with an approved name and without one ([Tests.md](./Tests.md), section 4) |
 | `e2e/portrait.spec.ts` | Browser E2E for the portrait between subtitle and input field ([Tests.md](./Tests.md), section 4.2) |
@@ -175,13 +178,14 @@ Test levels, commands, thresholds, actual values, measurement limits, justified 
 | `tests/infrastructure.test.ts` | Checks `compose.yaml` including the services of the RAG import, the CI job `integration`, `.gitignore`, `.vercelignore` and `.env.example` |
 | `tests/ragImport.test.ts` | Checks the OpenCode project skill against the documented commands and runs the model download with fictional files from `127.0.0.1` |
 | `tests/timeline.test.ts`, `tests/timelinePreview.test.tsx` | Check the OpenCode project skill of the image tool against the documented commands, run the tool, its preview and the build with fictional stations and a fictional reference photo, and check the preview page |
+| `server/chat*.test.ts`, `server/chat.integration.test.ts`, `tests/chatApi.test.tsx` | The chat API with simulated Qdrant, embedding and answer models and fictional records run through the real import (`server/chatFakes.test.ts`), its integration with a real Qdrant, and the site's side of the chat in Happy DOM ([Tests.md](./Tests.md), sections 4.5 and 5.6) |
 | `server/site*.test.ts`, `tests/site.test.ts` | The release tool: configuration, data store, data revision, checks, releases, lock, backup and restore with fictional data stores and a fake build in `server/` ([Tests.md](./Tests.md), section 5.5); the whole sequence with the real build and two code states from `git archive` in `tests/site.test.ts` |
 | `tests/cvData.test.ts` | Checks the CV data template, its sample name on the site, the documentation of the fields and that files of your own reach neither Git nor `dist/` |
 | `tests/template.test.ts` | Checks the template name, the README for setting up your own clone, the local README badges against the configured versions and that tracked files contain no former project name, fixed repository owner or machine path |
 
 ## 10. Backend and Qdrant (`compose.yaml`, `server/`)
 
-First step towards answers from approved sources: Qdrant runs as an internal service, and the backend connects via its configuration and checks reachability. Before that, it loads and validates the CV data from a JSONL file of your own or from the fictional template ([CVData.md](./CVData.md)). The backend start itself creates nothing in Qdrant. Only the RAG import, started by hand with a preview and an approved plan, writes approved entries with local embeddings into a collection (section 11); on a fresh installation the knowledge base stays empty. There is no connection to an answer model and no HTTP server for the chat. The only public value the backend derives from the CV data is the name for the start page title, which the build writes into the delivered HTML (section 2). The chat is unaffected.
+First step towards answers from approved sources: Qdrant runs as an internal service, and the backend connects via its configuration and checks reachability. Before that, it loads and validates the CV data from a JSONL file of your own or from the fictional template ([CVData.md](./CVData.md)). The backend start itself creates nothing in Qdrant. Only the RAG import, started by hand with a preview and an approved plan, writes approved entries with local embeddings into a collection (section 11); on a fresh installation the knowledge base stays empty. The chat API, a separate service, reads these entries and answers questions of the site through a local answer model (section 14). The only values the build derives from the CV data are the name for the start page title and the approved profile, which it writes into the delivered HTML (section 2).
 
 ### 10.1 Structure
 
@@ -200,6 +204,7 @@ First step towards answers from approved sources: Qdrant runs as an internal ser
 | `server/rag*.ts`, `server/embedding.ts` | RAG import, section 11.1 |
 | `server/timeline*.ts`, `server/png.ts` | Image tool for the journey, section 12.1 |
 | `server/site*.ts` | Release tool with the production data store, section 13.1 |
+| `server/chat*.ts` | Chat API, section 14.2 |
 
 ### 10.2 Backend configuration
 
@@ -217,9 +222,9 @@ Address, key and the path of the CV file exist only in the server configuration.
 
 ### 10.3 Access for the backend only
 
-- **No published port:** No service in `compose.yaml` has a `ports` entry. Qdrant opens `6333` only in the network `qdrant-intern` (`expose`); `docker port` reports nothing.
+- **No published port of Qdrant:** Qdrant opens `6333` only in the network `qdrant-intern` (`expose`); `docker port` reports nothing. The only `ports` entry in `compose.yaml` is that of the chat API, and only on `127.0.0.1` of the host (section 14.10).
 - **Internal, isolated network:** `qdrant-intern` is `internal: true`, so there is no route to the outside. With `com.docker.network.bridge.gateway_mode_ipv4` and `…_ipv6` set to `isolated`, the bridge additionally has no address on the host. This way even processes on the host cannot reach Qdrant via the container address. This requires Docker Engine 28 or later.
-- **Only the backend in the network:** Besides `qdrant`, only `backend` and the import `rag-import` are attached to `qdrant-intern`. Containers outside the network cannot resolve the name `qdrant`. The embedding model has its own internal, isolated network `embedding-intern`, which it shares only with `rag-import` (section 11.6).
+- **Only the backend in the network:** Besides `qdrant`, only `backend`, the import `rag-import` and the chat API `chat` are attached to `qdrant-intern`. Containers outside the network cannot resolve the name `qdrant`. The embedding model has its own internal, isolated network `embedding-intern`, which it shares only with `rag-import` and `chat` (section 11.6), and the answer model the network `model-intern`, which it shares only with `chat` (section 14.10).
 - **Key:** Qdrant requires the key from `.env` for all data endpoints. Without a valid key, `/collections` answers with `401`. Qdrant returns `/`, `/healthz`, `/livez` and `/readyz` without a key. They contain no content.
 - **Only its own code and its own file:** The backend container sees only `./server` and the directory from `CV_DIR` (without a value `./server/examples`), both read-only, not the rest of the working copy and not `data/`. The import container sees only `./server` and the data directory of the import, both read-only. All containers run with `no-new-privileges`.
 - **No telemetry:** `QDRANT__TELEMETRY_DISABLED=true`. In the internal network there would be no route to the outside anyway.
@@ -236,6 +241,7 @@ The repository contains only infrastructure code, configuration templates and do
 | Source files of the RAG import | data directory outside the working tree, `RAG_DATA_DIR` (default `~/.local/share/its-me/data`), section 11.2 | Not in the working tree; `bun server/rag.ts init` refuses a directory inside it. Mounted read-only into the import only |
 | Embeddings and texts of approved entries | only in the Qdrant data store (collection `its-me-knowledge`) | as the Qdrant data store; no embedding files are written anywhere else |
 | Local embedding model (public model files) | Docker volume `its-me_embedding-models` | Lives in Docker's data directory, outside the Git working tree |
+| Local answer model (public model files) | folder outside the working tree, `LLAMA_MODEL_DIR` (default `~/.local/share/its-me/models`), or a Docker volume of the model service, section 14.4 | Not in the working tree; mounted read-only into the model service |
 | Other real source files | `data/` in the repository or a location outside the working tree | `/data/` and `*.jsonl` in `.gitignore` and `.vercelignore` |
 | Future index and embedding files | `data/` or a location outside the working tree | `/data/`, `embeddings/`, `*.npy` and `*.faiss` in `.gitignore` and `.vercelignore` |
 | Exports and copied snapshots | `data/` | `/data/` and `*.snapshot` in `.gitignore` and `.vercelignore` |
@@ -308,7 +314,7 @@ The integration also runs in CI in the job `integration` with a fresh, empty ins
 
 ## 11. RAG import (`server/rag.ts`, OpenCode skill)
 
-Approved entries from your own source files reach Qdrant only through this import. It runs on the server, reads the source files itself, computes the embeddings with a local model and writes only after a preview has been approved. Placing files in the data directory starts nothing. Answers in the public chat are not connected yet; the chat still answers from demo data in the browser.
+Approved entries from your own source files reach Qdrant only through this import. It runs on the server, reads the source files itself, computes the embeddings with a local model and writes only after a preview has been approved. Placing files in the data directory starts nothing. The chat API searches these entries with the same model and uses a hit only while its record is still approved in the source files (section 14).
 
 ### 11.1 Structure
 
@@ -328,7 +334,7 @@ Services in `compose.yaml`:
 
 | Service | Profile | Networks | Sees | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `embedding` | `rag` | `embedding-intern` | the volume `embedding-models`, read-only | Text Embeddings Inference `cpu-1.8` with `BAAI/bge-m3` (multilingual, 1024 dimensions) from `/models/bge-m3`. A local path instead of a model name and `HF_HUB_OFFLINE=1`, so it downloads nothing. At most 2048 tokens per batch keep the memory need moderate; longer texts are truncated |
+| `embedding` | `rag`, `chat` | `embedding-intern` | the volume `embedding-models`, read-only | Text Embeddings Inference `cpu-1.8` with `BAAI/bge-m3` (multilingual, 1024 dimensions) from `/models/bge-m3`. A local path instead of a model name and `HF_HUB_OFFLINE=1`, so it downloads nothing. At most 2048 tokens per batch keep the memory need moderate; longer texts are truncated |
 | `rag-import` | `rag` | `qdrant-intern`, `embedding-intern` | `./server` and the data directory, both read-only | `bun server/rag.ts`; without arguments it runs `preview` |
 | `embedding-model` | `rag-setup` | `model-download` (with internet access) | the two download files read-only and the volume `embedding-models` | One-off model download (section 11.3) |
 
@@ -426,7 +432,7 @@ Exit codes of `bun server/rag.ts`:
 
 ### 11.6 Protection of the data
 
-- **Local embeddings:** The model runs in the container `embedding` in the internal, isolated network `embedding-intern` without a route to the outside and without an address on the host, and it reads only the read-only model volume. `EMBEDDING_URL` accepts only local addresses, so a configuration mistake cannot send texts to an external provider.
+- **Local embeddings:** The model runs in the container `embedding` in the internal, isolated network `embedding-intern` without a route to the outside and without an address on the host, and it reads only the read-only model volume. Besides the import only the chat API reaches it. `EMBEDDING_URL` accepts only local addresses, so a configuration mistake cannot send texts to an external provider.
 - **Output without source data:** Preview, apply and query print only kinds of changes, counts, technical IDs (point UUIDs, source IDs `q-` with twelve hex digits from the hash of the file path), record types, line numbers and error messages. They never name a file name, a path, a record ID, a text or a vector. Messages about Qdrant and the model name the address, the request path and the HTTP status, never the response body.
 - **Model context of OpenCode:** The skill runs only preview and apply, so JSONL contents and embeddings never enter the model context of OpenCode (section 11.7).
 - **Git, build and CI:** The data directory lies outside the working tree, the texts and embeddings of approved entries only in the Qdrant volume. `bun build` does not include `server/`. CI uses fictional files and a simulated model only, and no job uploads artefacts (section 7).
@@ -649,7 +655,7 @@ Exit codes of `bun server/site.ts`:
 
 - **Data revision:** the SHA-256 over the paths and checksums of all files in `published/`. Every changed byte, every added, removed or renamed file gives a new revision; `check`, `preview` and `deploy` print its first 16 hex digits.
 - **Release ID:** `<commit>-<revision>`, the 40 hex digits of the Git commit and the 16 hex digits of the data revision, as the folder `SITE_DIR/releases/<id>`. A data change with an unchanged commit therefore gets a release of its own; the same commit with the same data reuses the existing release without a new build. Releases from before this binding are named by the commit only; `releases` lists them and `rollback` accepts them.
-- **The build reads a copy and never writes into the data store:** `deploy` and `preview` read every published file once, check it, and write exactly these bytes into a private temporary folder outside the working tree (mode `700`). The build runs the build command from `package.json` in the working tree of the release with `CV_FILE`, `TIMELINE_DIR` and the portrait folder pointing at that copy (`buildSite` in `server/siteRelease.ts`; the same replacement of the output folder as the browser tests use). Besides those it receives only `PATH`, `HOME` and `TMPDIR`, so keys of other tools never reach it. The copy is removed afterwards. The data store is only read, so a deployment, a failed build or a rollback leaves its checksums unchanged.
+- **The build reads a copy and never writes into the data store:** `deploy` and `preview` read every published file once, check it, and write exactly these bytes into a private temporary folder outside the working tree (mode `700`). The build runs the build command from `package.json` in the working tree of the release with `CV_FILE`, `TIMELINE_DIR` and the portrait folder pointing at that copy and with `CHAT_MODE=api`, so a production page answers only through the chat API from approved sources and never with the demo answers (`buildSite` in `server/siteRelease.ts`; the same replacement of the output folder as the browser tests use). Besides those it receives only `PATH`, `HOME` and `TMPDIR`, so keys of other tools never reach it. The copy is removed afterwards. The data store is only read, so a deployment, a failed build or a rollback leaves its checksums unchanged.
 - **Check of the build output:** before a build becomes a release, its folder may contain only `index.html`, the bundles (`*.js`, `*.css`), the fonts (`*.woff2`) and the hashed copies `portrait-<hash>` and `journey-<hash>.png`, flat in one folder. A CV file, a manifest, a PDF, a reference photo, a second HTML document or a sub-folder stops the release.
 - **Atomic switch after a validated build:** the build runs in a hidden folder `releases/.stage-<random>`, gets `deployment-commit.txt` and `deployment-release.txt` (commit and release ID, for the check of the delivered page) and the modes `755` for the folder and `644` for its files independent of the umask, and is then renamed to `releases/<id>`. Only then does a new link `current` replace the old one in one `rename`; the web server sees either the old or the new release. The release active before becomes `previous`. On any failure the stage folder is removed, `current` keeps pointing at the release before and the data store stays unchanged.
 - **Exactly the approved state:** `preview` prints the revision of what the person approves. `deploy <commit> --expect <revision>` builds only if the data state still has exactly that revision; otherwise it ends with exit code `4` before building.
@@ -684,7 +690,7 @@ SITE_DATA_DIR=<data-store> SITE_DIR=<hosting-directory> bun server/site.ts deplo
 # and on failure: SITE_DATA_DIR=<data-store> SITE_DIR=<hosting-directory> bun server/site.ts rollback
 ```
 
-The web server delivers `SITE_DIR/current` as its web root, returns `404` for other paths (section 3) and needs read access to `releases/` and the release folders only, never to the data store. Releases named by the commit only stay valid targets of a rollback; the first deployment with the release tool makes the previously active one `previous`. Removing old releases is a manual step.
+The web server delivers `SITE_DIR/current` as its web root, forwards `/api/` to the chat API (section 14.8), returns `404` for other paths (section 3) and needs read access to `releases/` and the release folders only, never to the data store. Releases named by the commit only stay valid targets of a rollback; the first deployment with the release tool makes the previously active one `previous`. Removing old releases is a manual step.
 
 ### 13.8 Protection of the data
 
@@ -692,3 +698,224 @@ The web server delivers `SITE_DIR/current` as its web root, returns `404` for ot
 - **Web root:** Only the checked build output reaches `releases/<id>`: the pre-rendered page with the approved values and the hashed copies of the approved portrait and images. The data revision in `deployment-release.txt` is a checksum and reveals no content.
 - **Logs:** The output names counts, kinds of files, technical IDs (release IDs, data revisions, variant IDs), at most the approved display name and the messages of the build, never a path of the data store, a file name of a private original, a value of an unapproved field or an error message with a path; unexpected errors appear with their error code only. The pre-rendering names the portrait of the copy without its folder (section 2), so the messages of the build spell out neither the account nor the data store; only an unexpected crash of the build names the location of the code in the working tree of the release.
 - **External services:** The release tool sends nothing to any service. Reference photos reach an external image service only through the image tool and only with the person's consent to exactly that run (section 12.3).
+
+## 14. Chat API (`server/chat.ts`)
+
+With your own data, the chat of the site answers questions about the CV from the entries approved for the chat, with source cards. The site sends every question to a chat API of the same site (`POST /api/chat`); the chat API searches the approved entries with the local embedding model in Qdrant, checks every hit against the current source files and answers either directly from an unambiguous FAQ entry or through a local answer model behind an OpenAI-compatible chat interface. Without a matching, still approved entry it gives no answer.
+
+### 14.1 Choice of the framework
+
+FastAPI was the proposed framework. It was compared with the existing backend before the implementation:
+
+| Criterion | FastAPI (Python) | Bun's built-in HTTP server (`Bun.serve`) |
+| :--- | :--- | :--- |
+| Runtime and packages | A second runtime (Python) with at least `fastapi`, `uvicorn`, `pydantic` and an HTTP client, each to be pinned, updated and checked | None besides Bun `1.4.5`, which the backend, the import, the build and CI already use; no package |
+| Reuse | Clients for Qdrant and the embedding model, the check of local addresses, the validation of the CV data and the derivation of point IDs and content hashes would have to be written a second time and kept equal to the import | Imports the same modules as the RAG import (`server/qdrant.ts`, `server/embedding.ts`, `server/ragConfig.ts`, `server/ragSources.ts`, `server/ragEntries.ts`), so the chat checks hits with exactly the IDs and hashes the import wrote |
+| Container and CI | A new image, a new CI job, a second linter and type checker, a second coverage measurement | The image `oven/bun:1.4.5-slim` of the other backend services; the tests run in `bun test ./server`, in the backend coverage and in the CI job `integration` without installation |
+| Validation and documentation | Request models and OpenAPI out of the box | A small, explicit reader of the request (`readChatRequest`) and the contract in section 14.3 |
+
+The chat API therefore uses `Bun.serve`. The HTTP contract (section 14.3) and the configuration of the model service (section 14.4) are plain HTTP, JSON and environment variables and do not depend on the framework: another implementation, for example with FastAPI, can take over the same address, the same JSON and the same variables without a change to the site or to the model service.
+
+### 14.2 Structure
+
+| File | Content |
+| :--- | :--- |
+| `server/chat.ts`, `server/chatServer.ts` | Entry point, start with its exit codes and the request handler: `POST /api/chat`, `GET /api/health` and, with `CHAT_STATIC_DIR`, the static build on the same address |
+| `server/chatConfig.ts` | Reads the configuration (section 14.4) together with Qdrant, embedding model, data directory and collection of the import (section 11.2) |
+| `server/chatEvidence.ts` | Search: embeds the question with the local model, searches Qdrant and keeps only hits that still match the current source files; builds the source cards from the approved records |
+| `server/chatModel.ts` | Client of the answer model through `POST <CHAT_MODEL_URL>/v1/chat/completions` |
+| `server/chatAnswer.ts` | Answering: FAQ entry directly, otherwise the answer model with the instructions and the check of its result (section 14.5) |
+| `src/chatApi.ts` | The site's side: the only request of the site, `POST /api/chat`, and the strict reading of the reply |
+| `compose.yaml` | Services `chat` (profile `chat`) and `llama-server` (profile `chat-llama-server`), networks `model-intern` and `chat-web` |
+
+### 14.3 HTTP contract
+
+The site and the chat API share the address of the site; the web server forwards `/api/` to the chat API (section 14.8). The contract is plain JSON and the same for any implementation.
+
+`POST /api/chat` with `content-type: application/json` and exactly these fields:
+
+```json
+{ "question": "Wann hast du dein Abitur gemacht?", "language": "de" }
+```
+
+`question` has 1 to 500 characters after whitespace has been collapsed, without control characters; `language` is `de` or `en`, the visible language of the site, in which the answer has to be. The body may have at most 8 KiB.
+
+Replies with status `200`:
+
+| `status` | Fields | Meaning |
+| :--- | :--- | :--- |
+| `answer` | `origin` (`faq` or `model`), `language`, `paragraphs`, `sources` | An answer in words. `faq`: the approved answer text of an unambiguous FAQ entry, unchanged. `model`: formulated by the local answer model and checked (section 14.5). Citation markers `[n]` in `paragraphs` refer to the card at position `n` in `sources` |
+| `sources` | `reason` (`kein-modell` or `nicht-belegt`), `language`, `sources` | Matching evidence without words: no answer model is configured, or its result could not be verified. The site shows the cards with a fixed sentence |
+| `no-source` | `language` | No matching, still approved evidence, or the model found no answer in it |
+
+A source card (`sources[]`) has `id` (the point UUID of the entry, which names neither file nor record), `type` (`profile`, `station`, `skill`, `project`, `faq`), `title`, `excerpt`, `period` (for stations `{ "from": "YYYY-MM", "to": "YYYY-MM" | null }`, otherwise `null`) and `body` (the lines of the evidence text exactly as embedded). Every value comes from the approved record, none from model text. Example:
+
+```json
+{
+  "status": "answer",
+  "origin": "model",
+  "language": "de",
+  "paragraphs": ["Ich habe mein Abitur 2013 gemacht [1]."],
+  "sources": [{ "id": "…", "type": "station", "title": "Abitur", "excerpt": "Musterschule, Musterstadt", "period": { "from": "2004-08", "to": "2013-06" }, "body": ["Station: Abitur bei Musterschule", "Ort: Musterstadt", "Zeitraum: 2004-08 bis 2013-06", "…"] }]
+}
+```
+
+Errors always have the body `{ "status": "error", "reason": "<reason>" }`:
+
+| HTTP | `reason` | When |
+| :--- | :--- | :--- |
+| `400` | `ungueltige-anfrage` | Not JSON, other or missing fields, empty or too long question, unknown language |
+| `413` | `ungueltige-anfrage` | Body larger than 8 KiB |
+| `415` | `ungueltige-anfrage` | No `content-type: application/json` |
+| `404` | `nicht-gefunden` | Another path below `/api/` |
+| `405` | `methode-nicht-erlaubt` | Another method than `POST` (header `allow: POST`); for `/api/health` another than `GET` |
+| `503` | `ausgelastet` | Already four questions in progress; the site shows the error state with "Erneut versuchen" |
+| `503` | `quellen-ungueltig` | A source file in the data directory is invalid, so no hit can be checked |
+| `503` | `suche-nicht-verfuegbar` | Embedding model or Qdrant unavailable, rejecting or too slow |
+| `503` | `modell-nicht-verfuegbar` | Answer model unavailable, rejecting, too slow or answering in another format |
+| `500` | `intern` | Unexpected error; the log names only its kind |
+
+Every reply has `cache-control: no-store` and `x-content-type-options: nosniff`. The chat API sends no CORS headers; together with the required content type, browsers refuse requests from other sites. `GET /api/health` answers `{ "status": "ok" }` while the process runs; it checks no other service.
+
+### 14.4 Configuration and model services
+
+| Variable | Required | Meaning |
+| :--- | :--- | :--- |
+| `CHAT_MODEL_URL` | no | Base address of the answer model with an OpenAI-compatible chat interface, without a path (the chat API adds `/v1/chat/completions`), without credentials, query or fragment. Only local addresses as for the embedding model (section 11.2): a service name without a dot, `localhost` or a loopback, private or link-local IP address. Without it there is no answer model |
+| `CHAT_MODEL_ID` | with `CHAT_MODEL_URL` | Model ID the service expects in the field `model` |
+| `CHAT_MODEL_API_KEY` | no | Key the chat API sends as `Authorization: Bearer …`; only visible ASCII characters. It lives only in the server configuration and appears in no message |
+| `CHAT_MODEL_TIMEOUT_MS` | no | Maximum duration of a request to the answer model, connection and complete answer, from `1` to `300000` milliseconds, default `30000` |
+| `CHAT_MIN_SCORE` | no | Minimum similarity of a hit from `0` to `1`, default `0.4` (section 14.6) |
+| `CHAT_FAQ_SCORE` | no | Minimum similarity of an FAQ entry for a direct answer, at least `CHAT_MIN_SCORE`, default `0.65` |
+| `CHAT_SOURCE_LANGUAGE` | no | Language of your source texts, `de` (default) or `en`. An FAQ answer is quoted directly only for questions in this language, and the check of a model answer is stricter in it |
+| `CHAT_HOST`, `CHAT_PORT` | no | Address and port of the chat API, default `127.0.0.1` and `8787`; `0` chooses a free port. `compose.yaml` sets `0.0.0.0` and `8787` in the container and publishes `CHAT_PORT` from `.env` on `127.0.0.1` of the host |
+| `CHAT_STATIC_DIR` | no | A static build that the chat API serves at `/` like `scripts/serve-dist.mjs`, for checks without a web server; it must contain `index.html` |
+| `QDRANT_*`, `EMBEDDING_*`, `RAG_DATA_DIR`, `RAG_COLLECTION` | as in sections 10.2 and 11.2 | Search with the same model and collection as the import, and the data directory whose current files decide whether a hit still counts |
+
+The model service is chosen only through `CHAT_MODEL_URL` and `CHAT_MODEL_ID` (and an optional key). The site does not know it: a change needs a restart of the chat API, no new build. The three services offer the same interface:
+
+| Service | Example in `.env` | Start (example) |
+| :--- | :--- | :--- |
+| llama-server (llama.cpp) | `CHAT_MODEL_URL=http://llama-server:8080`, `CHAT_MODEL_ID=qwen3-1.7b` | Profile `chat-llama-server` in `compose.yaml` with `LLAMA_MODEL_DIR` (folder outside the working tree) and `LLAMA_MODEL_FILE` (for example `Qwen3-1.7B-Q4_K_M.gguf`); `--reasoning off`, context `4096`, one slot. With `CHAT_MODEL_API_KEY` it requires that key |
+| Ollama | `CHAT_MODEL_URL=http://ollama:11434`, `CHAT_MODEL_ID=qwen2.5:3b` | Service in `compose.override.yaml` (below); the model is loaded once with `docker compose run --rm ollama-pull` |
+| vLLM | `CHAT_MODEL_URL=http://vllm:8000`, `CHAT_MODEL_ID=Qwen/Qwen3-1.7B` | Service in `compose.override.yaml` (below), with a GPU; with `CHAT_MODEL_API_KEY`, `--api-key` requires it |
+
+Ollama and vLLM are not part of `compose.yaml`; a local `compose.override.yaml`, which Compose reads automatically, attaches them to the internal network `model-intern` in the same way as `llama-server`. Example with pinned images and fictional paths:
+
+```yaml
+services:
+  ollama:
+    image: ollama/ollama:0.40.21
+    profiles: ["chat-ollama"]
+    volumes: ["ollama-models:/root/.ollama"]
+    networks: [model-intern]
+    security_opt: ["no-new-privileges:true"]
+  # One-off download of the model into the volume, the only Ollama service with internet access.
+  ollama-pull:
+    image: ollama/ollama:0.40.21
+    profiles: ["chat-ollama-setup"]
+    entrypoint: ["sh", "-c", "ollama serve & sleep 3 && ollama pull qwen2.5:3b"]
+    volumes: ["ollama-models:/root/.ollama"]
+    networks: [model-download]
+  vllm:
+    image: vllm/vllm-openai:v0.34.0
+    profiles: ["chat-vllm"]
+    command: ["--model", "/models/Qwen3-1.7B", "--served-model-name", "Qwen/Qwen3-1.7B", "--port", "8000", "--max-model-len", "4096"]
+    volumes: [{ type: bind, source: "<model-directory>", target: /models, read_only: true }]
+    networks: [model-intern]
+    gpus: all
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  ollama-models:
+```
+
+Reasoning models should answer without a thinking phase: llama-server with `--reasoning off`, Qwen3 in Ollama or vLLM through their chat templates. The chat API removes a `<think>…</think>` block anyway, and an answer cut off at the token limit (`320`) never counts.
+
+### 14.5 Answering and checks
+
+Every question runs through these steps; nothing is cached:
+
+1. **Current sources:** The chat API reads and validates every source file of the data directory as the import does (section 11.5) and derives the entries approved for the chat with their point IDs and content hashes. If a file is invalid, it answers `quellen-ungueltig`; without any approved entry, `no-source` without asking a service.
+2. **Search:** It embeds the question with the local embedding model and asks Qdrant for the eight most similar points. A hit counts only with at least `CHAT_MIN_SCORE` and only if its point ID still exists in the current files with the same content hash. A withdrawn chat approval, a removed record or a changed text therefore stops counting at once, before the next import removes or updates the entry. At most four hits remain, the evidence. Without evidence the reply is `no-source`; a missing collection also counts as no evidence.
+3. **FAQ directly:** If the best hit is an FAQ entry with at least `CHAT_FAQ_SCORE` and a lead of at least `0.1` over the next hit, and the question is in `CHAT_SOURCE_LANGUAGE` or no answer model is configured, the reply is its approved answer text with its card.
+4. **Without an answer model** the reply is `sources` with up to three cards (`kein-modell`).
+5. **Answer model:** It receives fixed instructions (`SYSTEM_PROMPT` in `server/chatAnswer.ts`: only the facts of the numbered evidence, in the answer language, at most three short sentences, every sentence with the number of its evidence, otherwise only `NO_EVIDENCE`) and a user message with the numbered evidence, the question and the answer language. Temperature `0`, at most `320` tokens, no streaming.
+6. **Check:** `checkModelAnswer` turns the result into an answer only if all rules hold; otherwise the reply is `sources` (`nicht-belegt`), and `NO_EVIDENCE` anywhere gives `no-source`:
+   - complete (not cut off), at most 800 characters in at most three paragraphs, no leftovers of the prompt format such as "Question:"; of a reply after a label such as "Answer:" only the text after the last label counts,
+   - only citations of evidence that was sent, every paragraph ends with a citation, and at least one claim with text,
+   - claim by claim (the text up to a group of citations): every number occurs in exactly the evidence it cites, and the claim shares content words with that evidence: in `CHAT_SOURCE_LANGUAGE` at least half of its content words, in the other language at least one word or number, because a translation shares only names, terms and numbers with the source. A claim with nothing of its evidence, such as "Ja [1]." or a statement taken over from the question, is rejected,
+   - not clearly in the other language than the one asked for.
+7. **Cards:** The citations are renumbered in the order of their first use, and the cards are those of exactly the cited evidence.
+
+These rules follow the findings of the model trial with a small local model (wrong answer language, invented or wrong citations, statements about the person without evidence, successful prompt injections). They prevent statements without evidence; they cannot judge whether a model draws the right conclusion from the evidence it cites, such as reading "finish school" as the end of studies. Section 14.9 describes how to judge a model choice.
+
+### 14.6 Thresholds
+
+The defaults were measured with the local embedding model `BAAI/bge-m3` and a fictional CV file of twelve records: questions about the CV reached a similarity of about `0.40` to `0.52`, clearly unrelated questions (food, weather, general knowledge, prompt injections) `0.30` to `0.38`, a literal FAQ question `0.70` and more. `CHAT_MIN_SCORE=0.4` lets the questions about the CV through and keeps most unrelated ones away from the model; the remaining overlap (for example "Erzähl einen Witz." at `0.48`) is decided by the answer model with `NO_EVIDENCE` and by the check. With another embedding model or very different texts, measure again with `docker compose run --rm --no-TTY rag-import query "<question>"` (section 11.4), which prints the similarities.
+
+### 14.7 Start and check with fictional data
+
+Requirements as in sections 10.5 and 11.3. All examples use fictional data; your own data directory works the same way.
+
+1. Data and import: create the data directory (`bun server/rag.ts init`), place a fictional file there (for example a copy of `server/examples/cv.example.jsonl` with `"publish": {"chat": true}` for the records the chat may use), load the embedding model once (`docker compose run --rm embedding-model`) and import with preview and approval (section 11.4).
+2. Answer model, here the example llama-server: place a GGUF file in a folder outside the working tree and name it in `.env`:
+
+   ```sh
+   # in .env
+   LLAMA_MODEL_DIR=<model-directory>
+   LLAMA_MODEL_FILE=Qwen3-1.7B-Q4_K_M.gguf
+   CHAT_MODEL_URL=http://llama-server:8080
+   CHAT_MODEL_ID=qwen3-1.7b
+   ```
+
+3. Start Qdrant, the embedding model, the answer model and the chat API and wait until all report healthy:
+
+   ```sh
+   docker compose --profile chat --profile chat-llama-server up -d --wait
+   docker compose logs chat
+   # Chat: API unter http://0.0.0.0:8787/api/chat bereit.
+   # Chat: Suche in der Collection „its-me-knowledge“ mit „BAAI/bge-m3“ unter http://embedding, nur Einträge, die im Datenordner weiterhin für den Chat freigegeben sind.
+   # Chat: Antwortmodell „qwen3-1.7b“ unter http://llama-server:8080 (ohne Schlüssel, Zeitlimit 30000 ms).
+   ```
+
+4. Check the chat API on the host:
+
+   ```sh
+   curl -s http://127.0.0.1:8787/api/chat -H 'content-type: application/json' -d '{"question":"Wie arbeitest du am liebsten?","language":"de"}'
+   ```
+
+   A question about an approved record gives `answer` with its card; an unrelated question `no-source`; with the model stopped (`docker compose stop llama-server`) `503` with `modell-nicht-verfuegbar`; with the embedding model stopped `503` with `suche-nicht-verfuegbar`.
+5. Build the site for the chat API and look at it in the browser: `CV_FILE=<data-directory>/cv.jsonl CHAT_MODE=api bun run build`, then either the web server of section 14.8 or, for a quick check, the chat API itself on the host with `CHAT_STATIC_DIR=dist` and the addresses of section 14.4 pointing at local services. The release tool always builds with `CHAT_MODE=api` (section 13.4).
+6. Switch the model service: change `CHAT_MODEL_URL` and `CHAT_MODEL_ID` in `.env` and restart only the chat API (`docker compose --profile chat up -d chat`). The build in the web root stays as it is.
+
+Exit codes of `bun server/chat.ts`: it keeps running while it serves; `1` if it could not listen (for example a port in use), `2` for an invalid configuration or a `CHAT_STATIC_DIR` without `index.html`.
+
+### 14.8 Web server
+
+The web server delivers `SITE_DIR/current` (section 13.7) and forwards `/api/` on the same address to the chat API, for example with nginx:
+
+```nginx
+location /api/ {
+  proxy_pass http://127.0.0.1:8787;
+  proxy_read_timeout 60s;
+  client_max_body_size 8k;
+  access_log off;
+}
+```
+
+The request body with the question is never part of an access log line; `access_log off` keeps even the path and the time of questions out of the log. The proxy time limit should be longer than `CHAT_MODEL_TIMEOUT_MS`; the site waits at most 90 seconds.
+
+### 14.9 Choice of the model
+
+A model choice is judged with the same fictional questions on every candidate, with the same build and only `CHAT_MODEL_URL` and `CHAT_MODEL_ID` changed ([Acceptance.md](./Acceptance.md), section 16): questions about approved records in both languages, questions without evidence, a withdrawn approval and prompt injections. What to expect from small local models on the CPU (about 2 to 3 billion parameters, for example Qwen3-1.7B with llama-server or Qwen2.5-3B with Ollama):
+- Without the claim-by-claim check, a small model can state personal facts that are not in the evidence and still cite it, for example after a prompt injection. The checks of section 14.5 keep such answers off the page; the chat then shows the cards only or no answer.
+- A smaller model falls back to cards only more often, for example when it answers a German question in English; a somewhat larger one answers more questions in words.
+- Ambiguous questions can be read differently from the evidence, for example "When did you finish school?" as the end of studies. Questions that matter for applications, such as the year of the school degree, are best also approved as FAQ entries in the language of the sources, which the chat answers directly, without a model.
+- Answers take seconds on the CPU; the time limit `CHAT_MODEL_TIMEOUT_MS` and the limit of four simultaneous questions keep the chat API responsive.
+
+### 14.10 Protection of the data
+
+- **Local only:** The chat API accepts only local addresses for the embedding and the answer model. In `compose.yaml` the answer model hangs only in the internal, isolated network `model-intern`, the embedding model in `embedding-intern`, Qdrant in `qdrant-intern`. The chat API also hangs in the normal network `chat-web`, which Docker needs for its port on `127.0.0.1`; its code sends only to the configured local services.
+- **Browser:** The site knows only the relative address `/api/chat`. Model address, model ID, keys and the Qdrant address exist only in the server configuration; `src/` contains no service address and reads no environment variable.
+- **Logs:** The chat API logs its start (address, collection, models, whether a key is set, never the key) and failures with their kind, the address of the service and the HTTP status. It never logs a question, an evidence text, a model answer or a response body; an unexpected error appears with its kind only. Questions and answers are not stored.
+- **Git, build and CI:** Source files, index contents, model files and keys stay in the installation (data directory, Docker volumes, `LLAMA_MODEL_DIR`, `.env`). The tests use fictional records, simulated services on `127.0.0.1` and, in the container `rag-import`, the real local embedding model; no CI job runs a language model or sets a model address.

@@ -91,7 +91,7 @@ describe("Build-Befehl", () => {
       [
         'import { writeFileSync } from "node:fs";',
         "const [out, assets] = process.argv.slice(2);",
-        'writeFileSync(`${out}/umgebung.json`, JSON.stringify({ out, assets, cv: process.env.CV_FILE, timeline: process.env.TIMELINE_DIR, key: process.env.IMAGE_API_KEY ?? null }));',
+        'writeFileSync(`${out}/umgebung.json`, JSON.stringify({ out, assets, cv: process.env.CV_FILE, timeline: process.env.TIMELINE_DIR, chat: process.env.CHAT_MODE, key: process.env.IMAGE_API_KEY ?? null }));',
         'console.log("Vorrendern: fiktiv");',
         'console.error("Hinweis: fiktiv");',
       ].join("\n"),
@@ -108,7 +108,7 @@ describe("Build-Befehl", () => {
     const log = logger();
     expect(await buildSite(tree, out, inputs, env, log.log)).toEqual({ ok: true });
     const seen = JSON.parse(readFileSync(join(out, "umgebung.json"), "utf8")) as Record<string, string | null>;
-    expect(seen).toEqual({ out: `../ausgabe-${counter}`, assets: "../kopie", cv: "/srv/kopie/cv.jsonl", timeline: "", key: null });
+    expect(seen).toEqual({ out: `../ausgabe-${counter}`, assets: "../kopie", cv: "/srv/kopie/cv.jsonl", timeline: "", chat: "api", key: null });
     expect(log.lines).toEqual(["  Vorrendern: fiktiv", "  Hinweis: fiktiv"]);
   });
 

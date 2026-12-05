@@ -5,12 +5,14 @@ import { CloseIcon } from "./Icons";
 
 interface SourcePanelProps {
   sources: DemoSource[];
+  /** Label of the approval: a demo source, or an approved source of your own data. */
+  approved: string;
   index: number;
   onSelect: (index: number) => void;
   onClose: () => void;
 }
 
-export function SourcePanel({ sources, index, onSelect, onClose }: SourcePanelProps) {
+export function SourcePanel({ sources, approved, index, onSelect, onClose }: SourcePanelProps) {
   const texts = useTexts();
   const closeButton = useRef<HTMLButtonElement>(null);
   const source = sources[index];
@@ -45,7 +47,7 @@ export function SourcePanel({ sources, index, onSelect, onClose }: SourcePanelPr
       <div className="pb">
         <p className="cat">{source.category}</p>
         <h2 id="source-title">{source.title}</h2>
-        <p className="ok">{texts.approvedSource}</p>
+        <p className="ok">{approved}</p>
         {source.body.map((paragraph) => (
           <p key={paragraph}>{paragraph}</p>
         ))}

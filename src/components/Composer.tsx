@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import type { DemoMode } from "../chat";
+import type { ChatMode } from "../chatApi";
 import { useTexts } from "../texts";
 import { LockIcon, SendIcon } from "./Icons";
 
@@ -11,6 +12,8 @@ interface ComposerProps {
    */
   ready: boolean;
   demoMode: DemoMode;
+  /** Where answers come from; with the chat API the placeholder and the privacy note no longer speak of the demo. */
+  chatMode: ChatMode;
   onSubmit: (question: string) => void;
   /** Text of the input field; the app holds it so the profile can prepare a question in it. */
   value: string;
@@ -37,7 +40,7 @@ function caretOf(field: HTMLInputElement): CaretPosition | null {
   return { index: selectionStart, scroll: field.scrollLeft };
 }
 
-export function Composer({ busy, ready, demoMode, onSubmit, value, onValueChange, inputRef, languageSwitch }: ComposerProps) {
+export function Composer({ busy, ready, demoMode, chatMode, onSubmit, value, onValueChange, inputRef, languageSwitch }: ComposerProps) {
   const texts = useTexts();
   const [caret, setCaret] = useState<CaretPosition | null>(null);
   const inputId = useId();
@@ -63,7 +66,7 @@ export function Composer({ busy, ready, demoMode, onSubmit, value, onValueChange
             type="text"
             autoComplete="off"
             disabled={!ready}
-            placeholder={texts.placeholder}
+            placeholder={chatMode === "api" ? texts.api.placeholder : texts.placeholder}
             value={value}
             onChange={(event) => {
               onValueChange(event.target.value);
@@ -93,7 +96,7 @@ export function Composer({ busy, ready, demoMode, onSubmit, value, onValueChange
       <div className="foot">
         <p className="privacy">
           <LockIcon />
-          {texts.privacy}
+          {chatMode === "api" ? texts.api.privacy : texts.privacy}
         </p>
         <div className="legal">
           <a href="#impressum">{texts.legalNotice}</a>

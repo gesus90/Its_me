@@ -1,16 +1,20 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
-import { MAX_PROBLEMS, formatProblem, parseCv, type Problem } from "./cv";
+import { MAX_PROBLEMS, formatProblem, parseCv, type Cv, type Problem } from "./cv";
 import { MAX_CV_BYTES } from "./cvFile";
 import { chatEntries, sha256, sourceIdFor, type ChatEntry } from "./ragEntries";
 
-/** A valid source file: technical ID, hash of its bytes, number of records and the entries approved for the chat. */
+/**
+ * A valid source file: technical ID, hash of its bytes, number of records, the entries approved for the chat and the
+ * validated records, from which the chat API builds its source cards.
+ */
 export interface Source {
   sourceId: string;
   file: string;
   sha256: string;
   records: number;
   entries: ChatEntry[];
+  cv: Cv;
 }
 
 /** Error in the data directory. `sourceId` names the file only by its technical ID; messages contain no values. */
@@ -82,7 +86,7 @@ export async function readSources(dataDir: string, model: string): Promise<Sourc
     }
     const { cv } = parsed;
     const records = 1 + cv.stations.length + cv.skills.length + cv.projects.length + cv.faq.length;
-    sources.push({ sourceId, file, sha256: sha256(read), records, entries: chatEntries(cv, file, model) });
+    sources.push({ sourceId, file, sha256: sha256(read), records, entries: chatEntries(cv, file, model), cv });
   }
   if (total > 0) return { ok: false, missingDirectory: false, problems: problems.slice(0, MAX_PROBLEMS), total };
   return { ok: true, sources, skipped };

@@ -6,7 +6,11 @@
 # import is started by hand with a preview and an approved plan. The embedding model runs locally in its own internal
 # network ("embedding-intern") without a route to the outside; only the one-off download "embedding-model" uses the
 # internet, to load the pinned model files into the model volume.
-# Startup and checks: docs/Configuration.md, sections 10 and 11.
+# The "chat" profile adds the chat API of the website ("chat"): it searches the approved entries with the same local
+# embedding model in Qdrant and asks a local answer model with an OpenAI-compatible chat interface in its own internal
+# network ("model-intern"). It is the only service with a published port, and only on 127.0.0.1 of the host, where the
+# web server forwards /api/ to it. The "chat-llama-server" profile adds an example answer model (llama-server).
+# Startup and checks: docs/Configuration.md, sections 10, 11 and 14.
 name: its-me
 
 services:
@@ -66,7 +70,7 @@ services:
   # read-only volume, downloads nothing (local path instead of a model name) and is reachable only in "embedding-intern".
   embedding:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8
-    profiles: ["rag"]
+    profiles: ["rag", "chat"]
     # Batches of at most 2048 tokens keep the memory need of the CPU model moderate; longer texts are truncated.
     command: ["--model-id", "/models/bge-m3", "--max-batch-tokens", "2048", "--max-client-batch-size", "16", "--auto-truncate"]
     environment:
@@ -141,6 +145,93 @@ services:
       embedding:
         condition: service_healthy
 
+  # Chat API of the website (bun server/chat.ts). It reads the data directory of the import read-only, so that a hit
+  # counts only while its record is still approved for the chat, and it never writes to Qdrant. Model address, model ID
+  # and the optional key come from .env (CHAT_MODEL_*); changing them needs only a restart of this service, no new
+  # build of the website.
+  chat:
+    image: oven/bun:1.4.5-slim
+    profiles: ["chat"]
+    working_dir: /app
+    command: ["bun", "server/chat.ts"]
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY fehlt. .env.example nach .env kopieren und einen eigenen Schlüssel eintragen.}
+      QDRANT_TIMEOUT_MS: ${QDRANT_TIMEOUT_MS:-2000}
+      EMBEDDING_URL: http://embedding:80
+      EMBEDDING_MODEL: BAAI/bge-m3
+      EMBEDDING_TIMEOUT_MS: ${EMBEDDING_TIMEOUT_MS:-60000}
+      RAG_COLLECTION: ${RAG_COLLECTION:-its-me-knowledge}
+      RAG_DATA_DIR: /data
+      CHAT_HOST: 0.0.0.0
+      CHAT_PORT: "8787"
+      CHAT_MODEL_URL: ${CHAT_MODEL_URL:-}
+      CHAT_MODEL_ID: ${CHAT_MODEL_ID:-}
+      CHAT_MODEL_API_KEY: ${CHAT_MODEL_API_KEY:-}
+      CHAT_MODEL_TIMEOUT_MS: ${CHAT_MODEL_TIMEOUT_MS:-30000}
+      CHAT_MIN_SCORE: ${CHAT_MIN_SCORE:-0.4}
+      CHAT_FAQ_SCORE: ${CHAT_FAQ_SCORE:-0.65}
+      CHAT_SOURCE_LANGUAGE: ${CHAT_SOURCE_LANGUAGE:-de}
+    # Only on the loopback address of the host: the web server of the site forwards /api/ to it (same address as the
+    # site), nothing else on the network reaches it.
+    ports:
+      - "127.0.0.1:${CHAT_PORT:-8787}:8787"
+    volumes:
+      - ./server:/app/server:ro
+      - type: bind
+        source: ${RAG_DATA_DIR:-~/.local/share/its-me/data}
+        target: /data
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - qdrant-intern
+      - embedding-intern
+      - model-intern
+      - chat-web
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      embedding:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8787/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Example answer model: llama-server from llama.cpp on the CPU with a GGUF file from a folder outside the working tree
+  # (LLAMA_MODEL_DIR, read-only). Reachable only in "model-intern" at http://llama-server:8080; it downloads nothing.
+  # With CHAT_MODEL_API_KEY in .env it requires that key; without it, it is open only within the internal network.
+  llama-server:
+    image: ghcr.io/ggml-org/llama.cpp:server-v1.1.1
+    profiles: ["chat-llama-server"]
+    command:
+      ["--model", "/models/${LLAMA_MODEL_FILE:-model.gguf}", "--alias", "${CHAT_MODEL_ID:-lokales-modell}", "--host", "0.0.0.0", "--port", "8080", "--ctx-size", "4096", "--parallel", "1", "--threads", "${LLAMA_THREADS:-4}", "--no-webui", "--reasoning", "off"]
+    environment:
+      LLAMA_API_KEY: ${CHAT_MODEL_API_KEY:-}
+    expose:
+      - "8080"
+    volumes:
+      - type: bind
+        source: ${LLAMA_MODEL_DIR:-~/.local/share/its-me/models}
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - model-intern
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 10s
+
 networks:
   qdrant-intern:
     # Internal: no route to the outside. Isolated (Docker Engine 28 or later): the bridge has no address on the host, so
@@ -155,8 +246,17 @@ networks:
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
       com.docker.network.bridge.gateway_mode_ipv6: isolated
+  model-intern:
+    # Internal and isolated: questions and evidence go only to the local answer model and never leave the machine.
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
   # Normal network with internet access, used only by the one-off model download.
   model-download: {}
+  # Normal network of the chat API, needed for its port on 127.0.0.1 of the host: Docker publishes no port of a
+  # container that is attached to internal networks only.
+  chat-web: {}
 
 volumes:
   qdrant-storage:

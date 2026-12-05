@@ -27,7 +27,7 @@ const RELEASE_ID = /^[0-9a-f]{40}(?:-[0-9a-f]{16})?$/;
 /** The only files a build may contain: the page, its bundles and fonts, and the hashed copies of approved images. */
 const OUTPUT_FILES = [/^index\.html$/, /^[\w-]+\.js$/, /^[\w-]+\.css$/, /^[\w-]+\.woff2$/, /^portrait-[0-9a-f]{8}\.(webp|png)$/, /^journey-[0-9a-f]{8}\.png$/];
 
-/** The only variables of the release tool's environment the build receives besides `CV_FILE` and `TIMELINE_DIR`. */
+/** The only variables of the release tool's environment the build receives besides `CV_FILE`, `TIMELINE_DIR` and `CHAT_MODE`. */
 const PASSED_VARIABLES = ["PATH", "HOME", "TMPDIR"];
 
 export type Outcome = { ok: true } | { ok: false; message: string };
@@ -78,8 +78,8 @@ export function buildCommand(script: string, out: string, assets: string): strin
 
 /**
  * The production build: the build command from `package.json` in the working tree of the release, with `CV_FILE`,
- * `TIMELINE_DIR` and the portrait folder pointing at the checked data copy. It receives only `PATH`, `HOME` and
- * `TMPDIR` besides them, so keys of other tools never reach the build. Its output (file names and the messages of the
+ * `TIMELINE_DIR` and the portrait folder pointing at the checked data copy and `CHAT_MODE=api`. It receives only `PATH`,
+ * `HOME` and `TMPDIR` besides them, so keys of other tools never reach the build. Its output (file names and the messages of the
  * pre-rendering, which name at most the approved display name) goes to the log.
  */
 export const buildSite: Builder = async (workingTree, out, inputs, env, log) => {
@@ -94,7 +94,8 @@ export const buildSite: Builder = async (workingTree, out, inputs, env, log) => 
   const child = Bun.spawn({
     cmd: ["sh", "-c", command],
     cwd: workingTree,
-    env: { ...Object.fromEntries(PASSED_VARIABLES.flatMap((name) => (env[name] === undefined ? [] : [[name, env[name]]]))), CV_FILE: inputs.cvFile, TIMELINE_DIR: inputs.timelineDir },
+    // A production page answers only through the chat API from approved sources, never with the demo answers.
+    env: { ...Object.fromEntries(PASSED_VARIABLES.flatMap((name) => (env[name] === undefined ? [] : [[name, env[name]]]))), CV_FILE: inputs.cvFile, TIMELINE_DIR: inputs.timelineDir, CHAT_MODE: "api" },
     stdout: "pipe",
     stderr: "pipe",
   });

@@ -2,11 +2,14 @@ import { expect, test as base, type Page } from "@playwright/test";
 
 /**
  * Every browser test runs in isolation: requests to any address other than the local build are aborted and fail the
- * test, as do errors in the browser console, such as a mismatch while hydrating the prerendered HTML.
+ * test, as do errors in the browser console, such as a mismatch while hydrating the prerendered HTML. A test that
+ * provokes an expected error, such as the status `503` of the chat API during an outage of the model, names it in
+ * `allowedConsoleErrors`.
  */
-export const test = base.extend<{ isolation: void }>({
+export const test = base.extend<{ isolation: void; allowedConsoleErrors: RegExp[] }>({
+  allowedConsoleErrors: [[], { option: true }],
   isolation: [
-    async ({ page, baseURL }, use) => {
+    async ({ page, baseURL, allowedConsoleErrors }, use) => {
       const external: string[] = [];
       const errors: string[] = [];
       await page.route("**/*", (route) => {
@@ -23,7 +26,10 @@ export const test = base.extend<{ isolation: void }>({
       await use();
 
       expect(external, "Anfragen an fremde Server").toEqual([]);
-      expect(errors, "Fehler in der Browser-Konsole").toEqual([]);
+      expect(
+        errors.filter((error) => !allowedConsoleErrors.some((pattern) => pattern.test(error))),
+        "Fehler in der Browser-Konsole",
+      ).toEqual([]);
     },
     { auto: true },
   ],

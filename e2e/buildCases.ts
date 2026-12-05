@@ -11,18 +11,23 @@
  *   the real image tool with its local placeholder: approved for school and work, discarded for the apprenticeship and a
  *   draft for studies (`TIMELINE_DECISIONS`)
  * - `timeline-preview`: the preview page of the image tool for the same stations and variants instead of the site
+ * - `chat`: a fictional CV file whose records approved for the chat run through the real import into a simulated Qdrant;
+ *   the site is built with `CHAT_MODE=api` and served by the real chat API (`server/chat.ts`) with simulated embedding
+ *   and answer models (`e2e/chatServices.ts`). One FAQ entry was approved at the import and withdrawn afterwards
+ *   (`REVOKED_QUESTION`)
  *
  * `playwright.config.ts` starts them with `e2e/serve-build-case.ts`.
  */
 export const BUILD_CASES = {
-  example: { port: 4174, cv: null, portrait: false, timeline: null },
-  approved: { port: 4175, cv: { displayName: "Anna Muster", publish: true, profile: false }, portrait: false, timeline: null },
-  neutral: { port: 4176, cv: { displayName: "Anna Muster", publish: false, profile: false }, portrait: false, timeline: null },
-  portrait: { port: 4177, cv: { displayName: "Anna Muster", publish: true, profile: false }, portrait: true, timeline: null },
-  "portrait-example": { port: 4178, cv: null, portrait: true, timeline: null },
-  profile: { port: 4179, cv: { displayName: "Anna Muster", publish: true, profile: true }, portrait: false, timeline: null },
-  timeline: { port: 4180, cv: { displayName: "Anna Muster", publish: true, profile: false }, portrait: false, timeline: "site" },
-  "timeline-preview": { port: 4181, cv: { displayName: "Anna Muster", publish: true, profile: false }, portrait: false, timeline: "preview" },
+  example: { port: 4174, cv: null, portrait: false, timeline: null, chat: false },
+  approved: { port: 4175, cv: { displayName: "Anna Muster", publish: true, profile: false }, portrait: false, timeline: null, chat: false },
+  neutral: { port: 4176, cv: { displayName: "Anna Muster", publish: false, profile: false }, portrait: false, timeline: null, chat: false },
+  portrait: { port: 4177, cv: { displayName: "Anna Muster", publish: true, profile: false }, portrait: true, timeline: null, chat: false },
+  "portrait-example": { port: 4178, cv: null, portrait: true, timeline: null, chat: false },
+  profile: { port: 4179, cv: { displayName: "Anna Muster", publish: true, profile: true }, portrait: false, timeline: null, chat: false },
+  timeline: { port: 4180, cv: { displayName: "Anna Muster", publish: true, profile: false }, portrait: false, timeline: "site", chat: false },
+  "timeline-preview": { port: 4181, cv: { displayName: "Anna Muster", publish: true, profile: false }, portrait: false, timeline: "preview", chat: false },
+  chat: { port: 4183, cv: { displayName: "Anna Muster", publish: true, profile: false }, portrait: false, timeline: null, chat: true },
 } as const;
 
 export type BuildCase = keyof typeof BUILD_CASES;
@@ -99,3 +104,17 @@ export const TIMELINE_DECISIONS: Record<string, "approve" | "discard" | "draft">
   "ausbildung-intern": "discard",
   "beruf-intern": "approve",
 };
+
+/** Question of the FAQ entry in the build case `chat` that was approved at the import and withdrawn afterwards. */
+export const REVOKED_QUESTION = "Wie hoch ist dein Gehaltswunsch?";
+
+/**
+ * Records of the build case `chat`, as imported: the school station, an FAQ entry and the FAQ entry of
+ * `REVOKED_QUESTION`, whose answer must never appear. After the import its approval is withdrawn in the file, without a
+ * new import, so the entry is still in the index but no longer approved.
+ */
+export const CHAT_RECORDS = [
+  { type: "station", id: "schule-intern", kind: "school", title: "Abitur", organization: "Musterschule", location: "Musterstadt", from: "2004-08", to: "2013-06", description: "Fiktiv: Schulabschluss mit Abitur an der Musterschule.", publish: { profile: true, chat: true } },
+  { type: "faq", id: "faq-remote", question: "Arbeitest du remote?", answer: "Fiktiv: ja, an bis zu drei Tagen pro Woche.", publish: { chat: true } },
+  { type: "faq", id: "faq-gehalt", question: REVOKED_QUESTION, answer: HIDDEN, publish: { chat: true } },
+];

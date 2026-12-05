@@ -20,7 +20,7 @@ const CV: Cv = {
 };
 
 function source(file: string, cv: Cv = CV): Source {
-  return { sourceId: chatEntries(cv, file, "modell")[0].sourceId, file, sha256: sha256(JSON.stringify(cv)), records: 3, entries: chatEntries(cv, file, "modell") };
+  return { sourceId: chatEntries(cv, file, "modell")[0].sourceId, file, sha256: sha256(JSON.stringify(cv)), records: 3, entries: chatEntries(cv, file, "modell"), cv };
 }
 
 function input(sources: Source[], index: IndexState, removeMissing = false): PlanInput {

@@ -1,4 +1,5 @@
 import { remainingSuggestions, type ChatMessage } from "../chat";
+import type { ChatMode } from "../chatApi";
 import type { StartName } from "../startName";
 import { useLanguage, useTexts } from "../texts";
 import { AssistantReply } from "./AssistantReply";
@@ -7,10 +8,9 @@ import { HeroPortrait } from "./HeroPortrait";
 import { HeroTitle } from "./HeroTitle";
 import { Suggestions } from "./Suggestions";
 
-/** The source open in the source panel: answer, demo answer and index of the source. */
+/** The source open in the source panel: answer and index of its source. */
 export interface ActiveSource {
   messageId: string;
-  answerId: string;
   index: number;
 }
 
@@ -19,6 +19,8 @@ interface ChatViewProps {
   startName: StartName;
   /** Address of the portrait between subtitle and input field, or `null` without an image. */
   portrait: string | null;
+  /** Where answers come from. With the chat API there are no demo questions to suggest. */
+  chatMode: ChatMode;
   messages: ChatMessage[];
   busy: boolean;
   activeSource: ActiveSource | null;
@@ -27,7 +29,7 @@ interface ChatViewProps {
   onOpenSource: (source: ActiveSource) => void;
 }
 
-export function ChatView({ startName, portrait, messages, busy, activeSource, onAsk, onRetry, onOpenSource }: ChatViewProps) {
+export function ChatView({ startName, portrait, chatMode, messages, busy, activeSource, onAsk, onRetry, onOpenSource }: ChatViewProps) {
   const language = useLanguage();
   const texts = useTexts();
 
@@ -45,7 +47,8 @@ export function ChatView({ startName, portrait, messages, busy, activeSource, on
     );
   }
 
-  const suggestions = remainingSuggestions(messages, language);
+  // The demo questions belong to the fictional demo; with your own data the chat suggests none.
+  const suggestions = chatMode === "api" ? [] : remainingSuggestions(messages, language);
 
   return (
     <>
@@ -60,6 +63,7 @@ export function ChatView({ startName, portrait, messages, busy, activeSource, on
             <AssistantReply
               key={message.id}
               message={message}
+              chatMode={chatMode}
               activeSource={activeSource?.messageId === message.id ? activeSource.index : null}
               onRetry={onRetry}
               onOpenSource={onOpenSource}

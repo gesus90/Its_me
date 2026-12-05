@@ -245,6 +245,16 @@ The prototype implements this section completely:
 - After "Erneut versuchen" focus is in the input field.
 - The stylesheet test checks `container: reply / inline-size;` and both `@container reply` queries. Reusable acceptance steps per view size are in [docs/Acceptance.md](./docs/Acceptance.md), section 3.
 
+### 6.8 Chat with the chat API
+
+With a build for the chat API (`CHAT_MODE=api`, [docs/Configuration.md](./docs/Configuration.md), section 14) the chat keeps every dimension, state and component of this section; only the texts and the source of the answers change:
+- **Answers:** The status tag names the origin: "Antwort aus freigegebenen Quellen" (formulated by the local model from the evidence), "Antwort aus den FAQ" (the approved answer text of an FAQ entry) or "Passende Quellen" (cards only, with the paragraph "Eine geprüfte Antwort in Worten gibt es dazu nicht. Diese freigegebenen Quellen kommen deiner Frage am nächsten:"). Citations and cards look like those of demo answers; a marker without a card stays plain text.
+- **Source cards:** Category from the type of the record ("Station", "Projekt", "Fähigkeit", "FAQ", "Profil"), the title, for a station its months ("2004-08 – 2013-06" or "seit 2019-04") before the excerpt, and "Freigegeben" instead of "Freigegeben · Demo". The source panel shows "Freigegebene Quelle" and the evidence text line by line. Every value comes from the approved record, none from model text.
+- **States:** "Lädt" with "Durchsuche die freigegebenen Quellen …"; "Keine passende Quelle" with "Zu „{Frage}“ gibt es in den freigegebenen Quellen keine passende Quelle. Ohne Quelle gibt es keine Antwort." and "Frag zum Beispiel nach Ausbildung, Stationen, Projekten oder Fähigkeiten."; "Fehler" with "Die Antwort konnte gerade nicht erstellt werden. Der Chatverlauf wird nicht gespeichert." and "Erneut versuchen", which asks the chat API again.
+- **Input and notes:** Placeholder "Stell eine Frage …", privacy note "Kein Tracking. Fragen gehen nur an diese Website und werden nicht gespeichert."
+- **No demo elements:** No "Weitere Fragen" with demo questions after an answer, and no forced states via `?zustand=`.
+- **Language:** The question goes with the visible language; the answer stays in that language after a switch and carries it as `lang`, so screen readers read it correctly. All fixed texts exist in English as well (`api` in `src/texts.ts`).
+
 ## 7. Background
 
 Behind all content lie three soft colour glows that drift slowly across the whole screen. The motion is visible, but calm enough that it does not distract from the chat. It is pure CSS with `@keyframes`, without script, images, canvas, WebGL or a library.

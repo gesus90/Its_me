@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { App } from "./App";
 import { readDemoMode } from "./chat";
+import { readChatMode } from "./chatApi";
 import { browserStorage, documentLanguage, initialLanguage } from "./language";
 import { readPortrait } from "./portrait";
 import { readProfile } from "./profile";
@@ -24,9 +25,11 @@ export function mountStartPage() {
   const startName = prerendered ? readStartName(root) : EXAMPLE_START_NAME;
   const portrait = prerendered ? readPortrait(root) : null;
   const profile = prerendered ? readProfile(root) : null;
+  // Whether the chat asks the chat API of the same site is decided by the build; the dev server always shows the demo.
+  const chatMode = prerendered ? readChatMode(root) : "demo";
   const app = (
     <StrictMode>
-      <App demoMode={readDemoMode(window.location.search)} language={language} startName={startName} portrait={portrait} profile={profile} />
+      <App demoMode={readDemoMode(window.location.search)} language={language} startName={startName} portrait={portrait} profile={profile} chatMode={chatMode} />
     </StrictMode>
   );
 

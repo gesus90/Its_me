@@ -1,3 +1,4 @@
+import type { ApiAnswer, ApiReply } from "./chatApi";
 import { DEMO_ANSWERS, type DemoAnswer } from "./demoData";
 import { LANGUAGES, type Language } from "./language";
 
@@ -23,6 +24,10 @@ export interface AssistantMessage {
   attempt: number;
   /** ID of the demo answer. The texts are looked up in the visible language, so a switch of language translates the answer. */
   answerId: string | null;
+  /** Language the question was asked in. The chat API answers in it, and its answer stays in it after a switch. */
+  language: Language;
+  /** Answer of the chat API with its source cards; `null` in the demo and until the chat API has answered. */
+  api: ApiAnswer | null;
 }
 
 export type ChatMessage = UserMessage | AssistantMessage;
@@ -69,6 +74,12 @@ export function resolveReply(message: AssistantMessage, mode: DemoMode): Assista
   }
   const answerId = mode === "keine-quelle" ? null : findDemoAnswer(message.question);
   return { ...message, status: answerId === null ? "no-source" : "answer", answerId };
+}
+
+/** Completes a pending question with the reply of the chat API. */
+export function applyApiReply(message: AssistantMessage, reply: ApiReply): AssistantMessage {
+  if (reply.status === "answer") return { ...message, status: "answer", answerId: null, api: reply.answer };
+  return { ...message, status: reply.status, answerId: null, api: null };
 }
 
 /** Splits an answer paragraph into text segments and zero-based source indices. */

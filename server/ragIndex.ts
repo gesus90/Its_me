@@ -20,12 +20,14 @@ export interface PointToWrite {
   payload: Record<string, unknown>;
 }
 
-/** Hit of a search: technical IDs and similarity, no text. */
+/** Hit of a search: technical IDs, content hash and similarity, no text. */
 export interface SearchHit {
   id: string;
   score: number;
   sourceId: string | null;
   type: string | null;
+  /** Content hash stored by the import, so that the chat API can tell whether the entry still matches its source. */
+  contentHash: string | null;
 }
 
 export type IndexResult<T> = { ok: true; value: T } | QdrantError;
@@ -85,7 +87,7 @@ export async function deletePoints(config: QdrantConfig, collection: string, ids
   return { ok: true, value: null };
 }
 
-/** Most similar points to a query vector, with technical IDs only. */
+/** Most similar points to a query vector, with technical IDs and content hashes only. */
 export async function searchIndex(config: QdrantConfig, collection: string, vector: number[], limit: number): Promise<IndexResult<SearchHit[]>> {
   const result = await qdrantRequest(config, `/collections/${collection}/points/query`, { method: "POST", body: { query: vector, limit, with_payload: COMPARED_FIELDS, with_vector: false } });
   if (!result.ok) return result;
@@ -95,7 +97,7 @@ export async function searchIndex(config: QdrantConfig, collection: string, vect
   for (const point of points) {
     const read = readPoint(point);
     if (read === null || !isRecord(point) || typeof point.score !== "number") return invalid(config, "liefert keine Trefferliste");
-    hits.push({ id: read.id, score: point.score, sourceId: read.sourceId, type: read.type });
+    hits.push({ id: read.id, score: point.score, sourceId: read.sourceId, type: read.type, contentHash: read.contentHash });
   }
   return { ok: true, value: hits };
 }

@@ -15,7 +15,7 @@ import { LANGUAGES } from "../src/language";
 import { sampleProfile } from "../src/profile";
 
 function pendingReply(question: string, attempt = 1): AssistantMessage {
-  return { id: "antwort-1", role: "assistant", question, status: "loading", attempt, answerId: null };
+  return { id: "antwort-1", role: "assistant", question, status: "loading", attempt, answerId: null, language: "de", api: null };
 }
 
 /** IDs, order and structure of content that has to be identical in every language; only the texts may differ. */
@@ -323,12 +323,14 @@ describe("Lebenslauf unter Erfahrungen", () => {
 describe("Auslieferung ohne Tracking und fremde Server", () => {
   const sourceFiles = Array.from(new Bun.Glob("src/**/*.{ts,tsx,css}").scanSync({ cwd: new URL("..", import.meta.url).pathname }));
 
-  test("der Anwendungscode nutzt kein Netzwerk und vom Browser-Speicher nur localStorage für die Sprachwahl", async () => {
+  test("der Anwendungscode sendet nur Fragen an die Chat-API derselben Website und nutzt vom Browser-Speicher nur localStorage für die Sprachwahl", async () => {
     expect(sourceFiles.length).toBeGreaterThan(0);
     for (const file of sourceFiles) {
       const content = await Bun.file(new URL(`../${file}`, import.meta.url)).text();
-      expect(content).not.toMatch(/\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|sessionStorage|indexedDB|caches|document\.cookie|cookieStore)\b/);
+      expect(content).not.toMatch(/\b(XMLHttpRequest|WebSocket|EventSource|sendBeacon|sessionStorage|indexedDB|caches|document\.cookie|cookieStore)\b/);
       expect(content).not.toMatch(/https?:\/\//);
+      // The only request of the site: a question to the chat API of the same site, and only in the chat module.
+      if (file !== "src/chatApi.ts") expect({ file, fetch: /\bfetch\b/.test(content) }).toEqual({ file, fetch: false });
       // Only the language module touches localStorage, and only for the key of the language choice.
       if (file !== "src/language.ts") expect({ file, storage: /\blocalStorage\b/.test(content) }).toEqual({ file, storage: false });
     }
@@ -337,6 +339,11 @@ describe("Auslieferung ohne Tracking und fremde Server", () => {
     expect([...new Set(Array.from(language.matchAll(/localStorage\.?(\w*)/g), (match) => match[1]))].sort()).toEqual(["", "getItem"]);
     expect(language).toContain('storage.setItem(STORAGE_KEY, language)');
     expect(language).toContain('storage.getItem(STORAGE_KEY)');
+    // The chat module sends to the relative address of the chat API only, with the question and the language.
+    const chat = await Bun.file(new URL("../src/chatApi.ts", import.meta.url)).text();
+    expect(chat).toContain('export const CHAT_API_PATH = "/api/chat";');
+    expect(Array.from(chat.matchAll(/\brequest\(([^,]+),/g), (match) => match[1])).toEqual(["CHAT_API_PATH"]);
+    expect(chat).toContain("body: JSON.stringify({ question, language }),");
   });
 
   test("Build und Seite hängen weder von einem Backend noch von einem Qdrant-Dienst ab", async () => {

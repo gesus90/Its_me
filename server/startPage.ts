@@ -15,13 +15,34 @@ export const EXAMPLE_DISPLAY_NAME = "Max Beispiel";
 export type StartPageName = { kind: "example"; displayName: string } | { kind: "approved"; displayName: string } | { kind: "neutral" };
 
 /**
+ * Where the chat of the built site gets its answers: `demo` from the fictional demo answers in the browser, `api` from
+ * the chat API of the same site (`POST /api/chat`, docs/Configuration.md, section 14).
+ */
+export type ChatMode = "demo" | "api";
+
+/**
  * Result for the build: the name for the title, the public profile of your own file (`null` for the template, whose
- * fictional sample profile the site shows instead) with the approved AI images of its stations and the number of
- * approved images whose station is not on the journey, or the message why your own file or an image was not taken over.
+ * fictional sample profile the site shows instead) with the approved AI images of its stations, the number of approved
+ * images whose station is not on the journey and the chat mode, or the message why your own file, an image or the chat
+ * mode was not taken over.
  */
 export type StartPageResult =
-  | { ok: true; name: StartPageName; profile: PublicProfile | null; images: JourneyImage[]; outsideImages: number }
+  | { ok: true; name: StartPageName; profile: PublicProfile | null; images: JourneyImage[]; outsideImages: number; chat: ChatMode }
   | { ok: false; message: string };
+
+/**
+ * Chat mode from `CHAT_MODE` in the build environment: without a value the demo, `api` for the chat API. The release
+ * tool always builds with `api` (`server/siteRelease.ts`), so a production page never answers with demo data.
+ */
+export function readChatMode(env: Environment): ChatMode | null {
+  const value = env.CHAT_MODE?.trim() || "demo";
+  return value === "demo" || value === "api" ? value : null;
+}
+
+/** Description of the chat mode for the message of the build. */
+export function describeChatMode(chat: ChatMode): string {
+  return chat === "api" ? "Antworten über die Chat-API unter /api/chat derselben Website" : "Demo-Antworten im Browser, ohne Anfrage";
+}
 
 /**
  * The name for the title of the start page. From your own file it comes only with `publish.displayName: true` and a
@@ -57,10 +78,12 @@ export function startPageProfile(load: Extract<CvLoad, { ok: true }>): PublicPro
  * invalid file of your own stops the build with the same messages as the backend start instead of delivering a page
  * with wrong data. With a file of your own and `TIMELINE_DIR`, the approved AI images of the stations on the journey
  * come along (`approvedJourneyImages`); an approved image that was changed or no longer meets the requirements stops
- * the build as well.
+ * the build as well. `CHAT_MODE` decides where the chat gets its answers (`readChatMode`).
  */
 export async function loadStartPage(env: Environment = process.env, templatePath?: string): Promise<StartPageResult> {
-  const none = { images: [], outsideImages: 0 };
+  const chat = readChatMode(env);
+  if (chat === null) return { ok: false, message: "CHAT_MODE muss demo oder api sein." };
+  const none = { images: [], outsideImages: 0, chat };
   if ((env.CV_FILE?.trim() ?? "") === "") return { ok: true, name: { kind: "example", displayName: EXAMPLE_DISPLAY_NAME }, profile: null, ...none };
   const load = await loadCv(env, templatePath);
   if (!load.ok) return { ok: false, message: cvFailureLines(load).join("\n") };
@@ -68,5 +91,5 @@ export async function loadStartPage(env: Environment = process.env, templatePath
   if (load.source.kind === "template") return { ok: true, name, profile: null, ...none };
   const images = await approvedJourneyImages(env, journeyStations(load.cv));
   if (!images.ok) return { ok: false, message: `Bilder der Reise: ${images.message}` };
-  return { ok: true, name, profile: publicProfile(load.cv), images: images.images, outsideImages: images.outside };
+  return { ok: true, name, profile: publicProfile(load.cv), images: images.images, outsideImages: images.outside, chat };
 }

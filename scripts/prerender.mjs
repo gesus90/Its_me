@@ -1,5 +1,5 @@
 import { describePublicProfile } from "../server/profilePage.ts";
-import { describeStartPageName, loadStartPage } from "../server/startPage.ts";
+import { describeChatMode, describeStartPageName, loadStartPage } from "../server/startPage.ts";
 import { checkPortrait, PORTRAIT_FILES, portraitAddress } from "../src/portrait.ts";
 import { journeyImageAddress } from "../src/profile.ts";
 import { linkFontFiles, renderStaticPage } from "../src/staticPage.tsx";
@@ -17,6 +17,7 @@ const startPage = await loadStartPage();
 if (!startPage.ok) throw new Error(`Name und Profil der Startseite fehlen. ${startPage.message}`);
 console.log(`Vorrendern: Titel der Startseite: ${describeStartPageName(startPage.name)}.`);
 console.log(`Vorrendern: Profil: ${describePublicProfile(startPage.profile)}.`);
+console.log(`Vorrendern: Chat: ${describeChatMode(startPage.chat)}.`);
 
 // The portrait between subtitle and input field: the first file from PORTRAIT_FILES in the assets directory. It is
 // copied unchanged under a name with a content hash; without a file the start page has no image block. A file that does
@@ -56,7 +57,7 @@ const outside = startPage.outsideImages === 0 ? "" : `, ${startPage.outsideImage
 console.log(`Vorrendern: Bilder der Reise: ${images.size === 0 ? "keine" : `${images.size} ${images.size === 1 ? "freigegebenes Bild" : "freigegebene Bilder"} (${[...images.values()].map((address) => address.slice(2)).join(", ")})`}${outside}.`);
 
 const page = Bun.file(`${DIR}/index.html`);
-await Bun.write(page, renderStaticPage(await page.text(), startPage.name, portrait, profile));
+await Bun.write(page, renderStaticPage(await page.text(), startPage.name, portrait, profile, startPage.chat));
 
 // Bun emits the fonts requested via preload as separate files but additionally inlines them in the stylesheet as
 // data: URLs. The stylesheet should reference the files so that each font is loaded only once.

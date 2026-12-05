@@ -6,7 +6,7 @@ import type { Cv, Profile } from "./cv";
 import { CV_TEMPLATE_PATH, type CvLoad, type CvSource } from "./cvFile";
 import { PROFILE_WITHOUT_EXTRAS, SKILL_WITHOUT_EXTRAS, profilePublish, recordPublish } from "./cvFixtures.test";
 import { encodePng } from "./png";
-import { describeStartPageName, EXAMPLE_DISPLAY_NAME, loadStartPage, startPageName, startPageProfile } from "./startPage";
+import { describeChatMode, describeStartPageName, EXAMPLE_DISPLAY_NAME, loadStartPage, readChatMode, startPageName, startPageProfile } from "./startPage";
 import { VARIANTS_DIR } from "./timelineCommands";
 import { MANIFEST_FILE } from "./timelineManifest";
 import { renderPlaceholder } from "./timelinePlaceholder";
@@ -86,7 +86,7 @@ describe("Name und Profil für das ausgelieferte HTML", () => {
   test("ohne CV_FILE gelten Beispielname und Beispielprofil, ohne die Vorlage zu lesen", async () => {
     const missingTemplate = join(DIR, "keine-vorlage.jsonl");
     for (const env of [{}, { CV_FILE: "" }, { CV_FILE: "  " }]) {
-      expect(await loadStartPage(env, missingTemplate)).toEqual({ ok: true, name: { kind: "example", displayName: EXAMPLE_DISPLAY_NAME }, profile: null, images: [], outsideImages: 0 });
+      expect(await loadStartPage(env, missingTemplate)).toEqual({ ok: true, name: { kind: "example", displayName: EXAMPLE_DISPLAY_NAME }, profile: null, images: [], outsideImages: 0, chat: "demo" });
     }
   });
 
@@ -97,6 +97,7 @@ describe("Name und Profil für das ausgelieferte HTML", () => {
       profile: null,
       images: [],
       outsideImages: 0,
+      chat: "demo",
     });
   });
 
@@ -109,9 +110,10 @@ describe("Name und Profil für das ausgelieferte HTML", () => {
       profile: { role: "Projektleitung", facts: { role: "Projektleitung" }, strengths: [], samples: [], stations: [] },
       images: [],
       outsideImages: 0,
+      chat: "demo",
     });
     const neutral = await loadStartPage({ CV_FILE: unapproved });
-    expect(neutral).toEqual({ ok: true, name: { kind: "neutral" }, profile: { facts: {}, strengths: [], samples: [], stations: [] }, images: [], outsideImages: 0 });
+    expect(neutral).toEqual({ ok: true, name: { kind: "neutral" }, profile: { facts: {}, strengths: [], samples: [], stations: [] }, images: [], outsideImages: 0, chat: "demo" });
     expect(JSON.stringify(neutral)).not.toContain("GEHEIM");
   });
 
@@ -156,12 +158,24 @@ describe("Name und Profil für das ausgelieferte HTML", () => {
     expect(JSON.stringify(result)).not.toContain("GEHEIM");
   });
 
+  test("CHAT_MODE wählt Demo-Antworten oder die Chat-API; ein anderer Wert hält den Build an", async () => {
+    for (const [value, chat] of [[undefined, "demo"], ["", "demo"], ["demo", "demo"], [" api ", "api"]] as const) {
+      expect(readChatMode({ CHAT_MODE: value })).toBe(chat);
+      expect(await loadStartPage({ CHAT_MODE: value })).toMatchObject({ ok: true, chat });
+    }
+    expect(readChatMode({ CHAT_MODE: "fastapi" })).toBeNull();
+    expect(await loadStartPage({ CHAT_MODE: "fastapi", CV_FILE: join(DIR, "nie-gelesen.jsonl") })).toEqual({ ok: false, message: "CHAT_MODE muss demo oder api sein." });
+    expect(describeChatMode("api")).toBe("Antworten über die Chat-API unter /api/chat derselben Website");
+    expect(describeChatMode("demo")).toBe("Demo-Antworten im Browser, ohne Anfrage");
+  });
+
   test("ohne Argument liest die Funktion CV_FILE aus der Serverkonfiguration des Prozesses", async () => {
-    const before = { CV_FILE: process.env.CV_FILE, TIMELINE_DIR: process.env.TIMELINE_DIR };
+    const before = { CV_FILE: process.env.CV_FILE, TIMELINE_DIR: process.env.TIMELINE_DIR, CHAT_MODE: process.env.CHAT_MODE };
     process.env.CV_FILE = cvFile("prozess.jsonl", { name: "Kim Muster", displayName: "Robin Probe", publish: { displayName: true } });
     delete process.env.TIMELINE_DIR;
+    process.env.CHAT_MODE = "api";
     try {
-      expect(await loadStartPage()).toEqual({ ok: true, name: { kind: "approved", displayName: "Robin Probe" }, profile: { facts: {}, strengths: [], samples: [], stations: [] }, images: [], outsideImages: 0 });
+      expect(await loadStartPage()).toEqual({ ok: true, name: { kind: "approved", displayName: "Robin Probe" }, profile: { facts: {}, strengths: [], samples: [], stations: [] }, images: [], outsideImages: 0, chat: "api" });
     } finally {
       for (const [key, value] of Object.entries(before)) {
         if (value === undefined) delete process.env[key];

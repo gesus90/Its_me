@@ -55,8 +55,8 @@ describe("Name der Vorlage", () => {
 
 describe("Badges der README", () => {
   // The badges are local SVG files, so the README loads nothing from a badge service. Their versions are taken from the
-  // configuration that actually runs; a version update without the matching badge fails here. Qdrant is prepared as an
-  // internal service, but answers from it (RAG) are planned, so its badge says so.
+  // configuration that actually runs; a version update without the matching badge fails here. Qdrant runs as an internal
+  // service, and the chat API answers from it (RAG), so its badge says so.
   const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
     packageManager: string;
     dependencies: Record<string, string>;
@@ -67,7 +67,7 @@ describe("Badges der README", () => {
     bun: `Bun ${pkg.packageManager.replace("bun@", "")}`,
     react: `React ${pkg.dependencies.react}`,
     typescript: `TypeScript ${pkg.devDependencies.typescript}`,
-    qdrant: `Qdrant ${qdrantImage} · RAG planned`,
+    qdrant: `Qdrant ${qdrantImage} · RAG chat`,
   };
 
   test("die README zeigt genau die lokalen Badges für Bun, React, TypeScript und Qdrant", () => {

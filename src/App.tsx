@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { demoAnswer, isPendingReply, resolveReply, type ChatMessage, type DemoMode } from "./chat";
+import { applyApiReply, isPendingReply, resolveReply, type ChatMessage, type DemoMode } from "./chat";
+import { askChat, type ChatMode } from "./chatApi";
 import { Backdrop } from "./components/Backdrop";
+import { panelSources } from "./components/AssistantReply";
 import { ChatView, type ActiveSource } from "./components/ChatView";
 import { Composer } from "./components/Composer";
 import { ExperienceView } from "./components/ExperienceView";
@@ -39,6 +41,13 @@ export interface AppProps {
    * the view shows the marked sample profile.
    */
   profile?: PublicProfile | null;
+  /**
+   * Where answers come from: the demo answers in the browser, or the chat API of the same site with your own approved
+   * sources. In the build it is part of the prerendered markup (`readChatMode`); on the development server it is the demo.
+   */
+  chatMode?: ChatMode;
+  /** Asks the chat API; tests replace it instead of the network. */
+  requestAnswer?: typeof askChat;
   /** Simulated demo response time in milliseconds. */
   replyDelayMs?: number;
 }
@@ -67,7 +76,9 @@ function scrollToLatestQuestion(element: HTMLElement) {
   element.scrollTop = latest === null ? 0 : latest.offsetTop - 12;
 }
 
-export function App({ demoMode, language: initial, startName, portrait = null, profile = null, replyDelayMs = 900 }: AppProps) {
+export function App({ demoMode: requestedMode, language: initial, startName, portrait = null, profile = null, chatMode = "demo", requestAnswer = askChat, replyDelayMs = 900 }: AppProps) {
+  // The forced demo states belong to the demo answers; with the chat API every question gets its real answer.
+  const demoMode = chatMode === "api" ? "normal" : requestedMode;
   const [language, setLanguage] = useState<Language>(initial);
   // Confirms a manual switch to screen readers; empty on load, so nothing is announced then.
   const [announcement, setAnnouncement] = useState("");
@@ -95,13 +106,25 @@ export function App({ demoMode, language: initial, startName, portrait = null, p
   }, [language, startName]);
 
   useEffect(() => {
+    // Exactly one request per pending question. A new attempt or leaving the page aborts it, and a late reply of an
+    // aborted request changes nothing.
+    if (pending === undefined || chatMode !== "api") return;
+    const controller = new AbortController();
+    void requestAnswer(pending.question, pending.language, controller.signal).then((reply) => {
+      if (controller.signal.aborted) return;
+      setMessages((current) => current.map((message) => (message.id === pending.id ? applyApiReply(pending, reply) : message)));
+    });
+    return () => controller.abort();
+  }, [pending, chatMode, requestAnswer]);
+
+  useEffect(() => {
     // In the "laden" state the request stays open so the loading view can be inspected at leisure.
-    if (pending === undefined || demoMode === "laden") return;
+    if (pending === undefined || chatMode === "api" || demoMode === "laden") return;
     const timer = window.setTimeout(() => {
       setMessages((current) => current.map((message) => (message.id === pending.id ? resolveReply(pending, demoMode) : message)));
     }, replyDelayMs);
     return () => window.clearTimeout(timer);
-  }, [pending, demoMode, replyDelayMs]);
+  }, [pending, chatMode, demoMode, replyDelayMs]);
 
   useEffect(() => {
     // All views share one scroll area, so a section always starts at the top instead of at the chat's scroll position.
@@ -130,7 +153,7 @@ export function App({ demoMode, language: initial, startName, portrait = null, p
     setMessages((current) => [
       ...current,
       { id: `frage-${id}`, role: "user", text },
-      { id: `antwort-${id}`, role: "assistant", question: text, status: "loading", attempt: 1, answerId: null },
+      { id: `antwort-${id}`, role: "assistant", question: text, status: "loading", attempt: 1, answerId: null, language, api: null },
     ]);
     setView("chat");
     setOpenSource(null);
@@ -190,6 +213,7 @@ export function App({ demoMode, language: initial, startName, portrait = null, p
                         <ChatView
                           startName={startName}
                           portrait={portrait}
+                          chatMode={chatMode}
                           messages={messages}
                           busy={pending !== undefined}
                           activeSource={openSource}
@@ -220,6 +244,7 @@ export function App({ demoMode, language: initial, startName, portrait = null, p
                     busy={pending !== undefined}
                     ready={hydrated}
                     demoMode={demoMode}
+                    chatMode={chatMode}
                     onSubmit={ask}
                     value={draft}
                     onValueChange={setDraft}
@@ -234,7 +259,8 @@ export function App({ demoMode, language: initial, startName, portrait = null, p
             <>
               <div className="scrim" aria-hidden="true" onClick={closeSource} />
               <SourcePanel
-                sources={demoAnswer(language, openSource.answerId).sources}
+                sources={panelSources(messages, openSource.messageId, language, UI_TEXTS[language])}
+                approved={chatMode === "api" ? UI_TEXTS[language].api.approvedSource : UI_TEXTS[language].approvedSource}
                 index={openSource.index}
                 onSelect={(index) => setOpenSource({ ...openSource, index })}
                 onClose={closeSource}
