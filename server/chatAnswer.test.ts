@@ -442,3 +442,38 @@ describe("Prüfung der Modellantwort", () => {
     );
   });
 });
+
+describe("Anweisungen an das Antwortmodell", () => {
+  /** The worked examples of the instructions: per answer language the evidence and the replies it shows. */
+  function examples(): { language: "de" | "en"; evidence: string; replies: string[] }[] {
+    const lines = SYSTEM_PROMPT.split("\n");
+    return (["de", "en"] as const).map((language) => {
+      const start = lines.findIndex((line) => line.startsWith(`Example with the answer language ${language === "de" ? "German" : "English"} and the evidence [1] `));
+      const evidence = start === -1 ? "" : lines[start].replace(/^.* and the evidence \[1\] /, "").replace(/:$/, "");
+      const replies: string[] = [];
+      for (const line of start === -1 ? [] : lines.slice(start + 1)) {
+        const reply = /^- For ".+" the whole reply is: (.+)$/.exec(line)?.[1];
+        if (reply === undefined) break;
+        replies.push(reply);
+      }
+      return { language, evidence, replies };
+    });
+  }
+
+  test("zeigen für jede Antwortsprache ein Beispiel in ganzen Sätzen, das die Prüfung gegen seinen Beleg besteht", () => {
+    // With an English example only, a small local model answered German questions with the field names and values of
+    // the evidence ("Ist abgelaufen: 2013-06 [1]") instead of a sentence, and that answer in the history then hid
+    // what the next follow-up referred to.
+    for (const { language, evidence, replies } of examples()) {
+      const sentences = replies.filter((reply) => reply !== NO_EVIDENCE);
+      // The language is part of the compared value, so that a failure names the language without an example.
+      expect({ language, example: sentences.length > 0 }).toEqual({ language, example: true });
+      for (const reply of sentences) {
+        expect(reply).toMatch(/^(Ich|Meine?|I|My) .+ \[1\]\.$/);
+        expect(checkModelAnswer(reply, true, [evidence], language, language)).toMatchObject({ kind: "usable", cited: [0] });
+      }
+    }
+    expect(SYSTEM_PROMPT).toContain("complete sentences of plain text in the first person");
+    expect(SYSTEM_PROMPT).toContain('"er", "sie", "he" or "she"');
+  });
+});
