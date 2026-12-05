@@ -66,6 +66,11 @@ export interface WorkSample {
   source?: string;
   /** `true` only if the project is approved for the public chat; only then it offers a prepared question. */
   chat: boolean;
+  /**
+   * Stable ID of the project under "Projekte". If that project is shown on the site, the row opens its detail panel, the
+   * same one the project list opens, instead of details of its own.
+   */
+  project?: string;
 }
 
 /**
@@ -139,6 +144,7 @@ const SAMPLE: Record<Language, Omit<ProfileContent, "sample" | "name">> = {
         contribution: "Fiktiv: Kartendaten aus drei Quellen zusammengeführt und die Oberfläche für Planungsteams entworfen.",
         result: "Fiktiv: Planungen dauern statt zwei Tagen zwei Stunden.",
         chat: true,
+        project: "atlas",
       },
       {
         title: "Notizfluss",
@@ -148,6 +154,7 @@ const SAMPLE: Record<Language, Omit<ProfileContent, "sample" | "name">> = {
         contribution: "Fiktiv: ein Werkzeug, das Notizen aus Besprechungen in Aufgaben verwandelt.",
         result: "Fiktiv: im Team täglich genutzt, keine Aufgabe geht mehr verloren.",
         chat: true,
+        project: "notizfluss",
       },
     ],
     stations: [
@@ -215,6 +222,7 @@ const SAMPLE: Record<Language, Omit<ProfileContent, "sample" | "name">> = {
         contribution: "Fictional: merged map data from three sources and designed the interface for planning teams.",
         result: "Fictional: plans take two hours instead of two days.",
         chat: true,
+        project: "atlas",
       },
       {
         title: "Notizfluss",
@@ -224,6 +232,7 @@ const SAMPLE: Record<Language, Omit<ProfileContent, "sample" | "name">> = {
         contribution: "Fictional: a tool that turns meeting notes into tasks.",
         result: "Fictional: used daily by the team, no task gets lost any more.",
         chat: true,
+        project: "notizfluss",
       },
     ],
     stations: [

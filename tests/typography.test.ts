@@ -168,7 +168,9 @@ describe("Typografie", () => {
       .map((match) => match[1].replace(/\/\*[\s\S]*?\*\//g, "").trim());
     // In the profile: role and location, labels of facts and proof, numbers, evidence, subtitles, detail labels, source
     // link and chat entry of work samples, the label and the meta line of the journey, the labels and the skills of the
-    // stations.
+    // stations. In the projects: label and skills of a project, the kinds of media, field labels, the media counter on
+    // the cover and in the panel, role and year in the panel, language label and text of the code, the link below an
+    // embed and the small entries of the preview strip.
     expect(mono).toEqual([
       ".lang button",
       ".pill",
@@ -190,6 +192,18 @@ describe("Typografie", () => {
       ".station-skills",
       ".foot a,\n.foot .mode",
       ".ph",
+      ".project-label",
+      ".project-skills",
+      ".project-kinds",
+      ".project-facts dt,\n.pm-fields dt,\n.pm-links h3",
+      ".project-count",
+      ".project-panel .pm-meta",
+      ".pm-lang",
+      ".pm-code pre",
+      ".project-panel .pm-count",
+      ".pm-open",
+      ".pm-thumb-code",
+      ".pm-thumb-embed",
     ]);
     // The privacy sentence in the footer is body text; only the links in it are labels.
     expect(rule(".foot")).not.toContain("--font-mono");

@@ -345,11 +345,7 @@ describe("Chat mit Demo-Antworten", () => {
     const reply = lastReply(container);
     expect(reply.className).toContain("answer");
     expect(element(reply, ".tag").textContent).toBe("Demo-Antwort");
-    expect(Array.from(reply.querySelectorAll(".sc b")).map((title) => title.textContent)).toEqual([
-      "Its me!",
-      "Beispielprojekt Web",
-      "Beispielprojekt Automatisierung",
-    ]);
+    expect(Array.from(reply.querySelectorAll(".sc b")).map((title) => title.textContent)).toEqual(["Its me!", "Atlas – Kartenwerkzeug", "Notizfluss"]);
     expect(reply.querySelectorAll(".cite")).toHaveLength(3);
     expect(Array.from(reply.querySelectorAll(".ok")).every((tag) => tag.textContent === "Freigegeben · Demo")).toBe(true);
 
@@ -518,8 +514,13 @@ describe("Navigation", () => {
     expect(visibleView(container).getAttribute("data-view")).toBe("profil");
     expect(element(visibleView(container), ".profile h1").textContent).toBe("Max Beispiel");
 
+    await click(buttonByText(nav, "Projekte"));
+    expect(buttonByText(nav, "Projekte").getAttribute("aria-current")).toBe("page");
+    expect(visibleView(container).getAttribute("data-view")).toBe("projekte");
+    expect(element(visibleView(container), ".projects h1").textContent).toBe("Woran ich gearbeitet habe");
+    expect(Array.from(visibleView(container).querySelectorAll(".project h2"), (title) => title.textContent)).toEqual(["Atlas – Kartenwerkzeug", "Notizfluss", "Auswertung in Echtzeit"]);
+
     for (const [label, view, cards] of [
-      ["Projekte", "projekte", ["Its me!", "Beispielprojekt Web", "Beispielprojekt Automatisierung"]],
       ["Erfahrungen", "erfahrungen", ["Stationen folgen"]],
       ["Kontakt", "kontakt", ["Kontaktwege", "Kein Versand", "Datenschutz"]],
     ] as const) {
@@ -536,7 +537,7 @@ describe("Navigation", () => {
     expect(buttonByText(nav, "Chat").getAttribute("aria-current")).toBe("page");
     expect(element(container, ".u").textContent).toBe("Wie kann ich Kontakt aufnehmen?");
 
-    await click(buttonByText(nav, "Projekte"));
+    await click(buttonByText(nav, "Erfahrungen"));
     expect(element<HTMLButtonElement>(visibleView(container), ".ask").disabled).toBe(true);
     await wait(60);
     expect(element<HTMLButtonElement>(visibleView(container), ".ask").disabled).toBe(false);
@@ -822,16 +823,18 @@ describe("Sprachwahl", () => {
     expect(element(profile, ".journey h2").textContent).toBe("From school to today");
     expect(Array.from(profile.querySelectorAll(".station h3"), (title) => title.textContent)).toEqual(["A levels (Abitur)", "B. Sc. Computer Science", "Software development", "Project lead"]);
 
-    for (const [label, eyebrow, cards] of [
-      ["Projects", "Projects · Sample data", ["Its me!", "Web sample project", "Automation sample project"]],
-      ["Contact", "Contact · Sample data", ["Ways to get in touch", "No sending", "Privacy"]],
-    ] as const) {
-      await click(buttonByText(nav, label));
-      const shown = visibleView(container);
-      expect(element(shown, ".eyebrow").textContent).toBe(eyebrow);
-      expect(element(shown, "h1").textContent).toBe(label);
-      expect(Array.from(shown.querySelectorAll(".sc b"), (title) => title.textContent)).toEqual([...cards]);
-    }
+    await click(buttonByText(nav, "Projects"));
+    const projects = visibleView(container);
+    expect(element(projects, ".pill").textContent).toBe("Sample data");
+    expect(element(projects, "h1").textContent).toBe("What I have worked on");
+    expect(Array.from(projects.querySelectorAll(".project h2"), (title) => title.textContent)).toEqual(["Atlas – map tool", "Notizfluss", "Real-time analytics"]);
+    expect(Array.from(projects.querySelectorAll(".project-filter .skill"), (chip) => chip.textContent)).toEqual(["All", "Python", "TypeScript", "Scrum", "Team leadership", "Data analysis"]);
+
+    await click(buttonByText(nav, "Contact"));
+    const shown = visibleView(container);
+    expect(element(shown, ".eyebrow").textContent).toBe("Contact · Sample data");
+    expect(element(shown, "h1").textContent).toBe("Contact");
+    expect(Array.from(shown.querySelectorAll(".sc b"), (title) => title.textContent)).toEqual(["Ways to get in touch", "No sending", "Privacy"]);
     expect(element(visibleView(container), ".ask").textContent).toBe("Ask in the chat: How can I get in touch?");
 
     await click(buttonByText(nav, "Experience"));

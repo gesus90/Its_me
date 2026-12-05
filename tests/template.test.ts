@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { DEMO_ANSWERS, SECTIONS } from "../src/demoData";
+import { DEMO_ANSWERS } from "../src/demoData";
 import { WORK_SAMPLES } from "../src/experience";
 import { LANGUAGES } from "../src/language";
 import { documentText, EXAMPLE_START_NAME } from "../src/startName";
@@ -23,7 +23,7 @@ function trackedTextFiles() {
 }
 
 describe("Name der Vorlage", () => {
-  test("Paketname, Dokumenttitel, Demo-Quelle, Projekte und erste Arbeitsprobe verwenden „Its me!“", () => {
+  test("Paketname, Dokumenttitel, Demo-Quelle, Antwort zu Projekten und erste Arbeitsprobe verwenden „Its me!“", () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { name: string };
     expect(pkg.name).toBe("its-me");
     expect(readFileSync(join(ROOT, "bun.lock"), "utf8")).toContain('"name": "its-me"');
@@ -38,7 +38,8 @@ describe("Name der Vorlage", () => {
       const siteSources = DEMO_ANSWERS[language].flatMap((answer) => answer.sources).filter((source) => source.id === "its-me");
       expect(siteSources.length).toBeGreaterThan(0);
       for (const source of siteSources) expect(source.title).toBe(SITE_NAME);
-      expect(SECTIONS[language].projekte.items[0].title).toBe(SITE_NAME);
+      // In the answer about projects, the site itself is the first source, a project approved only for the chat.
+      expect(DEMO_ANSWERS[language].find((answer) => answer.id === "projekte")?.sources[0].title).toBe(SITE_NAME);
       expect(WORK_SAMPLES[language][0].id).toBe("its-me");
       expect(WORK_SAMPLES[language][0].title).toBe(SITE_NAME);
     }

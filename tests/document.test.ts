@@ -172,8 +172,12 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
     "From school to today",
     "B. Sc. Computer Science",
     "Skills: Python · Teamwork",
-    "A selection of projects.",
-    "Automation sample project",
+    "What I have worked on",
+    "A selection with pictures, short explanations and links.",
+    "Atlas – map tool",
+    "Skills: Python · TypeScript",
+    "My contribution",
+    "Built the map, the legend and the export as an A3 plan.",
     "CV with career path, skills and work samples.",
     "Career path",
     "Stations to follow",
@@ -198,8 +202,12 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
     "Von der Schule bis heute",
     "B. Sc. Informatik",
     "Fähigkeiten: Python · Teamarbeit",
-    "Eine Auswahl von Projekten.",
-    "Beispielprojekt Automatisierung",
+    "Woran ich gearbeitet habe",
+    "Eine Auswahl mit Bildern, kurzen Erklärungen und Verweisen.",
+    "Atlas – Kartenwerkzeug",
+    "Fähigkeiten: Python · TypeScript",
+    "Mein Beitrag",
+    "Karte, Legende und Export als A3-Plan umgesetzt.",
     "Lebenslauf mit Werdegang, Fähigkeiten und Arbeitsproben.",
     "Werdegang",
     "Stationen folgen",
@@ -222,7 +230,12 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
   for (const markup of [root, german]) {
     expect(markup).toMatch(/<input[^>]* disabled=""/);
     expect(markup).not.toMatch(/Demo-Zustand|Demo state/);
-    expect(markup).not.toMatch(/href="(?!#impressum"|#datenschutz")/);
+    // Besides "Impressum" and "Datenschutz", only https links of the sample projects, which open in a new tab and never
+    // change the address of this page.
+    expect(markup).not.toMatch(/href="(?!#impressum"|#datenschutz"|https:\/\/)/);
+    const external = markup.match(/<a [^>]*href="https:[^>]*>/g) ?? [];
+    expect(external.length).toBeGreaterThan(0);
+    for (const link of external) expect(link).toMatch(/target="_blank" rel="noopener noreferrer"/);
     // Both switches are in the markup; the stylesheet shows one of them per width and none without JavaScript.
     expect(markup.match(/<div class="lang lang-(top|foot)" role="group"/g)).toHaveLength(2);
   }
@@ -303,7 +316,8 @@ test("ein Bild aus assets steht vorgerendert zwischen Untertitel und Eingabefeld
   for (const name of [EXAMPLE_START_NAME, APPROVED, NEUTRAL]) {
     const plain = renderStaticPage(await template(), name);
     expect(plain).toBe(renderStaticPage(await template(), name, null));
-    for (const trace of ["data-portrait", 'class="portrait"', "<img"]) expect(plain).not.toContain(trace);
+    // The sample projects have pictures of their own; none of them is a portrait.
+    for (const trace of ["data-portrait", 'class="portrait"', 'src="./portrait-']) expect(plain).not.toContain(trace);
   }
 });
 

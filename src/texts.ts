@@ -3,6 +3,7 @@ import type { ForcedDemoMode } from "./chat";
 import type { ApiAnswer, SourceType } from "./chatApi";
 import { DEFAULT_LANGUAGE, type DocumentText, type Language } from "./language";
 import type { FactId, StationKind } from "./profile";
+import type { MediaKind } from "./projects";
 
 /** Fixed interface texts per language. Content such as demo answers, areas and the CV lives in `demoData.ts` and `experience.ts`. */
 export interface UiTexts {
@@ -65,6 +66,8 @@ export interface UiTexts {
   profile: ProfileTexts;
   /** Texts of the journey "Von der Schule bis heute" below the main profile. */
   journey: JourneyTexts;
+  /** Texts of the "Projekte" view and its detail panel. */
+  projects: ProjectTexts;
   /** Texts of the chat that answers through the chat API from approved sources instead of the demo. */
   api: ApiTexts;
 }
@@ -124,6 +127,63 @@ export interface ProfileTexts {
   newTab: string;
   /** Invisible addition to evidence links that names what they do. */
   prepare: string;
+}
+
+/** Texts of the "Projekte" view and of the detail panel that projects, work samples and source cards open. */
+export interface ProjectTexts {
+  title: string;
+  lead: string;
+  /** Neutral sentence of a file of your own without approved projects; it points to the chat. */
+  empty: string;
+  /** Button that opens the chat with `emptyQuestion` in the input field. */
+  emptyAsk: string;
+  emptyQuestion: string;
+  /** Accessible name of the skill filter and its first button. */
+  filter: string;
+  all: string;
+  /** Invisible confirmation of a selected skill with the number of matching projects. */
+  filtered: (skill: string, count: number) => string;
+  /** Prefix of the skills of a project. */
+  skills: string;
+  /** Visible text of the button that opens the detail panel. */
+  details: string;
+  /** Accessible name of that button with the title of the project. */
+  detailsOf: (title: string) => string;
+  /** Number of media on the cover ("4 Medien"). */
+  mediaCount: (count: number) => string;
+  /** Name of every kind of medium, on the cover, in the counter of the panel and in the note of a project without a picture. */
+  kinds: Record<MediaKind, string>;
+  /** Accessible name of the play button on the poster of a video in the list; it opens the panel. */
+  watch: (title: string) => string;
+  /** Label of the panel header ("Projekt · Atlas"). */
+  panelLabel: (title: string) => string;
+  close: string;
+  closePanel: string;
+  /** Counter of the media in the panel ("1 / 4 · Bild"). */
+  position: (number: number, count: number, kind: string) => string;
+  previous: string;
+  next: string;
+  /** Accessible name of the preview strip and of each of its entries. */
+  strip: string;
+  thumb: (number: number, count: number, kind: string) => string;
+  /** Labels of the fields of the panel. */
+  fields: { role: string; contribution: string; result: string; links: string };
+  /** "Im Chat fragen" in the panel footer and the editable question it prepares. */
+  ask: string;
+  question: (title: string) => string;
+  copy: string;
+  copied: string;
+  copyFailed: string;
+  /** Accessible name of the code block with its language. */
+  codeLabel: (language: string) => string;
+  /** Surface of an embed before it is loaded: host, note and button. */
+  embedFrom: (host: string) => string;
+  embedNote: string;
+  load: string;
+  /** Link that opens the embedded page in a new tab instead. */
+  openPage: (host: string) => string;
+  /** Invisible addition to links that open in a new tab. */
+  newTab: string;
 }
 
 /** Texts of the journey. */
@@ -249,6 +309,42 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
       stations: "Stationen",
       imageAlt: (name, title) => `Porträt von ${name} in der Station ${title}`,
     },
+    projects: {
+      title: "Woran ich gearbeitet habe",
+      lead: "Eine Auswahl mit Bildern, kurzen Erklärungen und Verweisen. Mehr dazu erzählt dir der Chat.",
+      empty: "Hier stehen noch keine freigegebenen Projekte. Frag im Chat nach meiner Arbeit.",
+      emptyAsk: "Im Chat fragen",
+      emptyQuestion: "Woran hast du gearbeitet?",
+      filter: "Projekte nach Fähigkeit filtern",
+      all: "Alle",
+      filtered: (skill, count) => `„${skill}“: ${count} ${count === 1 ? "Projekt" : "Projekte"}`,
+      skills: "Fähigkeiten",
+      details: "Details",
+      detailsOf: (title) => `Details zu ${title}`,
+      mediaCount: (count) => `${count} Medien`,
+      kinds: { image: "Bild", gif: "GIF", video: "Video", code: "Code", embed: "Einbettung" },
+      watch: (title) => `Video ansehen: ${title}`,
+      panelLabel: (title) => `Projekt · ${title}`,
+      close: "Schließen",
+      closePanel: "Projektdetails schließen",
+      position: (number, count, kind) => `${number} / ${count} · ${kind}`,
+      previous: "Vorheriges Medium",
+      next: "Nächstes Medium",
+      strip: "Medien",
+      thumb: (number, count, kind) => `Medium ${number} von ${count}: ${kind}`,
+      fields: { role: "Meine Rolle", contribution: "Mein Beitrag", result: "Ergebnis", links: "Verweise" },
+      ask: "Im Chat fragen",
+      question: (title) => `Wie wurde das Projekt „${title}“ umgesetzt?`,
+      copy: "Kopieren",
+      copied: "Kopiert",
+      copyFailed: "Kopieren nicht möglich",
+      codeLabel: (language) => `Code: ${language}`,
+      embedFrom: (host) => `von ${host}`,
+      embedNote: "Fremder Inhalt. Er lädt erst nach einem Klick.",
+      load: "Laden",
+      openPage: (host) => `In neuem Tab öffnen: ${host}`,
+      newTab: "öffnet in einem neuen Tab",
+    },
     api: {
       searching: "Durchsuche die freigegebenen Quellen …",
       errorText: "Die Antwort konnte gerade nicht erstellt werden. Der Chatverlauf wird nicht gespeichert.",
@@ -347,6 +443,42 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
       dot: (number, count, title) => `Station ${number} of ${count}: ${title}`,
       stations: "Stations",
       imageAlt: (name, title) => `Portrait of ${name} at the station ${title}`,
+    },
+    projects: {
+      title: "What I have worked on",
+      lead: "A selection with pictures, short explanations and links. The chat tells you more.",
+      empty: "There are no approved projects here yet. Ask about my work in the chat.",
+      emptyAsk: "Ask in the chat",
+      emptyQuestion: "What have you worked on?",
+      filter: "Filter projects by skill",
+      all: "All",
+      filtered: (skill, count) => `“${skill}”: ${count} ${count === 1 ? "project" : "projects"}`,
+      skills: "Skills",
+      details: "Details",
+      detailsOf: (title) => `Details of ${title}`,
+      mediaCount: (count) => `${count} media`,
+      kinds: { image: "Image", gif: "GIF", video: "Video", code: "Code", embed: "Embed" },
+      watch: (title) => `Watch video: ${title}`,
+      panelLabel: (title) => `Project · ${title}`,
+      close: "Close",
+      closePanel: "Close project details",
+      position: (number, count, kind) => `${number} / ${count} · ${kind}`,
+      previous: "Previous medium",
+      next: "Next medium",
+      strip: "Media",
+      thumb: (number, count, kind) => `Medium ${number} of ${count}: ${kind}`,
+      fields: { role: "My role", contribution: "My contribution", result: "Result", links: "Links" },
+      ask: "Ask in the chat",
+      question: (title) => `How was the project “${title}” built?`,
+      copy: "Copy",
+      copied: "Copied",
+      copyFailed: "Copying not possible",
+      codeLabel: (language) => `Code: ${language}`,
+      embedFrom: (host) => `from ${host}`,
+      embedNote: "Third-party content. It loads only after a click.",
+      load: "Load",
+      openPage: (host) => `Open in a new tab: ${host}`,
+      newTab: "opens in a new tab",
     },
     api: {
       searching: "Searching the approved sources …",

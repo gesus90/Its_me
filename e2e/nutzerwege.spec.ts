@@ -6,7 +6,7 @@ import { DOCK_WIDTH, expect, expectNoHorizontalOverflow, expectTitleBreaksBefore
 /** Areas of the navigation with the main heading of their view; the profile is headed by the name of the person. */
 const SECTIONS = [
   { label: "Profil", view: "profil", heading: "Max Beispiel" },
-  { label: "Projekte", view: "projekte", heading: "Projekte" },
+  { label: "Projekte", view: "projekte", heading: "Woran ich gearbeitet habe" },
   { label: "Erfahrungen", view: "erfahrungen", heading: "Erfahrungen" },
   { label: "Kontakt", view: "kontakt", heading: "Kontakt" },
 ];
@@ -57,7 +57,7 @@ test.describe("Navigation", () => {
     expect(await page.evaluate(() => history.length)).toBe(historyLength);
   });
 
-  test("Dokumenttitel, Projekte und erste Arbeitsprobe tragen den Namen „Its me!“, das Profil den gekennzeichneten Beispielnamen", async ({ page }) => {
+  test("Dokumenttitel und erste Arbeitsprobe tragen den Namen „Its me!“, Profil und Projekte die gekennzeichneten Beispieldaten", async ({ page }) => {
     await openStartPage(page);
     await expect(page).toHaveTitle("Its me! – Max Beispiel: Chat, Profil, Projekte und Erfahrungen (Testvorschau)");
     const nav = navigation(page);
@@ -68,7 +68,8 @@ test.describe("Navigation", () => {
     await expect(visibleView(page).locator(".profile-summary")).toContainText("Fiktives Profil:");
 
     await nav.getByRole("button", { name: "Projekte" }).click();
-    await expect(visibleView(page).locator(".sc b").first()).toHaveText("Its me!");
+    await expect(visibleView(page).locator(".pill")).toHaveText("Beispieldaten");
+    await expect(visibleView(page).locator(".project h2").first()).toHaveText("Atlas – Kartenwerkzeug");
     await nav.getByRole("button", { name: "Erfahrungen" }).click();
     await expect(visibleView(page).getByRole("heading", { level: 3, name: "Its me!", exact: true })).toBeVisible();
     await expectNoHorizontalOverflow(page);
@@ -76,12 +77,12 @@ test.describe("Navigation", () => {
 
   test("„Im Chat fragen“ führt aus einem Bereich mit der passenden Frage in den Chat", async ({ page }) => {
     await openStartPage(page);
-    await navigation(page).getByRole("button", { name: "Projekte" }).click();
-    await visibleView(page).getByRole("button", { name: "Im Chat fragen: Welche Projekte kann ich mir ansehen?" }).click();
+    await navigation(page).getByRole("button", { name: "Kontakt" }).click();
+    await visibleView(page).getByRole("button", { name: "Im Chat fragen: Wie kann ich Kontakt aufnehmen?" }).click();
 
     await expect(visibleView(page)).toHaveAttribute("data-view", "chat");
     await expect(navigation(page).getByRole("button", { name: "Chat" })).toHaveAttribute("aria-current", "page");
-    await expect(page.locator(".u").last()).toHaveText("Welche Projekte kann ich mir ansehen?");
+    await expect(page.locator(".u").last()).toHaveText("Wie kann ich Kontakt aufnehmen?");
     await expect(lastReply(page)).toHaveClass(/\banswer\b/);
   });
 });
@@ -702,7 +703,7 @@ test.describe("Fehlerzustände", () => {
     // The send button is faded only while a reply is loading.
     await expect(page.getByRole("button", { name: "Frage senden" })).toHaveCSS("opacity", "0.5");
     await expect(page.getByRole("heading", { name: "Weitere Fragen" })).toHaveCount(0);
-    await navigation(page).getByRole("button", { name: "Projekte" }).click();
+    await navigation(page).getByRole("button", { name: "Kontakt" }).click();
     await expect(visibleView(page).getByRole("button", { name: /^Im Chat fragen/ })).toBeDisabled();
     await expectNoHorizontalOverflow(page);
   });

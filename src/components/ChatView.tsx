@@ -1,5 +1,6 @@
 import { remainingSuggestions, type ChatMessage } from "../chat";
 import type { ChatMode } from "../chatApi";
+import type { Project } from "../projects";
 import type { StartName } from "../startName";
 import { useLanguage, useTexts } from "../texts";
 import { AssistantReply } from "./AssistantReply";
@@ -24,12 +25,17 @@ interface ChatViewProps {
   messages: ChatMessage[];
   busy: boolean;
   activeSource: ActiveSource | null;
+  /** Projects shown on the site; their source cards open the project detail panel. */
+  projects: readonly Project[];
+  /** ID of the project open in the detail panel, or `null`. */
+  openProject: string | null;
   onAsk: (question: string) => void;
   onRetry: (messageId: string) => void;
   onOpenSource: (source: ActiveSource) => void;
+  onOpenProject: (id: string, trigger: HTMLElement) => void;
 }
 
-export function ChatView({ startName, portrait, chatMode, messages, busy, activeSource, onAsk, onRetry, onOpenSource }: ChatViewProps) {
+export function ChatView({ startName, portrait, chatMode, messages, busy, activeSource, projects, openProject, onAsk, onRetry, onOpenSource, onOpenProject }: ChatViewProps) {
   const language = useLanguage();
   const texts = useTexts();
 
@@ -65,8 +71,11 @@ export function ChatView({ startName, portrait, chatMode, messages, busy, active
               message={message}
               chatMode={chatMode}
               activeSource={activeSource?.messageId === message.id ? activeSource.index : null}
+              projects={projects}
+              openProject={openProject}
               onRetry={onRetry}
               onOpenSource={onOpenSource}
+              onOpenProject={onOpenProject}
             />
           ),
         )}

@@ -292,7 +292,8 @@ describe("Bild im Build", () => {
       const without = build();
       expect(without.ok).toBe(true);
       expect(without.portraits).toEqual([]);
-      for (const trace of ["data-portrait", 'class="portrait"', "<img"]) expect(without.page).not.toContain(trace);
+      // The sample projects have pictures of their own; none of them is a portrait.
+      for (const trace of ["data-portrait", 'class="portrait"', 'src="./portrait-']) expect(without.page).not.toContain(trace);
       expect(without.output).toContain("Vorrendern: Bild der Startseite: keines, assets/ enthält weder portrait.webp noch portrait.png.");
     },
     120_000,

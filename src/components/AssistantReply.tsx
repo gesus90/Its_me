@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { demoAnswer, splitCitations, type AssistantMessage, type ChatMessage } from "../chat";
 import type { ApiAnswer, ChatMode } from "../chatApi";
 import type { DemoSource } from "../demoData";
 import type { Language } from "../language";
+import { coverOf, findProject, projectMedia, stillOf, type CoverMedium, type Project } from "../projects";
 import { useLanguage, useTexts, type UiTexts } from "../texts";
 import type { ActiveSource } from "./ChatView";
 import { SparkIcon } from "./Icons";
@@ -12,8 +14,13 @@ interface AssistantReplyProps {
   chatMode: ChatMode;
   /** Index of this answer's source that is open in the source panel, otherwise `null`. */
   activeSource: number | null;
+  /** Projects shown on the site; a source of one of them opens its detail panel and may show its title picture. */
+  projects: readonly Project[];
+  /** ID of the project open in the detail panel, or `null`. */
+  openProject: string | null;
   onRetry: (messageId: string) => void;
   onOpenSource: (source: ActiveSource) => void;
+  onOpenProject: (id: string, trigger: HTMLElement) => void;
 }
 
 /**
@@ -36,22 +43,22 @@ function apiSource(source: ApiAnswer["sources"][number], texts: UiTexts): DemoSo
   return { id: source.id, category: texts.api.types[source.type], title: source.title, excerpt: [period, source.excerpt].filter((part) => part !== null && part !== "").join(" · "), body: source.body };
 }
 
-export function AssistantReply({ message, chatMode, activeSource, onRetry, onOpenSource }: AssistantReplyProps) {
+export function AssistantReply(props: AssistantReplyProps) {
   const texts = useTexts();
 
   return (
-    <article className={`a ${message.status}`} aria-label={texts.answer}>
+    <article className={`a ${props.message.status}`} aria-label={texts.answer}>
       <div className="av" aria-hidden="true">
         <SparkIcon />
       </div>
       <div className="ab">
-        <ReplyBody message={message} chatMode={chatMode} activeSource={activeSource} onRetry={onRetry} onOpenSource={onOpenSource} />
+        <ReplyBody {...props} />
       </div>
     </article>
   );
 }
 
-function ReplyBody({ message, chatMode, activeSource, onRetry, onOpenSource }: AssistantReplyProps) {
+function ReplyBody({ message, chatMode, activeSource, projects, openProject, onRetry, onOpenSource, onOpenProject }: AssistantReplyProps) {
   const language = useLanguage();
   const texts = useTexts();
   const api = chatMode === "api";
@@ -95,13 +102,14 @@ function ReplyBody({ message, chatMode, activeSource, onRetry, onOpenSource }: A
   }
 
   const open = (index: number) => onOpenSource({ messageId: message.id, index });
+  const links = { projects, openProject, onOpenProject };
   if (message.api !== null) {
     const answer = message.api;
     const paragraphs = answer.origin === "sources" ? [texts.api.sourcesOnly] : answer.paragraphs;
     return (
       // The answer stays in the language of the question, also after a switch; `lang` lets screen readers follow it.
       <div lang={message.language}>
-        <Answer tag={texts.api.origin[answer.origin]} paragraphs={paragraphs} sources={answerSources(message, language, texts)} approved={texts.api.approved} activeSource={activeSource} onOpen={open} />
+        <Answer tag={texts.api.origin[answer.origin]} paragraphs={paragraphs} sources={answerSources(message, language, texts)} approved={texts.api.approved} activeSource={activeSource} onOpen={open} {...links} />
       </div>
     );
   }
@@ -118,7 +126,7 @@ function ReplyBody({ message, chatMode, activeSource, onRetry, onOpenSource }: A
   }
 
   const demo = demoAnswer(language, answerId);
-  return <Answer tag={texts.demoAnswer} paragraphs={demo.paragraphs} sources={demo.sources} approved={texts.approvedDemo} activeSource={activeSource} onOpen={open} />;
+  return <Answer tag={texts.demoAnswer} paragraphs={demo.paragraphs} sources={demo.sources} approved={texts.approvedDemo} activeSource={activeSource} onOpen={open} {...links} />;
 }
 
 interface AnswerProps {
@@ -130,10 +138,25 @@ interface AnswerProps {
   approved: string;
   activeSource: number | null;
   onOpen: (index: number) => void;
+  projects: readonly Project[];
+  openProject: string | null;
+  onOpenProject: (id: string, trigger: HTMLElement) => void;
 }
 
-function Answer({ tag, paragraphs, sources, approved, activeSource, onOpen }: AnswerProps) {
+function Answer({ tag, paragraphs, sources, approved, activeSource, onOpen, projects, openProject, onOpenProject }: AnswerProps) {
   const texts = useTexts();
+  // A source of a project shown on the site opens the same detail panel as the project list. A project that is only
+  // approved for the chat is not among them and stays a text source in the source panel, without a picture.
+  const linked = sources.map((source) => (source.project === undefined ? undefined : findProject(projects, source.project)));
+  const isOn = (index: number) => {
+    const project = linked[index];
+    return project === undefined ? index === activeSource : project.id === openProject;
+  };
+  const openIndex = (index: number, trigger: HTMLElement) => {
+    const project = linked[index];
+    if (project === undefined) onOpen(index);
+    else onOpenProject(project.id, trigger);
+  };
 
   return (
     <>
@@ -148,9 +171,9 @@ function Answer({ tag, paragraphs, sources, approved, activeSource, onOpen }: An
               <button
                 key={position}
                 type="button"
-                className={part.index === activeSource ? "cite on" : "cite"}
+                className={isOn(part.index) ? "cite on" : "cite"}
                 aria-label={texts.citation(part.index + 1, sources[part.index].title)}
-                onClick={() => onOpen(part.index)}
+                onClick={(event) => openIndex(part.index, event.currentTarget)}
               >
                 {part.index + 1}
               </button>
@@ -161,20 +184,31 @@ function Answer({ tag, paragraphs, sources, approved, activeSource, onOpen }: An
       <div className="t">
         <p className="tag">{texts.sources}</p>
         <ul className="cards">
-          {sources.map((source, index) => (
-            <li key={source.id}>
-              <button type="button" className={index === activeSource ? "sc on" : "sc"} aria-expanded={index === activeSource} onClick={() => onOpen(index)}>
-                <span className="cat">
-                  {index + 1} · {source.category}
-                </span>
-                <b>{source.title}</b>
-                <span className="ex">{source.excerpt}</span>
-                <span className="ok">{approved}</span>
-              </button>
-            </li>
-          ))}
+          {sources.map((source, index) => {
+            const project = linked[index];
+            const cover = project === undefined ? undefined : coverOf(projectMedia(project));
+            return (
+              <li key={source.id}>
+                <button type="button" className={isOn(index) ? "sc on" : "sc"} aria-expanded={isOn(index)} onClick={(event) => openIndex(index, event.currentTarget)}>
+                  {cover !== undefined && <SourceCover medium={cover} />}
+                  <span className="cat">
+                    {index + 1} · {source.category}
+                  </span>
+                  <b>{source.title}</b>
+                  <span className="ex">{source.excerpt}</span>
+                  <span className="ok">{approved}</span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </>
   );
+}
+
+/** Title picture of a project on its source card; decorative next to the title, and omitted if it cannot be loaded. */
+function SourceCover({ medium }: { medium: CoverMedium }) {
+  const [broken, setBroken] = useState(false);
+  return broken ? null : <img className="sc-cover" src={stillOf(medium)} alt="" onError={() => setBroken(true)} />;
 }

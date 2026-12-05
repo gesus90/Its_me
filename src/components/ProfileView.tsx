@@ -1,4 +1,5 @@
 import { FACT_IDS, MAX_SAMPLES, MAX_STRENGTHS, orderStations, sourceHost, type ProfileContent, type Strength, type WorkSample } from "../profile";
+import { findProject, type Project } from "../projects";
 import { useTexts } from "../texts";
 import { ArrowIcon, ChatIcon } from "./Icons";
 import { Journey } from "./Journey";
@@ -13,6 +14,12 @@ interface ProfileViewProps {
   visible: boolean;
   /** Puts a question into the input field of the chat without sending it. */
   onPrefill: (question: string) => void;
+  /** Projects shown under "Projekte"; a work sample of one of them opens its detail panel. */
+  projects?: readonly Project[];
+  /** ID of the project open in the detail panel, or `null`. */
+  openProject?: string | null;
+  /** Opens the detail panel of a project; `trigger` gets the focus back when it closes. */
+  onOpenProject?: (id: string, trigger: HTMLElement) => void;
 }
 
 /**
@@ -21,7 +28,7 @@ interface ProfileViewProps {
  * there are no cards, frames or background surfaces. Only evidence and work samples approved for the public chat offer a
  * prepared question.
  */
-export function ProfileView({ profile, portrait, approvedName, visible, onPrefill }: ProfileViewProps) {
+export function ProfileView({ profile, portrait, approvedName, visible, onPrefill, projects = [], openProject = null, onOpenProject }: ProfileViewProps) {
   const texts = useTexts();
   const labels = texts.profile;
   const facts = FACT_IDS.flatMap((id) => {
@@ -84,9 +91,14 @@ export function ProfileView({ profile, portrait, approvedName, visible, onPrefil
             <div className="works">
               <h2 className="proof-label">{labels.samples(samples.length)}</h2>
               <ul>
-                {samples.map((sample, index) => (
-                  <WorkItem key={index} sample={sample} onPrefill={onPrefill} />
-                ))}
+                {samples.map((sample, index) => {
+                  const project = sample.project === undefined ? undefined : findProject(projects, sample.project);
+                  return project !== undefined && onOpenProject !== undefined ? (
+                    <ProjectWorkItem key={index} sample={sample} project={project} open={project.id === openProject} onOpen={onOpenProject} />
+                  ) : (
+                    <WorkItem key={index} sample={sample} onPrefill={onPrefill} />
+                  );
+                })}
               </ul>
             </div>
           )}
@@ -128,6 +140,35 @@ function StrengthItem({ strength, number, onPrefill }: { strength: Strength; num
   );
 }
 
+function workSubtitle(sample: WorkSample): string {
+  return [sample.summary, sample.year === undefined ? undefined : String(sample.year)].filter((part) => part !== undefined).join(" · ");
+}
+
+/**
+ * A work sample of a project shown under "Projekte": the row opens the detail panel of that project, the same one the
+ * project list and the source cards of the chat open. Without JavaScript the panel cannot open; the row then stays
+ * text, and the project itself is readable under "Projekte" further down the page.
+ */
+function ProjectWorkItem({ sample, project, open, onOpen }: { sample: WorkSample; project: Project; open: boolean; onOpen: (id: string, trigger: HTMLElement) => void }) {
+  const head = (
+    <>
+      <b>{sample.title}</b>
+      <span className="work-sub">{workSubtitle(sample)}</span>
+    </>
+  );
+  return (
+    <li className="work">
+      <button type="button" className="work-row work-open" aria-expanded={open} onClick={(event) => onOpen(project.id, event.currentTarget)}>
+        {head}
+        <span className="work-toggle">
+          <ArrowIcon />
+        </span>
+      </button>
+      <div className="nojs work-row">{head}</div>
+    </li>
+  );
+}
+
 /**
  * A work sample: the row with title, short description and year opens the details with your own role, contribution,
  * result and the source address. `<details>` keeps them reachable by keyboard and without JavaScript. Without any of
@@ -135,7 +176,7 @@ function StrengthItem({ strength, number, onPrefill }: { strength: Strength; num
  */
 function WorkItem({ sample, onPrefill }: { sample: WorkSample; onPrefill: (question: string) => void }) {
   const labels = useTexts().profile;
-  const subtitle = [sample.summary, sample.year === undefined ? undefined : String(sample.year)].filter((part) => part !== undefined).join(" · ");
+  const subtitle = workSubtitle(sample);
   const details = (["role", "contribution", "result"] as const).flatMap((id) => {
     const value = sample[id];
     return value === undefined ? [] : [{ id, value }];

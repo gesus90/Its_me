@@ -7,6 +7,11 @@ export interface DemoSource {
   title: string;
   excerpt: string;
   body: string[];
+  /**
+   * Stable ID of the project this source describes. If the project is shown on the site, its source card opens the same
+   * detail panel as the project list and shows its title picture; otherwise it stays a text source.
+   */
+  project?: string;
 }
 
 /**
@@ -22,9 +27,9 @@ export interface DemoAnswer {
   sources: DemoSource[];
 }
 
-export type SectionId = "projekte" | "kontakt";
+export type SectionId = "kontakt";
 /** Views of the start page. All of them live on the same page at `/`; the navigation only switches the visible view. */
-export type ViewId = "chat" | "profil" | SectionId | "erfahrungen";
+export type ViewId = "chat" | "profil" | "projekte" | "erfahrungen" | SectionId;
 
 export interface NavItem {
   id: ViewId;
@@ -67,7 +72,7 @@ export const NAV_ITEMS: Record<Language, NavItem[]> = {
   ],
 };
 
-type SourceId = "site" | "prototype" | "privacy" | "profile" | "focus" | "projectWeb" | "projectAutomation" | "contact";
+type SourceId = "site" | "prototype" | "privacy" | "profile" | "focus" | "atlas" | "notes" | "contact";
 
 const SOURCES: Record<Language, Record<SourceId, DemoSource>> = {
   de: {
@@ -119,19 +124,21 @@ const SOURCES: Record<Language, Record<SourceId, DemoSource>> = {
       excerpt: "Platzhalter für fachliche Schwerpunkte und Interessen.",
       body: ["Hier stehen später die fachlichen Schwerpunkte. Im Prototyp zeigt der Eintrag nur, wie eine Profilquelle aussieht."],
     },
-    projectWeb: {
-      id: "beispielprojekt-web",
+    atlas: {
+      id: "atlas",
       category: "Projekt",
-      title: "Beispielprojekt Web",
-      excerpt: "Platzhalter für ein Webprojekt mit Kurzbeschreibung.",
-      body: ["Ein Beispielprojekt, das zeigt, wie Projekte mit Kurzbeschreibung, Rolle und Ergebnis erscheinen."],
+      title: "Atlas – Kartenwerkzeug",
+      excerpt: "Fiktives Beispielprojekt: druckfertige Stadtpläne aus offenen Kartendaten.",
+      body: ["Ein fiktives Beispielprojekt mit Bild, GIF, Code und einer Einbettung.", "Seine Quellenkarte öffnet dieselbe Detailansicht wie die Projektliste."],
+      project: "atlas",
     },
-    projectAutomation: {
-      id: "beispielprojekt-automatisierung",
+    notes: {
+      id: "notizfluss",
       category: "Projekt",
-      title: "Beispielprojekt Automatisierung",
-      excerpt: "Platzhalter für ein Projekt rund um Abläufe und Werkzeuge.",
-      body: ["Ein zweites Beispielprojekt. Die echten Projektbeschreibungen folgen mit den freigegebenen Quellen."],
+      title: "Notizfluss",
+      excerpt: "Fiktives Beispielprojekt: Notizen gruppieren und wiederfinden.",
+      body: ["Ein fiktives Beispielprojekt nur mit Code und einer Einbettung, daher ohne Titelbild."],
+      project: "notizfluss",
     },
     contact: {
       id: "kontaktseite",
@@ -193,19 +200,21 @@ const SOURCES: Record<Language, Record<SourceId, DemoSource>> = {
       excerpt: "Placeholder for professional focus areas and interests.",
       body: ["The professional focus areas will appear here later. In the prototype, the entry only shows what a profile source looks like."],
     },
-    projectWeb: {
-      id: "beispielprojekt-web",
+    atlas: {
+      id: "atlas",
       category: "Project",
-      title: "Web sample project",
-      excerpt: "Placeholder for a web project with a short description.",
-      body: ["A sample project that shows how projects appear with a short description, role and result."],
+      title: "Atlas – map tool",
+      excerpt: "Fictional sample project: print-ready city maps from open map data.",
+      body: ["A fictional sample project with an image, a GIF, code and an embed.", "Its source card opens the same detail view as the project list."],
+      project: "atlas",
     },
-    projectAutomation: {
-      id: "beispielprojekt-automatisierung",
+    notes: {
+      id: "notizfluss",
       category: "Project",
-      title: "Automation sample project",
-      excerpt: "Placeholder for a project around workflows and tools.",
-      body: ["A second sample project. The real project descriptions follow with the approved sources."],
+      title: "Notizfluss",
+      excerpt: "Fictional sample project: grouping notes and finding them again.",
+      body: ["A fictional sample project with only code and an embed, so without a title picture."],
+      project: "notizfluss",
     },
     contact: {
       id: "kontaktseite",
@@ -243,10 +252,10 @@ export const DEMO_ANSWERS: Record<Language, DemoAnswer[]> = {
       question: "Welche Projekte kann ich mir ansehen?",
       keywords: ["projekt", "portfolio"],
       paragraphs: [
-        "Im Prototyp sind drei Projekte hinterlegt. Das wichtigste ist diese Website selbst: eine Startseite als Chat mit Quellenangaben [1].",
-        "Zwei weitere Einträge sind Beispielprojekte. Sie zeigen, wie Projekte später mit Kurzbeschreibung und Quelle erscheinen [2] [3].",
+        "Das wichtigste Projekt ist diese Website selbst: eine Startseite als Chat mit Quellenangaben [1]. Sie ist nur als Quelle für den Chat freigegeben und steht deshalb ohne Bild hier.",
+        "Unter „Projekte“ stehen fiktive Beispielprojekte mit Bildern, Video, Code und Einbettungen, etwa das Kartenwerkzeug Atlas [2] und Notizfluss [3].",
       ],
-      sources: [DE.site, DE.projectWeb, DE.projectAutomation],
+      sources: [DE.site, DE.atlas, DE.notes],
     },
     {
       id: "kontakt",
@@ -289,10 +298,10 @@ export const DEMO_ANSWERS: Record<Language, DemoAnswer[]> = {
       question: "Which projects can I look at?",
       keywords: ["project", "portfolio"],
       paragraphs: [
-        "The prototype contains three projects. The most important one is this website itself: a start page as a chat with sources [1].",
-        "Two more entries are sample projects. They show how projects will later appear with a short description and source [2] [3].",
+        "The most important project is this website itself: a start page as a chat with sources [1]. It is only approved as a source for the chat and therefore appears here without a picture.",
+        "Under “Projects” there are fictional sample projects with pictures, video, code and embeds, such as the map tool Atlas [2] and Notizfluss [3].",
       ],
-      sources: [EN.site, EN.projectWeb, EN.projectAutomation],
+      sources: [EN.site, EN.atlas, EN.notes],
     },
     {
       id: "kontakt",
@@ -321,18 +330,6 @@ export const DEMO_ANSWERS: Record<Language, DemoAnswer[]> = {
 
 export const SECTIONS: Record<Language, Record<SectionId, SectionContent>> = {
   de: {
-    projekte: {
-      id: "projekte",
-      eyebrow: "Projekte · Beispieldaten",
-      title: "Projekte",
-      text: "Eine Auswahl von Projekten. Im Prototyp sind bis auf diese Website alle Einträge Beispiele.",
-      items: [
-        { title: "Its me!", text: "Persönliche Website mit einem Chat als Startseite." },
-        { title: "Beispielprojekt Web", text: "Platzhalter für ein Webprojekt." },
-        { title: "Beispielprojekt Automatisierung", text: "Platzhalter für ein Projekt rund um Abläufe." },
-      ],
-      question: "Welche Projekte kann ich mir ansehen?",
-    },
     kontakt: {
       id: "kontakt",
       eyebrow: "Kontakt · Beispieldaten",
@@ -347,18 +344,6 @@ export const SECTIONS: Record<Language, Record<SectionId, SectionContent>> = {
     },
   },
   en: {
-    projekte: {
-      id: "projekte",
-      eyebrow: "Projects · Sample data",
-      title: "Projects",
-      text: "A selection of projects. In the prototype, all entries except this website are examples.",
-      items: [
-        { title: "Its me!", text: "Personal website with a chat as its start page." },
-        { title: "Web sample project", text: "Placeholder for a web project." },
-        { title: "Automation sample project", text: "Placeholder for a project around workflows." },
-      ],
-      question: "Which projects can I look at?",
-    },
     kontakt: {
       id: "kontakt",
       eyebrow: "Contact · Sample data",

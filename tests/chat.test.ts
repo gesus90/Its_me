@@ -328,7 +328,12 @@ describe("Auslieferung ohne Tracking und fremde Server", () => {
     for (const file of sourceFiles) {
       const content = await Bun.file(new URL(`../${file}`, import.meta.url)).text();
       expect(content).not.toMatch(/\b(XMLHttpRequest|WebSocket|EventSource|sendBeacon|sessionStorage|indexedDB|caches|document\.cookie|cookieStore)\b/);
-      expect(content).not.toMatch(/https?:\/\//);
+      // No address of another server, except the namespace of the placeholder SVGs (an XML name, never requested) and
+      // the reserved example domains of the fictional sample projects: links that open in a new tab on a click, and an
+      // embed that loads only after "Laden" (tests/projects.test.tsx).
+      const addresses = Array.from(content.matchAll(/https?:\/\/[^\s"'`)]+/g), (match) => match[0]);
+      expect({ file, addresses: addresses.filter((address) => address !== "http://www.w3.org/2000/svg" && !/^https:\/\/example\.(org|net)\//.test(address)) }).toEqual({ file, addresses: [] });
+      if (addresses.some((address) => address.startsWith("https://example."))) expect(file).toBe("src/projects.ts");
       // The only request of the site: a question to the chat API of the same site, and only in the chat module.
       if (file !== "src/chatApi.ts") expect({ file, fetch: /\bfetch\b/.test(content) }).toEqual({ file, fetch: false });
       // Only the language module touches localStorage, and only for the key of the language choice.

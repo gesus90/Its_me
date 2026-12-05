@@ -9,11 +9,14 @@ import { ExperienceView } from "./components/ExperienceView";
 import { LanguageSwitch } from "./components/LanguageSwitch";
 import { Navigation } from "./components/Navigation";
 import { ProfileView } from "./components/ProfileView";
+import { ProjectPanel } from "./components/ProjectPanel";
+import { ProjectsView } from "./components/ProjectsView";
 import { SectionView } from "./components/SectionView";
 import { SourcePanel } from "./components/SourcePanel";
 import { NAV_ITEMS, SECTIONS, type ViewId } from "./demoData";
 import { browserStorage, storeLanguage, type Language } from "./language";
 import { profileFor, type PublicProfile } from "./profile";
+import { findProject, projectsFor, type Project } from "./projects";
 import { documentText, type StartName } from "./startName";
 import { LanguageContext, UI_TEXTS } from "./texts";
 
@@ -41,6 +44,12 @@ export interface AppProps {
    * the view shows the marked sample profile.
    */
   profile?: PublicProfile | null;
+  /**
+   * Approved projects of a CV file of your own for the "Projekte" view. Without a file of your own the view shows the
+   * marked sample projects; with a file of your own but without approved projects it shows a neutral sentence with a
+   * way to the chat. The build does not provide projects yet; the data model and its approvals follow separately.
+   */
+  projects?: Project[] | null;
   /**
    * Where answers come from: the demo answers in the browser, or the chat API of the same site with your own approved
    * sources. In the build it is part of the prerendered markup (`readChatMode`); on the development server it is the demo.
@@ -76,7 +85,13 @@ function scrollToLatestQuestion(element: HTMLElement) {
   element.scrollTop = latest === null ? 0 : latest.offsetTop - 12;
 }
 
-export function App({ demoMode: requestedMode, language: initial, startName, portrait = null, profile = null, chatMode = "demo", requestAnswer = askChat, replyDelayMs = 900 }: AppProps) {
+/** The project open in the detail panel and the medium it opened with. */
+interface OpenProject {
+  id: string;
+  medium: number;
+}
+
+export function App({ demoMode: requestedMode, language: initial, startName, portrait = null, profile = null, projects = null, chatMode = "demo", requestAnswer = askChat, replyDelayMs = 900 }: AppProps) {
   // The forced demo states belong to the demo answers; with the chat API every question gets its real answer.
   const demoMode = chatMode === "api" ? "normal" : requestedMode;
   const [language, setLanguage] = useState<Language>(initial);
@@ -86,6 +101,9 @@ export function App({ demoMode: requestedMode, language: initial, startName, por
   // The history lives only in React state and disappears on reload; there is deliberately no persistence.
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [openSource, setOpenSource] = useState<ActiveSource | null>(null);
+  const [openProject, setOpenProject] = useState<OpenProject | null>(null);
+  // The button that opened the project panel; focus returns to it when the panel closes.
+  const projectTrigger = useRef<HTMLElement | null>(null);
   // Text of the input field. It lives here so the profile can prepare a question in it without sending it.
   const [draft, setDraft] = useState("");
   // Counts prepared questions; every new one moves focus to the end of the input field.
@@ -95,6 +113,8 @@ export function App({ demoMode: requestedMode, language: initial, startName, por
   const input = useRef<HTMLInputElement>(null);
   const pending = messages.find(isPendingReply);
   const hydrated = useHydrated();
+  const projectContent = projectsFor(language, startName, projects);
+  const shownProject = openProject === null ? undefined : findProject(projectContent.projects, openProject.id);
 
   useEffect(() => {
     // Document language, title and description follow the visible language. In the build the inline script has already
@@ -157,6 +177,7 @@ export function App({ demoMode: requestedMode, language: initial, startName, por
     ]);
     setView("chat");
     setOpenSource(null);
+    setOpenProject(null);
   }
 
   function retry(messageId: string) {
@@ -174,12 +195,26 @@ export function App({ demoMode: requestedMode, language: initial, startName, por
     setDraft(question);
     setView("chat");
     setOpenSource(null);
+    setOpenProject(null);
     setPrepared((count) => count + 1);
   }
 
   function selectView(next: ViewId) {
     setView(next);
     setOpenSource(null);
+    setOpenProject(null);
+  }
+
+  /** Opens the detail panel of a project; the list, work samples of the profile and source cards all open the same one. */
+  function showProject(id: string, medium: number, trigger: HTMLElement) {
+    projectTrigger.current = trigger;
+    setOpenSource(null);
+    setOpenProject({ id, medium });
+  }
+
+  function showSource(source: ActiveSource) {
+    setOpenProject(null);
+    setOpenSource(source);
   }
 
   function chooseLanguage(next: Language) {
@@ -191,10 +226,15 @@ export function App({ demoMode: requestedMode, language: initial, startName, por
   }
 
   const closeSource = useCallback(() => setOpenSource(null), []);
+  const closeProject = useCallback(() => {
+    setOpenProject(null);
+    // Back to "Details" (or whatever opened the panel), so keyboard users continue where they were.
+    projectTrigger.current?.focus();
+  }, []);
 
   return (
     <LanguageContext.Provider value={language}>
-      <div className={openSource === null ? "app" : "app open"}>
+      <div className={openSource === null && shownProject === undefined ? "app" : "app open"}>
         <Backdrop />
         <div className="frame">
           <div className="chat">
@@ -217,9 +257,12 @@ export function App({ demoMode: requestedMode, language: initial, startName, por
                           messages={messages}
                           busy={pending !== undefined}
                           activeSource={openSource}
+                          projects={projectContent.projects}
+                          openProject={shownProject?.id ?? null}
                           onAsk={ask}
                           onRetry={retry}
-                          onOpenSource={setOpenSource}
+                          onOpenSource={showSource}
+                          onOpenProject={(id, trigger) => showProject(id, 0, trigger)}
                         />
                       ) : item.id === "erfahrungen" ? (
                         <ExperienceView busy={pending !== undefined} onAsk={ask} />
@@ -229,8 +272,13 @@ export function App({ demoMode: requestedMode, language: initial, startName, por
                           portrait={portrait}
                           approvedName={startName.kind === "approved" ? startName.displayName : null}
                           visible={view === "profil"}
+                          projects={projectContent.projects}
+                          openProject={shownProject?.id ?? null}
                           onPrefill={prepareQuestion}
+                          onOpenProject={(id, trigger) => showProject(id, 0, trigger)}
                         />
+                      ) : item.id === "projekte" ? (
+                        <ProjectsView content={projectContent} openProject={shownProject?.id ?? null} onOpen={showProject} onPrefill={prepareQuestion} />
                       ) : (
                         <SectionView section={SECTIONS[language][item.id]} busy={pending !== undefined} onAsk={ask} />
                       )}
@@ -265,6 +313,12 @@ export function App({ demoMode: requestedMode, language: initial, startName, por
                 onSelect={(index) => setOpenSource({ ...openSource, index })}
                 onClose={closeSource}
               />
+            </>
+          )}
+          {openProject !== null && shownProject !== undefined && (
+            <>
+              <div className="scrim" aria-hidden="true" onClick={closeProject} />
+              <ProjectPanel key={shownProject.id} project={shownProject} initialMedium={openProject.medium} onClose={closeProject} onAsk={shownProject.chat ? prepareQuestion : null} />
             </>
           )}
         </div>
