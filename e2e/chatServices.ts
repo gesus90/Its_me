@@ -113,6 +113,7 @@ export function modelService() {
 const REFERS = /\b(er|sie|es|das|dort|danach|he|she|it|that|there)\b/i;
 
 function route(user: string, message: string): string {
+  if (message === "Why is the sky blue?") return `GENERAL: ${message}`;
   if (/^(hi|hallo|hello|guten (morgen|tag|abend))[\s!.]*$/i.test(message)) return "DIRECT: greeting";
   if (/^(danke|vielen dank|thanks|thank you)[\s!.]*$/i.test(message)) return "DIRECT: thanks";
   const last = Array.from(user.matchAll(/^\d+\. Visitor: (.*)$/gm), (match) => match[1]).at(-1);
@@ -120,6 +121,7 @@ function route(user: string, message: string): string {
 }
 
 function answer(user: string): string {
+  if (user === "Why is the sky blue?") return "The atmosphere scatters blue light.";
   const question = /\nQuestion: (.*)\n/.exec(user)?.[1] ?? "";
   const evidence = Array.from(user.matchAll(/^\[(\d+)\] \(\w+\)\n([^\n]*)/gm), (match) => match[2]);
   const school = evidence.findIndex((line) => line.startsWith("Station: Abitur")) + 1;

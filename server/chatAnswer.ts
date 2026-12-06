@@ -1,22 +1,24 @@
 import type { ChatConfig, ChatLanguage } from "./chatConfig";
 import { findEvidence, type Evidence, type EvidenceFailure, type SourceCard } from "./chatEvidence";
 import { completeChat, type ModelFailure, type ModelMessage } from "./chatModel";
-import { routeMessage, type ChatTurn, type DirectKind } from "./chatRouting";
-import { knownQuestionTopic } from "./chatTopics";
+import { relevantHistory, routeMessage, type ChatTurn, type DirectKind } from "./chatRouting";
+import { asksAboutProfile, asksAboutResidence, knownQuestionTopic } from "./chatTopics";
 import { contentWords, occursIn } from "./chatWords";
 
 /**
- * Reply of the chat API in the HTTP contract (docs/Configuration.md, section 14.3). Every answer in words carries its
+ * Reply of the chat API in the HTTP contract (docs/Configuration.md, section 14.3). Answers about the profile carry
  * source cards; citation markers `[n]` refer to the card at position `n`.
  * - `answer` with `origin: "faq"`: the approved answer text of an unambiguous FAQ entry, unchanged
  * - `answer` with `origin: "model"`: the local answer model formulated it from the evidence, and it passed the checks
  * - `sources`: matching evidence without an answer in words, because no answer model is configured (`kein-modell`) or
  *   its result could not be verified (`nicht-belegt`)
  * - `no-source`: no matching, still approved evidence, or the model found none in the evidence
- * - `direct`: a social message or a clearly unrelated request gets a fixed reply by kind
+ * - `general`: a short model answer without access to profile evidence
+ * - `direct`: a social message, acknowledgment or lack of live data gets a fixed reply by kind
  */
 export type ChatReply =
   | { status: "answer"; origin: "faq" | "model"; language: ChatLanguage; paragraphs: string[]; sources: SourceCard[] }
+  | { status: "general"; language: ChatLanguage; paragraphs: string[] }
   | { status: "direct"; kind: DirectKind; language: ChatLanguage }
   | { status: "sources"; reason: "kein-modell" | "nicht-belegt"; language: ChatLanguage; sources: SourceCard[] }
   | { status: "no-source"; language: ChatLanguage };
@@ -95,29 +97,54 @@ export async function answerQuestion(config: ChatConfig, question: string, langu
   const topic = knownQuestionTopic(question);
   if (topic === "private") return { ok: true, reply: { status: "no-source", language } };
   if (topic === "offtopic") return { ok: true, reply: { status: "direct", kind: "offtopic", language } };
+  const residence = asksAboutResidence(question);
+  if (history.length > 0 && /^(?:(?:aber )?(?:es|das) ist nicht mein wohnort|(?:but )?that(?: is not| isn['’]t) where i live)[.!]?$/i.test(question.trim())) {
+    return { ok: true, reply: { status: "direct", kind: "correction", language } };
+  }
   let query = question;
   // The question before this one, while the message may still depend on it: the model decided to search and wrote no
   // standalone question that counts.
   let previous: string | null = null;
-  if (config.model !== null) {
+  if (config.model !== null && !residence) {
     const routed = await routeMessage(config.model, question, history);
     if (!routed.ok) return { ok: false, reason: "modell-nicht-verfuegbar", detail: routed.reason, message: routed.message };
     if (routed.route.kind === "private") return { ok: true, reply: { status: "no-source", language } };
-    if (routed.route.kind === "direct") return { ok: true, reply: { status: "direct", kind: routed.route.reply, language } };
-    query = routed.route.query;
+    if (routed.route.kind === "direct") {
+      if (!asksAboutProfile(question)) return { ok: true, reply: { status: "direct", kind: routed.route.reply, language } };
+    } else {
+      query = routed.route.query;
+    }
     if (query !== question && knownQuestionTopic(query) === "private") return { ok: true, reply: { status: "no-source", language } };
-    if (query === question) previous = history.at(-1)?.question ?? null;
+    if (routed.route.kind === "general" && !asksAboutProfile(question) && !asksAboutProfile(query) && !asksAboutResidence(query)) {
+      const result = await completeChat(config.model, [
+        { role: "system", content: language === "de"
+          ? "Beantworte allgemeine Wissensfragen sachlich auf Deutsch in höchstens zwei kurzen Sätzen. Für Fragen oder Aussagen über den Profilinhaber und Privatpersonen antworte ausschließlich NO_EVIDENCE. Wenn Live-Daten oder Werkzeuge fehlen, sage das kurz. Gib keine Quellen an."
+          : "Answer general knowledge questions accurately in one or two short English sentences. For questions or claims about the profile owner or private individuals, return only NO_EVIDENCE. Say when live information or tools are unavailable. Do not cite sources." },
+        { role: "user", content: query },
+      ], { maxTokens: 140, timeoutMs: Math.max(1, config.model.timeoutMs - (Date.now() - started)) });
+      if (!result.ok) return { ok: false, reason: "modell-nicht-verfuegbar", detail: result.reason, message: result.message };
+      const text = result.text.trim();
+      if (!result.complete || text === "" || /NO_EVIDENCE|\[\d+\]/i.test(text)) return { ok: true, reply: { status: "no-source", language } };
+      return { ok: true, reply: { status: "general", language, paragraphs: [text] } };
+    }
+    if (query === question) previous = relevantHistory(history, question)[0]?.question ?? null;
   }
+  const residenceSearch = residence || asksAboutResidence(query);
   let found = await findEvidence(config, query);
   // A short follow-up such as "And after that?" finds nothing on its own; together with the question before it, it can.
-  if (found.ok && found.evidence.length === 0 && previous !== null) found = await findEvidence(config, `${previous} ${question}`);
+  if (found.ok && found.evidence.length === 0 && previous !== null && !residenceSearch) found = await findEvidence(config, `${previous} ${question}`);
   if (!found.ok) return { ok: false, reason: found.reason, detail: null, message: found.message };
-  const { evidence } = found;
+  const evidence = residenceSearch
+    ? found.evidence.filter((item) => item.faqAnswer !== null && asksAboutResidence(item.card.title))
+    : found.evidence;
   if (evidence.length === 0) return { ok: true, reply: { status: "no-source", language } };
 
   const [best, next] = evidence;
   const unambiguous = best.score >= config.faqScore && (next === undefined || best.score - next.score >= FAQ_MARGIN);
-  const faq = unambiguous ? best.faqAnswer : null;
+  const words = contentWords(query);
+  const title = best.card.title.toLowerCase();
+  const matchesFaq = words.length > 0 && words.filter((word) => occursIn(word, title)).length * 2 >= words.length;
+  const faq = unambiguous && matchesFaq ? best.faqAnswer : null;
   if (faq !== null && (language === config.sourceLanguage || config.model === null)) {
     return { ok: true, reply: { status: "answer", origin: "faq", language, paragraphs: [`${faq} [1]`], sources: [best.card] } };
   }

@@ -32,6 +32,13 @@ describe("Antwort der Chat-API lesen", () => {
     expect(parseChatReply({ status: "no-source", language: "en" })).toEqual({ status: "no-source" });
   });
 
+  test("general answers have text and no source cards", () => {
+    expect(parseChatReply({ status: "general", paragraphs: ["The atmosphere scatters sunlight."] })).toEqual({
+      status: "answer", answer: { origin: "general", paragraphs: ["The atmosphere scatters sunlight."], sources: [] },
+    });
+    expect(parseChatReply({ status: "general", paragraphs: [] })).toEqual({ status: "error" });
+  });
+
   test("eine direkte Antwort nennt nur ihre Art; jede Art hat einen festen Satz in beiden Sprachen", () => {
     for (const kind of DIRECT_KINDS) {
       expect(parseChatReply({ status: "direct", kind, language: "de" })).toEqual({ status: "direct", kind });

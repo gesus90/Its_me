@@ -230,7 +230,7 @@ describe("Simulierte Dienste für die Tests der Chat-API", () => {
       expect(await route([{ question: "Hi", answer: null }, { question: "Wann hat er die Schule beendet?", answer: "2013." }], "Welchen Abschluss hat er gemacht?")).toBe(
         "SEARCH: Welchen Abschluss hat er gemacht (Wann hat er die Schule beendet)?",
       );
-      expect(readRouting(model.requests[4])).toEqual({ message: "Welchen Abschluss hat er gemacht?", history: [{ question: "Hi", answer: null }, { question: "Wann hat er die Schule beendet?", answer: "2013." }] });
+      expect(readRouting(model.requests[4])).toEqual({ message: "Welchen Abschluss hat er gemacht?", history: [{ question: "Wann hat er die Schule beendet?", answer: "2013." }] });
       // A message on a topic of its own does not continue the exchange before it.
       expect(await route([{ question: "Wann hat er die Schule beendet?", answer: "2013." }], "Magst du Fußball?")).toBe("SEARCH: Magst du Fußball?");
       expect(answerRequests(model)).toEqual([]);

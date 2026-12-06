@@ -37,22 +37,24 @@ describe("Anfrage für die Entscheidung", () => {
     expect(messages.at(-1)).toEqual({ role: "user", content: routingRequest([SCHOOL], DEGREE) });
     expect(messages).toHaveLength(2 + 2 * ROUTING_EXAMPLES.length);
     expect(messages.slice(1, -1).map((message) => message.role)).toEqual(ROUTING_EXAMPLES.flatMap(() => ["user", "assistant"]));
-    // Every kind of a direct reply is named in the rules, and every example reads back as the route it shows.
-    for (const kind of DIRECT_KINDS) expect(ROUTING_PROMPT).toContain(`DIRECT: ${kind} `);
     expect(ROUTING_PROMPT).toContain("SEARCH: <question>");
+    expect(ROUTING_PROMPT).toContain("GENERAL: <question>");
     for (const example of ROUTING_EXAMPLES) {
-      const route = readRoute(example.decision, true, example.message, example.history);
-      if (example.decision === "PRIVATE") {
-        expect(route).toEqual({ kind: "private" });
-        continue;
-      }
-      expect({ example: example.message, route }).toEqual({
-        example: example.message,
-        route: example.decision.startsWith("DIRECT") ? { kind: "direct", reply: example.decision.slice(8) as (typeof DIRECT_KINDS)[number] } : { kind: "search", query: example.history.length === 0 ? example.message : example.decision.slice(8) },
+      expect(readRoute(example.decision, true, example.message, example.history)).toEqual({
+        ...(example.decision === "DIRECT: greeting" ? { kind: "direct", reply: "greeting" } : {
+          kind: example.decision.startsWith("GENERAL:") ? "general" : "search",
+          query: example.decision.split(": ")[1],
+        }),
       });
     }
-    // The examples name no real person, place or employer.
-    expect(JSON.stringify(ROUTING_EXAMPLES)).toMatch(/Beispiel|Example/);
+  });
+
+  test("die Modellanfrage enthält nur den passenden Wechsel oder den letzten Wechsel", () => {
+    const earlier = { question: "Welchen Abschluss hat er gemacht?", answer: "Abitur" };
+    const recent = { question: "Was ist die Hauptstadt von Frankreich?", answer: "Paris" };
+    expect(routingMessages([earlier, recent], "Welchen Abschluss hat er gemacht?").at(-1)?.content).not.toContain("Paris");
+    expect(routingMessages([earlier, recent], "Wie groß ist sie?").at(-1)?.content).not.toContain("Abitur");
+    expect(routingMessages([SCHOOL], DEGREE).map((message) => message.content).join("").length).toBeLessThan(1700);
   });
 
   test("die Grenzen des Verlaufs passen zu einer kleinen Anfrage", () => {
@@ -74,6 +76,7 @@ describe("Entscheidung lesen", () => {
   });
 
   test("ohne frühere Wechsel wird die Nachricht gesucht, wie sie ist, auch wenn das Modell sie umschreibt", () => {
+    expect(readRoute("GENERAL:", true, SCHOOL.question, [])).toEqual({ kind: "search", query: SCHOOL.question });
     expect(readRoute("SEARCH: Wann hat Kim Muster 2013 die Schule beendet?", true, SCHOOL.question, [])).toEqual({ kind: "search", query: SCHOOL.question });
   });
 

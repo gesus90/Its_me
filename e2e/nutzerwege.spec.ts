@@ -548,7 +548,7 @@ test.describe("Chat", () => {
     await input.press("Enter");
     const reply = lastReply(page);
     await expect(reply).toHaveClass("a direct");
-    await expect(reply.locator(".ab")).toHaveText("Dazu kann ich dir hier leider nichts sagen. Frag mich gern nach meinem Werdegang oder meinen Projekten.");
+    await expect(reply.locator(".ab")).toHaveText("Dafür fehlen mir aktuelle Daten oder die passenden Werkzeuge.");
     await expect(reply.locator(".cite, .sc")).toHaveCount(0);
     await expect(page.locator("article.a")).toHaveCount(2);
     await expectNoHorizontalOverflow(page);

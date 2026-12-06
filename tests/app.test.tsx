@@ -372,7 +372,7 @@ describe("Chat mit Demo-Antworten", () => {
     await wait();
     const redirect = lastReply(container);
     expect(redirect.className).toBe("a direct");
-    expect(redirect.textContent).toBe("Dazu kann ich dir hier leider nichts sagen. Frag mich gern nach meinem Werdegang oder meinen Projekten.");
+    expect(redirect.textContent).toBe("Dafür fehlen mir aktuelle Daten oder die passenden Werkzeuge.");
     expect(redirect.querySelector(".tag, .cite, .sc")).toBeNull();
 
     await typeInto(input, "Wie erreiche ich dich?");
@@ -886,7 +886,7 @@ describe("Sprachwahl", () => {
     await typeInto(input, "What will the weather be like tomorrow?");
     await click(element(container, ".send"));
     await wait();
-    expect(lastReply(container).textContent).toBe("I can’t help with that here. Feel free to ask about my background or projects.");
+    expect(lastReply(container).textContent).toBe("I don’t have the live data or tools to answer that.");
     expect(lastReply(container).querySelector(".tag, .cite, .sc")).toBeNull();
 
     await typeInto(input, "What did you study?");

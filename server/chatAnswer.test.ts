@@ -1,6 +1,7 @@
+import { fakeVector } from "./ragFakes.test";
 import { afterEach, describe, expect, test } from "bun:test";
 import { answerQuestion, checkModelAnswer, MAX_ANSWER_LENGTH, NO_EVIDENCE, SYSTEM_PROMPT, userPrompt } from "./chatAnswer";
-import { answering, answerRequests, CAREFUL, chatScenario, fakeModel, FAQ, JOB, PROFILE, readPrompt, readRouting, RECORDS, routing, SCHOOL, SECRET, SKILL, type ChatScenario, type FakeModel, type ModelBehaviour } from "./chatFakes.test";
+import { answering, answerRequests, CAREFUL, chatScenario, FAKE_CHAT_DIMENSION, fakeModel, FAQ, JOB, PROFILE, readPrompt, readRouting, RECORDS, routing, SCHOOL, SECRET, SKILL, type ChatScenario, type FakeModel, type ModelBehaviour } from "./chatFakes.test";
 import { MAX_ANSWER_TOKENS } from "./chatModel";
 import { MAX_ROUTE_TOKENS, ROUTING_PROMPT } from "./chatRouting";
 
@@ -139,6 +140,70 @@ describe("Keine unbelegte Antwort", () => {
     }
     expect(model?.requests).toHaveLength(1);
     expect(scenario.embedding.inputs).toHaveLength(searched);
+  });
+
+  test("general answers use the resolved question and no profile evidence", async () => {
+    const { config, model, scenario } = await setup((request) => {
+      const route = readRouting(request);
+      if (route !== null) return "GENERAL: Warum ist der Himmel blau?";
+      expect(request.body.messages.at(-1)?.content).toBe("Warum ist der Himmel blau?");
+      return "Die Atmosphäre streut blaues Licht besonders stark.";
+    });
+    const before = scenario.embedding.inputs.length;
+    expect(await answerQuestion(config, "Warum ist der Himmel blau?", "de")).toEqual({
+      ok: true, reply: { status: "general", language: "de", paragraphs: ["Die Atmosphäre streut blaues Licht besonders stark."] },
+    });
+    expect(scenario.embedding.inputs).toHaveLength(before);
+    expect(model?.requests).toHaveLength(2);
+  });
+
+  test("general answers can resolve an English follow-up without profile evidence", async () => {
+    const { config } = await setup((request) => readRouting(request) !== null
+      ? "GENERAL: Why does the sky look red at sunset?"
+      : "Air scatters shorter wavelengths out of the direct path of sunlight.");
+    const history = [{ question: "Why is the sky blue?", answer: "Air scatters blue light." }];
+    expect(await answerQuestion(config, "Why does it look red at sunset?", "en", history)).toMatchObject({
+      ok: true, reply: { status: "general", language: "en", paragraphs: [expect.stringContaining("scatters")] },
+    });
+  });
+
+  test("a misclassified profile request still needs evidence", async () => {
+    const { config, model } = await setup(routing(() => "DIRECT: smalltalk"));
+    expect(await answerQuestion(config, "Welchen Abschluss hat er gemacht?", "de", [SCHOOL_TURN])).toMatchObject({
+      ok: true, reply: { status: "answer", sources: [{ title: "Abitur" }] },
+    });
+    expect(model?.requests).toHaveLength(2);
+  });
+
+  test("a general answer with fabricated citations or unavailable model is withheld", async () => {
+    for (const [result, outcome] of [
+      ["An answer [1].", { ok: true, reply: { status: "no-source", language: "en" } }],
+      [new Response(null, { status: 500 }), { ok: false, reason: "modell-nicht-verfuegbar" }],
+    ] as const) {
+      const { config } = await setup((request) => readRouting(request) === null ? result : "GENERAL: Why is the sky blue?");
+      expect(await answerQuestion(config, "Why is the sky blue?", "en")).toMatchObject(outcome);
+    }
+  });
+
+  test("a school FAQ cannot be used for residence even when it is the only highly ranked hit", async () => {
+    const schoolPlace = { type: "faq", id: "school-place", question: "Wo warst du in der Schule?", answer: "An der Musterschule.", publish: { chat: true } };
+    const { config, scenario } = await setup(CAREFUL, {}, [{ ...PROFILE, publish: { chat: false } }, schoolPlace]);
+    const question = "Wo wohnst du?";
+    const collection = scenario.qdrant.collections.get(config.collection);
+    expect(collection?.points.size).toBe(1);
+    for (const point of collection?.points.values() ?? []) point.vector = fakeVector(question, FAKE_CHAT_DIMENSION);
+    expect(await answerQuestion(config, question, "de", [SCHOOL_TURN])).toEqual({ ok: true, reply: { status: "no-source", language: "de" } });
+    expect(await answerQuestion(config, "Aber es ist nicht mein Wohnort", "de", [{ question, answer: null }])).toEqual({
+      ok: true, reply: { status: "direct", kind: "correction", language: "de" },
+    });
+  });
+
+  test("a residence FAQ is available when it explicitly answers the question", async () => {
+    const residence = { type: "faq", id: "residence", question: "Wo wohnst du?", answer: "In Musterstadt.", publish: { chat: true } };
+    const { config } = await setup(CAREFUL, {}, [{ ...PROFILE, publish: { chat: false } }, residence]);
+    expect(await answerQuestion(config, residence.question, "de", [SCHOOL_TURN])).toMatchObject({
+      ok: true, reply: { status: "answer", origin: "faq", paragraphs: ["In Musterstadt. [1]"], sources: [{ title: residence.question }] },
+    });
   });
 
   test("Geburtsort und Privatadresse liefern auch nach einer belegten Frage weder Antwort noch Quellen", async () => {

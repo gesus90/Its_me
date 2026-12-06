@@ -2,7 +2,7 @@ import type { Language } from "./language";
 
 /**
  * Where the chat gets its answers. `demo`: from the fictional demo answers in the browser, without any request.
- * `api`: from the chat API of the same site (`POST /api/chat`), which answers only from approved sources. The build
+ * `api`: from the chat API of the same site (`POST /api/chat`), which uses approved sources for profile answers. The build
  * decides it (`CHAT_MODE`, docs/Configuration.md, section 14) and writes it into the root element.
  */
 export type ChatMode = "demo" | "api";
@@ -17,11 +17,11 @@ export const CHAT_API_PATH = "/api/chat";
 export const CHAT_TIMEOUT_MS = 90000;
 
 /**
- * Kinds of a direct reply to social messages and clearly unrelated questions. The chat API names only
+ * Kinds of a fixed reply to social messages, corrections and requests that need unavailable tools. The chat API names only
  * the kind; the chat shows its fixed sentence, so there is never a text without a source that says something about the
  * person.
  */
-export const DIRECT_KINDS = ["greeting", "thanks", "farewell", "smalltalk", "offtopic"] as const;
+export const DIRECT_KINDS = ["greeting", "thanks", "farewell", "smalltalk", "offtopic", "correction"] as const;
 export type DirectKind = (typeof DIRECT_KINDS)[number];
 
 /**
@@ -57,7 +57,7 @@ export interface ApiSource {
  * sources. Citation markers `[n]` refer to the source at position `n`.
  */
 export interface ApiAnswer {
-  origin: "faq" | "model" | "sources";
+  origin: "faq" | "model" | "sources" | "general";
   paragraphs: string[];
   sources: ApiSource[];
 }
@@ -105,6 +105,11 @@ export function parseChatReply(body: unknown): ApiReply {
   if (body.status === "direct") {
     const kind = DIRECT_KINDS.find((entry) => entry === body.kind);
     return kind === undefined ? { status: "error" } : { status: "direct", kind };
+  }
+  if (body.status === "general") {
+    return isTextList(body.paragraphs, MAX_PARAGRAPHS)
+      ? { status: "answer", answer: { origin: "general", paragraphs: body.paragraphs, sources: [] } }
+      : { status: "error" };
   }
   const sources = readSources(body.sources);
   if (sources === null) return { status: "error" };

@@ -44,11 +44,11 @@ test.describe("Chat mit der Chat-API", () => {
     const sent = chatRequests(page);
     await ask(page, "Wie wird morgen das Wetter?");
     const redirect = await settledReply(page);
-    await expect(redirect.locator(".ab")).toHaveText("Dazu kann ich dir hier leider nichts sagen. Frag mich gern nach meinem Werdegang oder meinen Projekten.");
+    await expect(redirect.locator(".ab")).toHaveText("Dafür fehlen mir aktuelle Daten oder die passenden Werkzeuge.");
     await expect(redirect.locator(".tag, .cite, .sc")).toHaveCount(0);
 
     await page.getByRole("button", { name: "English", exact: true }).click();
-    const english = "I can’t help with that here. Feel free to ask about my background or projects.";
+    const english = "I don’t have the live data or tools to answer that.";
     await expect(redirect.locator(".ab")).toHaveText(english);
     await ask(page, "What will the weather be like tomorrow?");
     await expect((await settledReply(page)).locator(".ab")).toHaveText(english);
@@ -65,6 +65,15 @@ test.describe("Chat mit der Chat-API", () => {
       await expect(empty.locator(".cite, .sc")).toHaveCount(0);
     }
     await expectNoHorizontalOverflow(page);
+  });
+
+  test("a general answer appears without citations or source cards", async ({ page }) => {
+    await openStartPage(page);
+    await page.getByRole("button", { name: "English", exact: true }).click();
+    await ask(page, "Why is the sky blue?");
+    const reply = await settledReply(page);
+    await expect(reply).toContainText("The atmosphere scatters blue light.");
+    await expect(reply.locator(".sc, .cite")).toHaveCount(0);
   });
 
   test("eine belegte Frage liefert das Jahr mit anklickbarer Quellenkarte; das Panel zeigt den freigegebenen Beleg", async ({ page }) => {
