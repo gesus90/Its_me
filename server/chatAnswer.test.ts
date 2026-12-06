@@ -319,10 +319,15 @@ describe("Keine unbelegte Antwort", () => {
   });
 
   test("small talk can use a short model reply without sources", async () => {
-    const { config, scenario } = await setup((request) => readRouting(request) === null ? "Gern, worüber möchtest du plaudern?" : "DIRECT: smalltalk");
+    const { config, scenario } = await setup((request) => readRouting(request) === null ? "Gern, worüber möchtest du plaudern?" : "DIRECT: offtopic");
     const before = scenario.embedding.inputs.length;
     expect(await answerQuestion(config, "Lass uns plaudern.", "de")).toEqual({ ok: true, reply: { status: "general", paragraphs: ["Gern, worüber möchtest du plaudern?"], language: "de" } });
     expect(scenario.embedding.inputs).toHaveLength(before);
+  });
+
+  test("small talk classified by the router also gets a conversational answer", async () => {
+    const { config } = await setup((request) => readRouting(request) === null ? "Nice to hear from you!" : "DIRECT: smalltalk");
+    expect(await answerQuestion(config, "Nice day for a chat.", "en")).toMatchObject({ reply: { status: "general", paragraphs: ["Nice to hear from you!"] } });
   });
 
   test("eine entzogene Freigabe gilt sofort: die Frage nach dem Schulabschluss hat dann keinen Beleg mehr", async () => {
@@ -630,9 +635,9 @@ describe("Prüfung der Modellantwort", () => {
 describe("Anweisungen an das Antwortmodell", () => {
   test("the single example for the selected language passes its grounding check", () => {
     for (const language of ["de", "en"] as const) {
-      const { evidence, reply } = PROFILE_EXAMPLE[language];
+      const { evidence, question, reply } = PROFILE_EXAMPLE[language];
       expect(checkModelAnswer(reply, true, [evidence], language, language)).toMatchObject({ kind: "usable", cited: [0] });
-      expect(profilePrompt(language)).toContain(reply);
+      expect(profilePrompt(language)).toContain(`Example question: ${question}\nExample answer: ${reply}`);
       expect(profilePrompt(language)).not.toContain(PROFILE_EXAMPLE[language === "de" ? "en" : "de"].reply);
       expect(profilePrompt(language).length).toBeLessThan(600);
     }

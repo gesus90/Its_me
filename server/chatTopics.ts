@@ -48,9 +48,10 @@ export function correctsResidence(text: string): boolean {
   return /\b(?:nicht mein wohnort|not (?:my residence|where i live)|isn['’]t where i live)\b/i.test(text) && !text.includes("?");
 }
 
-export function knownQuestionTopic(question: string): "offtopic" | "private" | null {
+export function knownQuestionTopic(question: string): "offtopic" | "private" | "smalltalk" | null {
   const text = question.trim().toLowerCase().replaceAll("’", "'").replace(/\s+/g, " ").replace(/[?.!]+$/, "").trimEnd();
   if (PRIVATE_LOCATION.some((pattern) => pattern.test(text))) return "private";
   if (asksAboutResidence(text) && /straße|strasse|street|address|adresse|geboren|born|geburt|birth/.test(text)) return "private";
+  if (/^(?:wie geht(?:'s| es dir)|lass uns (?:ein (?:bisschen|wenig) )?(?:plaudern|quatschen)|how are you(?: doing)?|let's (?:chat|talk)(?: (?:for )?a (?:bit|while))?)$/.test(text)) return "smalltalk";
   return FORECAST.some((pattern) => pattern.test(text)) ? "offtopic" : null;
 }
