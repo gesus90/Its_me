@@ -67,12 +67,16 @@ test.describe("Chat mit der Chat-API", () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test("general answers in both languages and a follow-up appear without a source section", async ({ page }) => {
+  test("general answers and their follow-ups appear in both languages without a source section", async ({ page }) => {
     await openStartPage(page);
     await ask(page, "Warum ist der Himmel blau?");
     const german = await settledReply(page);
     await expect(german.locator("[lang=de]")).toHaveText("Luftmoleküle streuen blaues Licht stärker als rotes.");
     await expect(german.locator(".cards, .cite, .tag")).toHaveCount(0);
+    await ask(page, "Und warum erscheint er bei Sonnenuntergang rot?");
+    const germanFollowUp = await settledReply(page);
+    await expect(germanFollowUp.locator("[lang=de]")).toContainText("längeren Weg");
+    await expect(germanFollowUp.locator(".cards, .cite, .tag")).toHaveCount(0);
     await page.getByRole("button", { name: "English", exact: true }).click();
     await ask(page, "Why is the sky blue?");
     const reply = await settledReply(page);

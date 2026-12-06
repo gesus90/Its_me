@@ -210,7 +210,7 @@ async function answerGeneral(model: AnswerModelConfig, query: string, language: 
   }
   const result = await completeChat(model, [
     { role: "system", content: language === "de"
-      ? "Antworte kurz und in einfachem Deutsch. Erkläre in einem Satz den wichtigsten Grund. Erfinde keine Fakten. Ohne aktuelle Daten sage das offen. Bei persönlichen Fragen antworte nur NO_EVIDENCE."
+      ? "Antworte auf Deutsch, freundlich und konkret, in ein oder zwei kurzen Sätzen. Verwende gesichertes Allgemeinwissen. Für persönliche Angaben antworte nur NO_EVIDENCE. Sage offen, wenn aktuelle Daten fehlen. Keine Quellenangaben."
       : "Reply in one or two brief, conversational English sentences using established general knowledge. For questions or claims about the profile owner or private individuals, return only NO_EVIDENCE. Say when live information or tools are unavailable. Do not cite sources." },
     ...conversation,
     { role: "user", content: query },
