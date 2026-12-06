@@ -16,7 +16,7 @@ export type QdrantOutcome = { ok: true; body: unknown } | QdrantError;
 
 /** Method and JSON body of a request; without them it is a `GET` without a body. */
 export interface QdrantRequest {
-  method?: "GET" | "POST" | "PUT";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
 }
 

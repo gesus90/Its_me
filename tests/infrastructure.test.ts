@@ -10,6 +10,7 @@ const ROOT = resolve(import.meta.dir, "..");
 
 type Service = {
   image: string;
+  user?: string;
   profiles?: string[];
   entrypoint?: string[];
   command?: string[];
@@ -66,7 +67,7 @@ function membersOf(network: string): string[] {
 
 describe("Qdrant als interner Dienst (compose.yaml)", () => {
   test("es gibt Qdrant, das Backend, die Dienste des Imports und des Chats; nur die Chat-API veröffentlicht einen Port, nur auf 127.0.0.1", () => {
-    expect(Object.keys(compose.services).sort()).toEqual(["backend", "chat", "embedding", "embedding-model", "llama-server", "qdrant", "rag-import"]);
+    expect(Object.keys(compose.services).sort()).toEqual(["backend", "chat", "chat-benchmark", "embedding", "embedding-model", "llama-server", "qdrant", "rag-import"]);
     for (const [name, service] of Object.entries(compose.services)) {
       expect({ name, ports: service.ports }).toEqual({ name, ports: name === "chat" ? ["127.0.0.1:${CHAT_PORT:-8787}:8787"] : undefined });
     }
@@ -77,7 +78,7 @@ describe("Qdrant als interner Dienst (compose.yaml)", () => {
   test("Qdrant hängt nur im internen, vom Rechner isolierten Netz, das er allein mit den Backend-Diensten teilt", () => {
     expect(compose.services.qdrant.networks).toEqual(["qdrant-intern"]);
     expect(compose.networks["qdrant-intern"]).toEqual(ISOLATED);
-    expect(membersOf("qdrant-intern")).toEqual(["backend", "chat", "qdrant", "rag-import"]);
+    expect(membersOf("qdrant-intern")).toEqual(["backend", "chat", "chat-benchmark", "qdrant", "rag-import"]);
   });
 
   test("Qdrant verlangt einen Schlüssel aus der lokalen Konfiguration und sendet keine Telemetrie", () => {
@@ -123,10 +124,10 @@ describe("Chat-API mit lokalem Antwortmodell (compose.yaml)", () => {
     expect(chat.depends_on).toEqual({ qdrant: { condition: "service_healthy" }, embedding: { condition: "service_healthy" } });
   });
 
-  test("das Antwortmodell hängt nur im internen, isolierten Netz model-intern, das es allein mit der Chat-API teilt", () => {
+  test("das Antwortmodell hängt nur im internen, isolierten Netz model-intern, das es allein mit der Chat-API und dem Benchmark teilt", () => {
     expect(chat.networks).toEqual(["qdrant-intern", "embedding-intern", "model-intern", "chat-web"]);
     expect(compose.networks["model-intern"]).toEqual(ISOLATED);
-    expect(membersOf("model-intern")).toEqual(["chat", "llama-server"]);
+    expect(membersOf("model-intern")).toEqual(["chat", "chat-benchmark", "llama-server"]);
     // The normal network exists only for the port on 127.0.0.1; no other service is attached to it.
     expect(compose.networks["chat-web"]?.internal).toBeUndefined();
     expect(membersOf("chat-web")).toEqual(["chat"]);
@@ -143,6 +144,44 @@ describe("Chat-API mit lokalem Antwortmodell (compose.yaml)", () => {
   });
 });
 
+describe("Lokaler Chat-Benchmark (compose.yaml)", () => {
+  const { "chat-benchmark": benchmark, chat } = compose.services;
+
+  test("der Benchmark startet nur von Hand im Profil benchmark, mit dem Image des Backends und ohne Port", () => {
+    expect(benchmark.profiles).toEqual(["benchmark"]);
+    expect(benchmark.image).toBe(compose.services.backend.image);
+    expect(benchmark.entrypoint).toEqual(["bun", "server/chatBenchmark.ts"]);
+    // Without a command it only shows the help; a run needs --endpoint and --model in the call.
+    expect(benchmark.command).toBeUndefined();
+    expect(benchmark.ports).toBeUndefined();
+    expect(benchmark.restart).toBeUndefined();
+    // It writes the reports as the owner of the benchmark folder, not as root.
+    expect(benchmark.user).toBe("${CHAT_BENCHMARK_USER:-1000:1000}");
+    expect(benchmark.depends_on).toEqual({ qdrant: { condition: "service_healthy" }, embedding: { condition: "service_healthy" } });
+  });
+
+  test("Adresse und Modell des Antwortmodells kommen nur aus dem Aufruf, Schwellen und Zeitlimit wie bei der Chat-API", () => {
+    expect(benchmark.environment).toMatchObject({ QDRANT_URL: "http://qdrant:6333", EMBEDDING_URL: "http://embedding:80", EMBEDDING_MODEL: "BAAI/bge-m3", RAG_DATA_DIR: "/data", CHAT_BENCHMARK_DIR: "/benchmark" });
+    expect(benchmark.environment?.CHAT_MODEL_URL).toBeUndefined();
+    expect(benchmark.environment?.CHAT_MODEL_ID).toBeUndefined();
+    expect(benchmark.environment?.RAG_COLLECTION).toBeUndefined();
+    for (const key of ["CHAT_MODEL_API_KEY", "CHAT_MODEL_TIMEOUT_MS", "CHAT_MIN_SCORE", "CHAT_FAQ_SCORE", "CHAT_SOURCE_LANGUAGE", "QDRANT_API_KEY", "QDRANT_TIMEOUT_MS", "EMBEDDING_TIMEOUT_MS"]) {
+      expect({ key, value: benchmark.environment?.[key] }).toEqual({ key, value: chat.environment?.[key] });
+    }
+    expect(Object.keys(benchmark.environment ?? {}).filter((key) => /OPENROUTER|OPENAI|API_KEY/.test(key))).toEqual(["QDRANT_API_KEY", "CHAT_MODEL_API_KEY"]);
+  });
+
+  test("der Benchmark liest den Datenordner nur lesend und schreibt nur in den Benchmark-Ordner außerhalb des Arbeitsbaums", () => {
+    expect(benchmark.volumes).toEqual([
+      "./server:/app/server:ro",
+      { type: "bind", source: "${RAG_DATA_DIR:-~/.local/share/its-me/data}", target: "/data", read_only: true, bind: { create_host_path: false } },
+      { type: "bind", source: "${CHAT_BENCHMARK_DIR:-~/.local/share/its-me/benchmark}", target: "/benchmark", bind: { create_host_path: false } },
+    ]);
+    expect(benchmark.networks).toEqual(["qdrant-intern", "embedding-intern", "model-intern"]);
+    expect(membersOf("chat-web")).toEqual(["chat"]);
+  });
+});
+
 describe("RAG-Import mit lokalem Embedding-Modell (compose.yaml)", () => {
   const { embedding, "embedding-model": download, "rag-import": importer, backend } = compose.services;
 
@@ -150,7 +189,7 @@ describe("RAG-Import mit lokalem Embedding-Modell (compose.yaml)", () => {
     expect(embedding.image).toMatch(/^ghcr\.io\/huggingface\/text-embeddings-inference:cpu-\d+\.\d+$/);
     expect(embedding.networks).toEqual(["embedding-intern"]);
     expect(compose.networks["embedding-intern"]).toEqual(ISOLATED);
-    expect(membersOf("embedding-intern")).toEqual(["chat", "embedding", "rag-import"]);
+    expect(membersOf("embedding-intern")).toEqual(["chat", "chat-benchmark", "embedding", "rag-import"]);
     expect(embedding.expose).toEqual(["80"]);
     // A local path instead of a model name: the service reads only the files in the read-only volume.
     expect(embedding.command?.slice(0, 2)).toEqual(["--model-id", "/models/bge-m3"]);
@@ -190,7 +229,7 @@ describe("RAG-Import mit lokalem Embedding-Modell (compose.yaml)", () => {
   });
 
   test("nichts startet den Import von selbst: Profile, kein Neustart, der Backend-Start bleibt unverändert", () => {
-    expect(embedding.profiles).toEqual(["rag", "chat"]);
+    expect(embedding.profiles).toEqual(["rag", "chat", "benchmark"]);
     expect(importer.profiles).toEqual(["rag"]);
     expect(download.profiles).toEqual(["rag-setup"]);
     for (const service of Object.values(compose.services)) expect(service.restart).toBeUndefined();
@@ -342,6 +381,8 @@ describe("Lokale Daten bleiben außerhalb von Git, Build und Deployment", () => 
       expect(template).toMatch(new RegExp(`^# ${key}=`, "m"));
     }
     for (const example of ["CHAT_MODEL_URL=http://llama-server:8080", "CHAT_MODEL_URL=http://ollama:11434", "CHAT_MODEL_URL=http://vllm:8000"]) expect(template).toContain(example);
+    // And the folder of the chat benchmark with the owner its container runs as.
+    for (const key of ["CHAT_BENCHMARK_DIR", "CHAT_BENCHMARK_USER"]) expect(template).toMatch(new RegExp(`^# ${key}=`, "m"));
     expect(template).toContain("# CHAT_MODEL_API_KEY=<key-of-the-model-service>");
   });
 

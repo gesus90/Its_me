@@ -69,6 +69,15 @@ export async function createCollection(config: QdrantConfig, collection: string,
   return result.ok ? { ok: true, value: null } : result;
 }
 
+/**
+ * Removes a whole collection with its points. Only the chat benchmark uses it, for the collection of its own run; the
+ * import never removes a collection.
+ */
+export async function deleteCollection(config: QdrantConfig, collection: string): Promise<IndexResult<null>> {
+  const result = await qdrantRequest(config, `/collections/${collection}`, { method: "DELETE" });
+  return result.ok ? { ok: true, value: null } : result;
+}
+
 /** Writes points in batches and waits until Qdrant has applied each batch. The same ID replaces an existing point. */
 export async function upsertPoints(config: QdrantConfig, collection: string, points: PointToWrite[]): Promise<IndexResult<null>> {
   for (let start = 0; start < points.length; start += WRITE_BATCH_SIZE) {

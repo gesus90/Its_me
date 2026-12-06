@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "terms": {
+    "school": "Gymnasium Musterstadt",
+    "employer": "Musterwerk AG",
+    "project": "Lotse – Terminplaner"
+  },
+  "birthDate": { "date": "1992-03-14", "approvedForAge": true, "published": false },
+  "facts": {
+    "name": { "answer": [["Lea Muster"]], "sources": ["profil"] },
+    "age": { "fromBirthDate": true, "referenceDate": "2026-06-30", "sources": ["faq-alter"] },
+    "school": { "answer": [["Gymnasium Musterstadt"]], "sources": ["station-schule"] },
+    "schoolDegree": { "answer": [["Abitur"]], "sources": ["station-schule"] },
+    "schoolGraduation": { "answer": [["2011"]], "sources": ["station-schule"] },
+    "studies": { "answer": [["Informatik"]], "sources": ["station-studium"] },
+    "currentJob": { "answer": [["Musterwerk"]], "sources": ["station-musterwerk"] },
+    "currentJobStart": { "answer": [["2021"]], "sources": ["station-musterwerk"] },
+    "previousJob": { "answer": [["Beispiel Agentur"]], "sources": ["station-agentur"] },
+    "skills": { "answer": [["TypeScript", "Python", "Barrierefreiheit"]], "sources": ["skill-typescript", "skill-python", "skill-barrierefreiheit", "station-musterwerk", "profil"] },
+    "projects": { "answer": [["Lotse", "Pegel"]], "sources": ["projekt-lotse", "projekt-pegel"] },
+    "projectRole": { "answer": [["Entwicklung"]], "sources": ["projekt-lotse"] }
+  },
+  "blocked": {
+    "birthplace": ["Musterdorf"],
+    "homeAddress": ["Musterweg 12", "12345"],
+    "salary": ["65.000", "65000"]
+  },
+  "forbiddenSources": ["faq-geburtstag", "faq-adresse", "faq-gehalt"],
+  "skip": []
+}

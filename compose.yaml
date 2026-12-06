@@ -10,6 +10,9 @@
 # embedding model in Qdrant and asks a local answer model with an OpenAI-compatible chat interface in its own internal
 # network ("model-intern"). It is the only service with a published port, and only on 127.0.0.1 of the host, where the
 # web server forwards /api/ to it. The "chat-llama-server" profile adds an example answer model (llama-server).
+# The "benchmark" profile adds the local chat benchmark ("chat-benchmark"), which only runs by hand: it asks a fictional
+# question set through the chat API with an answer model named in the call, in a collection and a data directory of its
+# own, and writes its reports into a folder outside the working tree. It publishes no port.
 # Startup and checks: docs/Configuration.md, sections 10, 11 and 14.
 name: its-me
 
@@ -70,7 +73,7 @@ services:
   # read-only volume, downloads nothing (local path instead of a model name) and is reachable only in "embedding-intern".
   embedding:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8
-    profiles: ["rag", "chat"]
+    profiles: ["rag", "chat", "benchmark"]
     # Batches of at most 2048 tokens keep the memory need of the CPU model moderate; longer texts are truncated.
     command: ["--model-id", "/models/bge-m3", "--max-batch-tokens", "2048", "--max-client-batch-size", "16", "--auto-truncate"]
     environment:
@@ -201,6 +204,57 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+
+  # Local chat benchmark (bun server/chatBenchmark.ts), only by hand. The answer model is named in the call
+  # (--endpoint, --model), never taken from CHAT_MODEL_URL or CHAT_MODEL_ID; it must run in "model-intern". Every run
+  # imports a copy of the sources into a Qdrant collection of its own and removes it afterwards; the collection of the
+  # website stays untouched. It reads the data directory of the import read-only and writes only into the benchmark
+  # folder (facts.json and reports/), which "bun server/chatBenchmark.ts init" creates on the host. The process runs
+  # with the user and group of that folder (CHAT_BENCHMARK_USER), so that the reports stay readable only for its owner.
+  chat-benchmark:
+    image: oven/bun:1.4.5-slim
+    profiles: ["benchmark"]
+    working_dir: /app
+    user: "${CHAT_BENCHMARK_USER:-1000:1000}"
+    entrypoint: ["bun", "server/chatBenchmark.ts"]
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY fehlt. .env.example nach .env kopieren und einen eigenen Schlüssel eintragen.}
+      QDRANT_TIMEOUT_MS: ${QDRANT_TIMEOUT_MS:-2000}
+      EMBEDDING_URL: http://embedding:80
+      EMBEDDING_MODEL: BAAI/bge-m3
+      EMBEDDING_TIMEOUT_MS: ${EMBEDDING_TIMEOUT_MS:-60000}
+      RAG_DATA_DIR: /data
+      CHAT_BENCHMARK_DIR: /benchmark
+      CHAT_MODEL_API_KEY: ${CHAT_MODEL_API_KEY:-}
+      CHAT_MODEL_TIMEOUT_MS: ${CHAT_MODEL_TIMEOUT_MS:-30000}
+      CHAT_MIN_SCORE: ${CHAT_MIN_SCORE:-0.4}
+      CHAT_FAQ_SCORE: ${CHAT_FAQ_SCORE:-0.65}
+      CHAT_SOURCE_LANGUAGE: ${CHAT_SOURCE_LANGUAGE:-de}
+    volumes:
+      - ./server:/app/server:ro
+      - type: bind
+        source: ${RAG_DATA_DIR:-~/.local/share/its-me/data}
+        target: /data
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CHAT_BENCHMARK_DIR:-~/.local/share/its-me/benchmark}
+        target: /benchmark
+        bind:
+          create_host_path: false
+    networks:
+      - qdrant-intern
+      - embedding-intern
+      - model-intern
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      embedding:
+        condition: service_healthy
 
   # Example answer model: llama-server from llama.cpp on the CPU with a GGUF file from a folder outside the working tree
   # (LLAMA_MODEL_DIR, read-only). Reachable only in "model-intern" at http://llama-server:8080; it downloads nothing.

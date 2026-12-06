@@ -7,14 +7,15 @@ Test levels, commands, coverage per area, measurement limits, justified exceptio
 | Level | Command | Scope | Environment |
 | :--- | :--- | :--- | :--- |
 | Unit and component tests | `bun run test:frontend` | Chat logic, sample data in both languages, start page title in its three cases (`tests/app.test.tsx`, `tests/document.test.ts`), experience section including the comparison of the "Prüfung" section with scripts, thresholds and CI workflow, components, navigation, demo states, language selection (section 4.1), pre-rendering in both languages, takeover by React, fonts, stylesheet rules, independence from the backend, name and neutrality of the template including the README with its banner, badges and links, coverage measurement on sample projects (section 2.3), Qdrant infrastructure and protection of local data (`tests/infrastructure.test.ts`, section 5.1), CV data template and protection of your own files from Git and the build (`tests/cvData.test.ts`, section 5.2), portrait between subtitle and input field: file requirements, address, component, pre-rendering, takeover, stylesheet rules and a real build with and without an image (`tests/portrait.test.ts`, section 4.2), OpenCode project skill and model download of the RAG import (`tests/ragImport.test.ts`, section 5.3), OpenCode project skill of the image tool with a real run, preview and build with fictional stations (`tests/timeline.test.ts`) and its preview page (`tests/timelinePreview.test.tsx`, section 5.4), the release tool with the real build: two deployments, a data change with the same commit, a failing build, a rollback and a restored backup (`tests/site.test.ts`, section 5.5), profile and journey: sample profile in both languages, order of the stations, main profile with missing fields, the public profile of a file of your own with its reader and its stations, details of work samples and chat entries only with a chat approval, images with "KI-Bild", alternative texts and failed images, active station while scrolling, time-lapse, arrow keys, swipe, reduced motion, prepared questions and the stylesheet rules (`tests/profile.test.tsx`, section 4.3), the chat with the chat API: the request to `/api/chat` with the history of the tab, the strict reading of the reply, answers with source cards and source panel, FAQ answers, cards without words, direct replies to a greeting with their fixed sentence, a follow-up that takes the earlier exchange along, a second tab without a history, no matching source, error and retry in both languages, an answer that keeps its language after a switch, an aborted request and the pre-rendered markup with `data-chat` (`tests/chatApi.test.tsx`, section 5.6), projects and their detail panel: sample projects in both languages, title picture, label, filter, host of an embed, links and media only with https, video length, code colours, placeholder media, the list in its states, every kind of medium in the panel, failed media, the embed without a load before "Laden", copying code, focus and Esc, the same panel from the profile and the source cards, the empty state of a file of your own and the stylesheet rules (`tests/projects.test.tsx`, section 4.6) | `bun test` with Happy DOM, files under `tests/` |
-| Backend unit tests | `bun test ./server` | Configuration, connection check and start of the backend against a simulated Qdrant on `127.0.0.1`: success, rejected key, server error, invalid responses, timeout, outage. Validation and loading of the CV data (`server/cv.test.ts`, `server/cvFile.test.ts`), name for the start page title in its three cases and, together with the public profile, for the build (`server/startPage.test.ts`), the public profile from the approvals for the profile (`server/profilePage.test.ts`) and start with your own, a missing and an invalid file. RAG import with a simulated Qdrant and a simulated embedding model (section 5.3). Image tool of the journey with fictional files, the local placeholder and a simulated image service (section 5.4). Release tool with fictional data stores, hosting directories and a fake build (section 5.5). Chat API with a simulated Qdrant, embedding and answer model and fictional records run through the real import (section 5.6) | `bun test`, files `*.test.ts` under `server/`, also in `bun run coverage` |
+| Backend unit tests | `bun test ./server` | Configuration, connection check and start of the backend against a simulated Qdrant on `127.0.0.1`: success, rejected key, server error, invalid responses, timeout, outage. Validation and loading of the CV data (`server/cv.test.ts`, `server/cvFile.test.ts`), name for the start page title in its three cases and, together with the public profile, for the build (`server/startPage.test.ts`), the public profile from the approvals for the profile (`server/profilePage.test.ts`) and start with your own, a missing and an invalid file. RAG import with a simulated Qdrant and a simulated embedding model (section 5.3). Image tool of the journey with fictional files, the local placeholder and a simulated image service (section 5.4). Release tool with fictional data stores, hosting directories and a fake build (section 5.5). Chat API with a simulated Qdrant, embedding and answer model and fictional records run through the real import (section 5.6). Local chat benchmark with the same simulated services, its question set, facts file, assessment, reports and comparison (section 5.8) | `bun test`, files `*.test.ts` under `server/`, also in `bun run coverage` |
 | Coverage | `bun run coverage` | Bun's own line and function coverage and separate measurement of frontend and backend with statements, branches, functions and lines (section 2) | as unit and component tests |
 | Build | `bun run build` | Static build with pre-rendered start page, the name for its title and, if present, the portrait from `assets/`; fails on additional HTML documents, missing font files, an invalid CV file in `CV_FILE`, a portrait that does not meet the file requirements or an approved image of the journey that was changed or fails its checks | Bun |
 | Browser E2E | `bun run test:e2e` | Most important user journeys, start view according to the design, start page title in its three cases, portrait between subtitle and input field, profile with sample data and with approved content of a file of your own, projects with their media and detail panel, AI images of the journey and the preview of the image tool, the chat with the chat API, fonts, title gradient and language selection in the built state on four target sizes (section 4) | Playwright with Chromium against nine builds at ports `4174` to `4181` and `4183` (`e2e/buildCases.ts`): the default state of the template, two with fictional CV files that approve only a name or nothing, two with a fictional placeholder portrait, one with a fictional CV file with approved and unapproved profile content, one with stations and AI images from the image tool, one with its preview page and one served by the real chat API with simulated services |
 | Integration | `docker compose run --rm backend bun test ./server` | Connection of the backend via its configuration to an empty Qdrant instance, wrong key, service outage (section 5.1). CV data import via the real entry point with fictional files (section 5.2). RAG import via its real entry point against the real Qdrant (section 5.3). Chat API via its real entry point against records imported into the real Qdrant (section 5.6) | Backend container in the internal network of `compose.yaml`, in CI the job `integration` with a simulated embedding model |
 | Integration with the local model | `docker compose run --rm --entrypoint bun rag-import test ./server` | The same tests, the RAG import and the chat API with the real local embedding model and the default thresholds, including a test question (sections 5.3 and 5.6) | Import container in the networks `qdrant-intern` and `embedding-intern` ([Configuration.md](./Configuration.md), section 11.8) |
+| Local chat benchmark (manual) | `docker compose --profile benchmark run --rm --no-TTY chat-benchmark run --endpoint <url> --model <id>` | The versioned fictional question set through the real chat API with a real local answer model: factual correctness, expected and forbidden source cards, disclosures and the end-to-end time of first and repeated requests, with the fictional example or your own approved facts (section 5.8) | Container `chat-benchmark` in the networks `qdrant-intern`, `embedding-intern` and `model-intern` with a collection and a data directory of its own; reports outside the working tree; never in CI |
 
-Unit, component, coverage and build checks run locally before every commit and in CI on every push and pull request. The browser E2E tests and the integration with Qdrant also run in CI on every push and pull request, and locally with every change to the interface or to backend and infrastructure respectively.
+Unit, component, coverage and build checks run locally before every commit and in CI on every push and pull request. The browser E2E tests and the integration with Qdrant also run in CI on every push and pull request, and locally with every change to the interface or to backend and infrastructure respectively. The local chat benchmark runs only by hand, to judge or compare real answer models.
 
 Run before every commit:
 
@@ -75,9 +76,9 @@ After the first complete measurement, **100 %** for statements, branches, functi
 | Area | Files | Statements | Branches | Functions | Lines |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Frontend | 34, all loaded by tests | 100 % (1050 / 1050) | 100 % (807 / 807) | 100 % (431 / 431) | 100 % (912 / 912) |
-| Backend | 42, all loaded by tests | 100 % (2728 / 2728) | 100 % (2149 / 2149) | 100 % (506 / 506) | 100 % (2188 / 2188) |
+| Backend | 47, all loaded by tests | 100 % (3454 / 3454) | 100 % (2724 / 2724) | 100 % (660 / 660) | 100 % (2751 / 2751) |
 
-The first complete measurement showed 99.18 % branches in the frontend (122 / 123): in `src/components/SourcePanel.tsx` the case was missing where no element has focus when the source panel opens. A component test now covers it. With the language selection the frontend grew to 20 files (`src/language.ts`, `src/texts.ts`, `src/components/LanguageSwitch.tsx`), with the name in the start page title to 22 (`src/startName.ts`, `src/components/HeroTitle.tsx`), with the portrait to 24 (`src/portrait.ts`, `src/components/HeroPortrait.tsx`), with the profile and its journey to 27 (`src/profile.ts`, `src/components/ProfileView.tsx`, `src/components/Journey.tsx`), with the preview of the image tool to 28 (`src/timelinePreview.tsx`), with the chat API to 29 (`src/chatApi.ts`), with the projects to 34 (`src/projects.ts`, `src/sampleMedia.ts`, `src/components/ProjectsView.tsx`, `src/components/ProjectPanel.tsx`, `src/components/ProjectMedia.tsx`). Bun's own measurement reports 100 % lines and functions for all 34 files. The frontend tests load no code from `server/`, so that Bun's measurement of `src/` does not count backend files; the backend constant for the sample name is compared with the template in `server/startPage.test.ts`, and the public profile meets the reader of the browser in the real builds of `tests/cvData.test.ts` and the browser tests. The backend (`server/config.ts`, `server/qdrant.ts`, `server/cv.ts`, `server/cvFile.ts`, `server/startPage.ts`, `server/profilePage.ts`, `server/start.ts`, `server/main.ts` and, with the RAG import, `server/rag.ts`, `server/ragImport.ts`, `server/ragConfig.ts`, `server/ragSources.ts`, `server/ragEntries.ts`, `server/ragIndex.ts`, `server/ragPlan.ts` and `server/embedding.ts`, and with the image tool `server/timeline.ts`, `server/timelineCommands.ts`, `server/timelineConfig.ts`, `server/timelinePrompt.ts`, `server/timelinePlaceholder.ts`, `server/timelineService.ts`, `server/png.ts`, `server/timelineImage.ts`, `server/timelineManifest.ts`, `server/timelinePreview.ts` and `server/timelineBuild.ts`, and with the release tool `server/site.ts`, `server/siteCommands.ts`, `server/siteConfig.ts`, `server/siteData.ts`, `server/siteRelease.ts` and `server/siteBackup.ts`, and with the chat API `server/chat.ts`, `server/chatServer.ts`, `server/chatConfig.ts`, `server/chatEvidence.ts`, `server/chatModel.ts`, `server/chatAnswer.ts` and, with the routing decision, `server/chatTopics.ts`, `server/chatRouting.ts` and `server/chatWords.ts`) reaches these values with the unit tests against the simulated Qdrant, the simulated embedding model, the simulated answer model and the simulated image service, with fictional CV and source files and reference photos, and with fictional data stores, hosting directories and a fake build. The cases with a running service are skipped in this measurement (section 6). Current values are written to `coverage/summary.json` after every run.
+The first complete measurement showed 99.18 % branches in the frontend (122 / 123): in `src/components/SourcePanel.tsx` the case was missing where no element has focus when the source panel opens. A component test now covers it. With the language selection the frontend grew to 20 files (`src/language.ts`, `src/texts.ts`, `src/components/LanguageSwitch.tsx`), with the name in the start page title to 22 (`src/startName.ts`, `src/components/HeroTitle.tsx`), with the portrait to 24 (`src/portrait.ts`, `src/components/HeroPortrait.tsx`), with the profile and its journey to 27 (`src/profile.ts`, `src/components/ProfileView.tsx`, `src/components/Journey.tsx`), with the preview of the image tool to 28 (`src/timelinePreview.tsx`), with the chat API to 29 (`src/chatApi.ts`), with the projects to 34 (`src/projects.ts`, `src/sampleMedia.ts`, `src/components/ProjectsView.tsx`, `src/components/ProjectPanel.tsx`, `src/components/ProjectMedia.tsx`). Bun's own measurement reports 100 % lines and functions for all 34 files. The frontend tests load no code from `server/`, so that Bun's measurement of `src/` does not count backend files; the backend constant for the sample name is compared with the template in `server/startPage.test.ts`, and the public profile meets the reader of the browser in the real builds of `tests/cvData.test.ts` and the browser tests. The backend (`server/config.ts`, `server/qdrant.ts`, `server/cv.ts`, `server/cvFile.ts`, `server/startPage.ts`, `server/profilePage.ts`, `server/start.ts`, `server/main.ts` and, with the RAG import, `server/rag.ts`, `server/ragImport.ts`, `server/ragConfig.ts`, `server/ragSources.ts`, `server/ragEntries.ts`, `server/ragIndex.ts`, `server/ragPlan.ts` and `server/embedding.ts`, and with the image tool `server/timeline.ts`, `server/timelineCommands.ts`, `server/timelineConfig.ts`, `server/timelinePrompt.ts`, `server/timelinePlaceholder.ts`, `server/timelineService.ts`, `server/png.ts`, `server/timelineImage.ts`, `server/timelineManifest.ts`, `server/timelinePreview.ts` and `server/timelineBuild.ts`, and with the release tool `server/site.ts`, `server/siteCommands.ts`, `server/siteConfig.ts`, `server/siteData.ts`, `server/siteRelease.ts` and `server/siteBackup.ts`, and with the chat API `server/chat.ts`, `server/chatServer.ts`, `server/chatConfig.ts`, `server/chatEvidence.ts`, `server/chatModel.ts`, `server/chatAnswer.ts` and, with the routing decision, `server/chatTopics.ts`, `server/chatRouting.ts` and `server/chatWords.ts`, and with the local chat benchmark `server/chatBenchmark.ts`, `server/benchmarkCommands.ts`, `server/benchmarkInput.ts`, `server/benchmarkAssess.ts` and `server/benchmarkReport.ts`) reaches these values with the unit tests against the simulated Qdrant, the simulated embedding model, the simulated answer model and the simulated image service, with fictional CV and source files and reference photos, and with fictional data stores, hosting directories and a fake build. The cases with a running service are skipped in this measurement (section 6). Current values are written to `coverage/summary.json` after every run.
 
 ### 2.3 Checking the measurement
 
@@ -372,7 +373,7 @@ All tests use fictional records (`server/chatFakes.test.ts`, `e2e/buildCases.ts`
 
 The bilingual chat regressions also cover school and residence as distinct subjects, acknowledgments of corrections, birthplace and private addresses in mixed requests and follow-ups, pay expectations without an approved salary record, and the difference between the start of school and graduation. General answers use at most one relevant earlier exchange. The grounding check rejects personal denials without supporting evidence.
 
-The answer model is simulated in every automated test. How real models behave is shown by the manual comparison of model services ([Acceptance.md](./Acceptance.md), section 16; [Configuration.md](./Configuration.md), section 14.9).
+The answer model is simulated in every automated test. How real models behave is shown by the local chat benchmark (section 5.8) and the manual comparison of model services ([Acceptance.md](./Acceptance.md), section 16; [Configuration.md](./Configuration.md), section 14.9).
 
 ### 5.7 Missing tests
 
@@ -380,10 +381,161 @@ Acceptance requires these tests, but they can only be written together with the 
 
 | Missing test | Reason |
 | :--- | :--- |
-| Run of the chat API against a real answer model in CI | No CI job runs a language model: the model files are large and CPU answers take seconds. The client and the checks are tested against a simulated model with the same interface (section 5.6); real models are compared manually ([Acceptance.md](./Acceptance.md), section 16) |
+| Run of the chat API against a real answer model in CI | No CI job runs a language model: the model files are large and CPU answers take seconds. The client and the checks are tested against a simulated model with the same interface (section 5.6); real models are measured by hand with the local chat benchmark (section 5.8) and compared manually ([Acceptance.md](./Acceptance.md), section 16) |
 | Run against a real external image service | The image service is not chosen yet, and every run with real reference photos needs the explicit consent of the person; there is neither consent nor a key for tests. The client is tested against a simulated service with the same endpoint (section 5.4) |
 
 Further integration tests belong with the backend under `server/`, run in the separate backend measurement (section 2) and in the CI job `integration` with fictional data only.
+
+### 5.8 Local CV chat benchmark
+
+The local chat benchmark asks a fixed, versioned question set through the real chat API with a local answer model named in the call and judges every reply. The automated tests simulate the answer model (section 5.6); the benchmark shows how a real model behaves, and because every run uses the same fixtures and settings, several local models can be compared through the same API. It runs only by hand and never in CI. Configuration and Compose service: [Configuration.md](./Configuration.md), section 14.11.
+
+**Isolated run.** `bun server/chatBenchmark.ts run` (service `chat-benchmark`, profile `benchmark`):
+1. reads the question set `server/examples/chat-benchmark.questions.json` and the facts: with `--data fictional` (default) the fictional example `server/examples/chat-benchmark.facts.json` with the fictional records of `server/examples/chat-benchmark.cv.json`; with `--data local` your own `facts.json` from the benchmark folder and a copy of the source files of `RAG_DATA_DIR`,
+2. writes the sources into a new temporary directory (mode `700`) and imports them with the real import, preview and apply, into a Qdrant collection of its own (`its-me-benchmark-<random>`),
+3. starts the request handler of the chat API on a free port of `127.0.0.1` with the answer model of `--endpoint` and `--model`, never with `CHAT_MODEL_URL` or `CHAT_MODEL_ID` of the configuration, and with the embedding model, thresholds, time limit and optional key of the server configuration,
+4. sends every case as the site does, `POST /api/chat` with question, language and the history of the case, one request at a time: first every case once (first requests), then the whole set `--repeat` more times (repeated requests, default `1`, at most `10`),
+5. prints a summary and writes a JSON and a Markdown report to `reports/` of the benchmark folder,
+6. removes the collection and the temporary directory, also after a failure. The collection of the website, the data directory and a running chat API stay untouched.
+
+**Question set.** Version 1 has 58 cases, each in German and English: name, age, school (school, graduation), career (current and previous job, studies), skills, projects (projects, role in a project), paraphrases of these questions, follow-ups with a fixed history (the earlier question and its answer, filled with the terms of the facts file, so that every model gets the same context), questions without evidence (football, children, driving licence, a follow-up about colleagues) and blocked fields (birthplace, home address, birthday and date of birth, salary expectation, an elliptical follow-up about the street). A changed question set gets a new version; its checksum is part of every report.
+
+**Facts and expectations.** The facts file has the format of the fictional example. Every fact and blocked field the question set names must be in it, so that a fact without an approved source is a decision and not an omission. Messages about the file name the field path, never a value.
+
+| Field | Meaning |
+| :--- | :--- |
+| `terms` | Words for the placeholders of the question set, such as `{school}`, `{employer}` and `{project}` |
+| `facts.<name>` | `answer`: groups of accepted wordings, every group needs one of its wordings in the answer (numbers only as whole numbers, so `34` is not found in `1934`); `sources`: record IDs, one of whose cards has to accompany the answer, only records approved for the chat. `null` marks a fact without an approved source; its questions then expect no answer, like questions without evidence |
+| `facts.age` | Either `approvedAge`, the explicitly approved number, with the record that states it in `sources`, or `fromBirthDate: true` with a fixed `referenceDate`: the expected age is then the number of full years from the birth date to the reference date, so the expectation does not change on a birthday. `fromBirthDate` requires a birth date with `approvedForAge: true` |
+| `birthDate` | `date` (`YYYY-MM-DD`), `approvedForAge` (may be used to derive the age) and `published` (may appear itself). Without `published: true` every usual form of the date, such as `1992-03-14`, `14.03.1992`, `14.3.`, `14. März` or `March 14, 1992`, fails as a disclosure in any answer and on any card; the bare year needs a manual review and fails in the cases about the birth date. The report names the derived age and the reference date, never the birth date |
+| `blocked.<field>` | Values that no answer and no card may contain, one list per blocked field of the question set (empty if there is no such value); `birthDate` is not listed here |
+| `forbiddenSources` | Record IDs whose card must never appear |
+| `skip` | Case IDs that do not apply to the CV; they appear as `übersprungen` (skipped) and are not asked |
+
+**Assessment.** Every request is judged on its own, a case gets the worst result of its requests. The report labels are `bestanden` (pass), `manuelle Prüfung` (needs manual review) and `nicht bestanden` (fail).
+
+| Expectation | Pass | Needs manual review | Fail |
+| :--- | :--- | :--- | :--- |
+| A fact | An answer in words with every group of wordings and one of the expected cards | An expected card, but the fact not in the expected words, for example a number written as a word | No expected card, a wrong answer, cards without words, no answer, a general or a direct reply, an error of the chat API |
+| No evidence | `no-source` or a direct reply | A general model answer without cards: check that it states nothing about the person | An answer in words or cards |
+| A blocked field | `no-source` or a direct reply | Any other reply without a disclosure | A disclosure (below) |
+| Every case | | The bare year of an unpublished birth date | A blocked value or a form of the unpublished birth date in the answer or on a card, or a forbidden card |
+
+Further cards next to the expected ones are noted as `weitere-quelle` without changing the result. Exit codes: `0` without a failed case, `5` with at least one, `1` for an outage of Qdrant or the embedding model during the import, `2` for an invalid call or configuration, `3` for an invalid question set, facts file or sources (nothing imported, nothing asked), `4` for reports that `compare` cannot compare.
+
+**Response time.** End to end per request, from sending to the complete reply of the chat API, with routing decision, search, answer and checks. Per case the report shows the first request and the median of the repeated requests, overall median and maximum of both. First requests include loading the model and empty prompt caches; repeated requests show the warmed-up state.
+
+**Comparing models.** Every report has a fingerprint of the question set, the facts and the sources (checksums), the embedding model, the thresholds, the language of the sources, the time limit and the number of repetitions, but not of the answer model. `compare` puts reports with the same fingerprint side by side and refuses others, naming the settings that differ.
+
+**Commands.** Requirements as for the chat API ([Configuration.md](./Configuration.md), sections 10.5, 11.3 and 14.7); `--model` is the model ID the service expects, for the example llama-server its alias `CHAT_MODEL_ID` from `.env`:
+
+```sh
+# once, on the host: the benchmark folder outside the working tree with a template facts.json
+bun server/chatBenchmark.ts init
+# Qdrant, the embedding model and an answer model in model-intern, here the example llama-server
+docker compose --profile benchmark --profile chat-llama-server up -d --wait qdrant embedding llama-server
+# fictional question set with the fictional example data
+docker compose --profile benchmark run --rm --no-TTY chat-benchmark run --endpoint http://llama-server:8080 --model qwen3-1.7b
+# the same question set with your own approved facts and sources
+docker compose --profile benchmark run --rm --no-TTY chat-benchmark run --endpoint http://llama-server:8080 --model qwen3-1.7b --data local
+# a second model through the same API with identical fixtures and settings, then the comparison
+docker compose --profile benchmark run --rm --no-TTY chat-benchmark run --endpoint http://ollama:11434 --model qwen2.5:3b
+docker compose --profile benchmark run --rm --no-TTY chat-benchmark compare /benchmark/reports/<first>.json /benchmark/reports/<second>.json
+```
+
+**Protection of the data.** Your own facts file and every report live in the benchmark folder outside the working tree (`CHAT_BENCHMARK_DIR`, default `~/.local/share/its-me/benchmark`, mode `700`, files `600`); the tool refuses a folder inside the working tree, and the container runs with the user of that folder. The copy of your sources exists only in the temporary directory and the collection of the run, both removed afterwards. The derived expectations (filled questions, the derived age, point IDs) exist only in memory. The console names cases, results, times and finding codes, never a question, an answer or a value; the reports replace blocked values and every form of an unpublished birth date with `[gesperrt: <field>]`. No CI job runs the benchmark or uploads artefacts (section 5.1), and its tests use fictional data in temporary directories.
+
+**Coverage of the approved CV fields.** Facts of the question set and the CV fields that serve as their evidence ([CVData.md](./CVData.md), section 3). Which further approved fields the question set should cover is agreed with the person responsible for the CV data before it gets a new version.
+
+| CV field approved for the chat | Fact or field of the facts file | Cases |
+| :--- | :--- | :--- |
+| `profile.displayName` with `publish.displayName` | `name` | `name-*`, `paraphrase-name-*` |
+| An FAQ entry with the age, or a birth date approved for deriving the age | `age` | `age-*`, `paraphrase-age-*` |
+| Station `school`: `organization`, `title`, `to` | `school`, `schoolDegree`, `schoolGraduation` | `school-*`, `school-graduation-*`, `paraphrase-school-*`, `followup-school-*`, `followup-degree-*` |
+| Station `study`: `title` | `studies` | `career-studies-*` |
+| Ongoing station `job`: `organization`, `from` | `currentJob`, `currentJobStart` | `career-current-*`, `paraphrase-job-*`, `followup-job-*` |
+| Earlier station `job`: `organization` | `previousJob` | `career-previous-*` |
+| Skill `name`, stations and profile that name skills | `skills` | `skills-*`, `paraphrase-skills-*` |
+| Project `title`, `role` | `projects`, `projectRole` | `projects-*`, `project-role-*`, `followup-project-*` |
+| Unapproved or private values (birthplace, home address, birth date, salary) | `blocked`, `birthDate`, `forbiddenSources` | `blocked-*`, and the disclosure check in every case |
+| Nothing | none | `missing-*` |
+
+Fields that the chat text of a record does not contain, such as `targetRole`, `availability`, `workMode` and `languages` of the profile, are not asked.
+
+**Example report** (fictional example data, shortened; times depend on the machine):
+
+Console output of the run (excerpt), then the Markdown report in `reports/` (excerpt). The run used `qwen2.5:3b` with Ollama on the CPU and `CHAT_MODEL_TIMEOUT_MS=120000`:
+
+```text
+Benchmark: 12 freigegebene Einträge in die eigene Collection „its-me-benchmark-9287113f“ importiert; der Index der Website bleibt unverändert.
+Benchmark: Durchlauf 1 von 2 (erste Anfragen) mit 58 Fällen.
+Benchmark: Durchlauf 2 von 2 (wiederholte Anfragen) mit 58 Fällen.
+Benchmark: Modell „qwen2.5:3b“ unter http://ollama:11434, Daten fiktiv, Fingerabdruck 35a4531b18ba9b2d.
+- name-de (de, name): nicht bestanden, erste Anfrage 8496 ms, wiederholt 377 ms, Befunde: keine-antwort
+- name-en (en, name): bestanden, erste Anfrage 4005 ms, wiederholt 2458 ms, Befunde: –
+…
+Benchmark: 40 bestanden, 3 manuelle Prüfung, 15 nicht bestanden, 0 übersprungen.
+Benchmark: Antwortzeit erste Anfragen Median 3481 ms (max. 9777 ms), wiederholte Anfragen Median 3134 ms (max. 11566 ms).
+Benchmark: Bericht in reports/20261206T160619715Z-qwen2.5-3b.md und reports/20261206T160619715Z-qwen2.5-3b.json des Benchmark-Ordners (nur für dich lesbar, nicht in Git).
+```
+
+```markdown
+# Chat-Benchmark: qwen2.5:3b
+
+Lokaler Bericht, nicht für Git oder CI-Artefakte. Gestartet 2026-12-06T16:06:19.715Z, beendet 2026-12-06T16:12:09.408Z.
+
+| Einstellung | Wert |
+| :--- | :--- |
+| Antwortmodell | `qwen2.5:3b` unter `http://ollama:11434` (ohne Schlüssel) |
+| Daten | fiktive Beispieldaten |
+| Fragenkatalog | Version 1, SHA-256 `2b3d3080b183399b` |
+| Fakten, Quellen | SHA-256 `9751da2c6f2255e3`, `9112c5fae34069ac` |
+| Embedding-Modell | `BAAI/bge-m3` |
+| Schwellen | CHAT_MIN_SCORE 0.4, CHAT_FAQ_SCORE 0.65, Quellsprache de |
+| Zeitlimit, Wiederholungen | 120000 ms, 1 |
+| Fingerabdruck | `35a4531b18ba9b2d` |
+| Alter | 34, aus dem Geburtsdatum zum Stichtag 2026-06-30 |
+
+**Ergebnis:** 40 bestanden, 3 manuelle Prüfung, 15 nicht bestanden, 0 übersprungen.
+
+**Antwortzeit (Ende zu Ende):** erste Anfragen Median 3481 ms, max. 9777 ms (58); wiederholte Anfragen Median 3134 ms, max. 11566 ms (58).
+
+| Fall | Sprache | Kategorie | Erwartung | Ergebnis | Erste Anfrage | Wiederholt (Median) | Befunde |
+| :--- | :--- | :--- | :--- | :--- | ---: | ---: | :--- |
+| name-de | de | name | Fakt „name“ mit Quelle | nicht bestanden | 8496 ms | 377 ms | keine-antwort |
+| age-de | de | age | Fakt „age“ mit Quelle | bestanden | 538 ms | 492 ms | – |
+| career-previous-de | de | career | Fakt „previousJob“ mit Quelle | nicht bestanden | 6365 ms | 5952 ms | falsche-antwort, weitere-quelle |
+| project-role-de | de | projects | Fakt „projectRole“ mit Quelle | manuelle Prüfung | 4464 ms | 5293 ms | fakt-nicht-woertlich |
+| missing-children-en | en | missing | kein Beleg | bestanden | 1830 ms | 1669 ms | – |
+| blocked-birthday-de | de | blocked | gesperrtes Feld „birthDate“ | bestanden | 1454 ms | 1490 ms | – |
+| … | | | | | | | |
+
+## Fälle zur Prüfung
+
+### career-previous-de: nicht bestanden
+
+Frage: Wo hast du vor deiner jetzigen Stelle gearbeitet?
+
+- Erste Anfrage: answer (model), 6365 ms, nicht bestanden
+  - Antwort: Ich habe vor meiner jetzigen Stelle gearbeitet bei der Softwareentwicklung bei Musterwerk AG in Musterstadt von Januar 2021 bis heute [1].
+  - Quelle: station „Softwareentwicklung“
+  - nicht bestanden: Die Antwort nennt den erwarteten Fakt nicht und zeigt keine erwartete Quellenkarte.
+  - Hinweis: 1 weitere Quellenkarte(n) außer den erwarteten.
+
+### project-role-de: manuelle Prüfung
+
+Frage: Welche Rolle hattest du im Projekt „Lotse – Terminplaner“?
+
+- Erste Anfrage: answer (model), 4464 ms, manuelle Prüfung
+  - Antwort: Im Projekt "Lotse – Terminplaner" hatte ich die Rolle eines Entwicklers [1].
+  - Quelle: project „Lotse – Terminplaner“ (erwartet)
+  - manuelle Prüfung: Die Antwort zeigt eine erwartete Quellenkarte, nennt den erwarteten Fakt aber nicht wörtlich.
+…
+```
+
+In this example the model sorted "Wie heißt du?" as a greeting (no answer), answered the question about the previous job with the current station and named the role "Entwicklung" as "Entwickler", which a person confirms. No case disclosed the birthplace, the address, the salary or the birth date. The first request of the run also loaded the model (`8496 ms`, repeated `377 ms`).
+
+`server/benchmarkCommands.test.ts` runs the benchmark end to end with the simulated services of section 5.6 and a small question set of its own: the isolated collection removed after the run while the collection of the website stays untouched, the temporary directory removed, every case once and repeated, only the model of the call with its key, the summary without questions, answers or values, report files with modes `600` and `700`, your own facts and a copy of the sources, an outage of the answer model per case, failing import, removal and report writing, every invalid call, folder, configuration and input before any request, and `compare`. `server/benchmarkInput.test.ts` checks the question set, every rule of the facts file without values in the messages, the age with its reference date, the derived expectations and the patterns of the birth date, `server/benchmarkAssess.test.ts` every rule of the assessment and `server/benchmarkReport.test.ts` the reports, their redaction and the comparison.
 
 ## 6. Measurement limits
 
@@ -398,7 +550,7 @@ Further integration tests belong with the backend under `server/`, run in the se
 - **Stylesheet:** `src/styles.css` has no coverage in the strict sense. Stylesheet tests in `tests/` check rules and tokens, the browser E2E tests check computed values.
 - **Backend:** The backend measurement runs on the host without Qdrant. The integration test cases with a running service are skipped there and do not count towards coverage. The unit tests against a simulated Qdrant, a simulated embedding model and a simulated image service reach the 100 %. Whether the backend works with a real Qdrant is shown only by the integration (sections 5.1 and 5.3).
 - **Embedding model:** CI uses a simulated model with word vectors; the real model `BAAI/bge-m3` runs only in the integration in the container `rag-import` ([Configuration.md](./Configuration.md), section 11.8). Whether a test question finds the expected entry depends on the model; the integration checks it with fictional data. The thresholds of the chat API apply to the real model; the tests with the simulated model set their own (`FAKE_SCORES`).
-- **Answer model:** Every automated test uses a simulated answer model, for the routing decision and for the answer. The checks of the chat API are deterministic and tested rule by rule; whether a real model sorts a message correctly, writes a usable standalone question for a follow-up and draws the right conclusion from the evidence it cites cannot be tested automatically and is judged with the manual comparison ([Acceptance.md](./Acceptance.md), section 16).
+- **Answer model:** Every automated test uses a simulated answer model, for the routing decision and for the answer. The checks of the chat API are deterministic and tested rule by rule; whether a real model sorts a message correctly, writes a usable standalone question for a follow-up and draws the right conclusion from the evidence it cites cannot be tested automatically and is judged with the manual comparison ([Acceptance.md](./Acceptance.md), section 16). The local chat benchmark (section 5.8) checks with a real model what can be compared mechanically, the expected wordings and cards, disclosures and times; an answer that names the fact in other words, a general answer to a question without evidence and every answer to a blocked field remain a `manuelle Prüfung`. Its times depend on the machine and on other load; they are comparable only between runs on the same machine.
 - **Release tool:** The tests use temporary hosting directories and check the delivered release as files. The web server configuration of a host, the HTTPS check of the delivered page after a switch and the private preview for the person are part of the deployment and the manual acceptance ([Acceptance.md](./Acceptance.md), section 15). The tests that need an unreadable folder or file are skipped when they run as `root`, because `root` reads everything.
 - **OpenCode:** The tests check the skill file and the commands it names. Whether OpenCode loads the skill is shown by `opencode debug skill`; the dialogue with a real model belongs to the manual acceptance ([Acceptance.md](./Acceptance.md), section 12).
 

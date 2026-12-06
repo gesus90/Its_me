@@ -74,7 +74,7 @@ export function fakeQdrant(options: { fail?: (method: string, path: string) => R
     port: 0,
     async fetch(request) {
       const url = new URL(request.url);
-      const body: unknown = request.method === "GET" ? undefined : await request.json();
+      const body: unknown = request.method === "GET" || request.method === "DELETE" ? undefined : await request.json();
       requests.push({ method: request.method, path: url.pathname, apiKey: request.headers.get("api-key"), body });
       if (request.headers.get("api-key") !== FAKE_KEY) return new Response("Invalid API key or JWT", { status: 401 });
       const failed = options.fail?.(request.method, url.pathname);
@@ -89,6 +89,7 @@ export function fakeQdrant(options: { fail?: (method: string, path: string) => R
         collections.set(name, { size: (input.vectors as { size: number }).size, points: new Map() });
         return Response.json({ result: true, status: "ok" });
       }
+      if (points === undefined && request.method === "DELETE") return Response.json({ result: collections.delete(name), status: "ok" });
       if (collection === undefined) return Response.json({ status: { error: `Not found: Collection \`${name}\` doesn't exist!` } }, { status: 404 });
       if (points === undefined) return Response.json({ result: { status: "green", points_count: collection.points.size, config: { params: { vectors: { size: collection.size, distance: "Cosine" } } } }, status: "ok" });
 
@@ -121,7 +122,7 @@ export function fakeQdrant(options: { fail?: (method: string, path: string) => R
     url: `http://127.0.0.1:${(server as Server).port}`,
     requests,
     collections,
-    writes: () => requests.filter((entry) => entry.method === "PUT" || entry.path.endsWith("/points/delete")),
+    writes: () => requests.filter((entry) => entry.method === "PUT" || entry.method === "DELETE" || entry.path.endsWith("/points/delete")),
     stop: () => server.stop(true),
   };
 }

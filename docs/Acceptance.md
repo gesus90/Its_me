@@ -225,6 +225,8 @@ Checks for the chat API ([Configuration.md](./Configuration.md), section 14). Us
 11. **Judge the answers:** For both services, write down per message whether a greeting got a direct reply, whether the follow-up was answered about the subject of the question before it, whether the answer is in the right language, whether every statement is in the cited card, whether a question without evidence got an answer in words, and the duration. Choose the model with no statement outside its evidence and the most answered questions; questions that matter, such as the year of the school degree, are best also approved as FAQ entries in the language of the sources.
 12. **Logs and data:** Search the logs of the chat API, of the model services and of the web server for a unique marker of a fictional question, of a fictional history and of a fictional evidence text: no match. `git status --ignored` in the repository shows no new file.
 
+The local chat benchmark measures steps 3, 4, 6, 10 and 11 for the questions about the CV with every candidate model in the same way and writes a report per model outside the repository; `compare` puts the runs side by side ([Tests.md](./Tests.md), section 5.8). Its cases with `manuelle Prüfung` are judged as in step 11.
+
 `bun run test:e2e` checks steps 3 to 8 with a simulated answer model on all four target sizes (`e2e/chat.spec.ts`, [Tests.md](./Tests.md), section 4.5), the backend and integration tests every rule on its own ([Tests.md](./Tests.md), section 5.6). Real answer models, step 9, the judgement in step 10 and the live check on the host with your own approved records remain manual tasks.
 
 ## 17. Projects and detail panel
