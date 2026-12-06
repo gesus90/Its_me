@@ -343,6 +343,36 @@ describe("Keine unbelegte Antwort", () => {
     expect(model && answerRequests(model)).toEqual([]);
   });
 
+  test("the start of school cannot substantiate the date of graduation, even when both years are in the card", async () => {
+    const { config, model } = await setup(answering(() => "I graduated from the Musterschule in August 2004 [1]."), { CHAT_MIN_SCORE: "0" }, [{ ...PROFILE, publish: { chat: false } }, SCHOOL]);
+    const outcome = await answerQuestion(config, "When did you graduate from the Musterschule?", "en");
+    expect(outcome).toMatchObject({ reply: { status: "sources", sources: [{ title: "Abitur", period: { from: "2004-08", to: "2013-06" } }] } });
+    const prompt = model && answerRequests(model)[0].body.messages.at(-1)?.content;
+    expect(prompt).toContain("End date / Ende: 2013-06");
+    expect(prompt).not.toContain("2004-08");
+  });
+
+  test("an ongoing station cannot establish a completion date", async () => {
+    const { config } = await setup(null, {}, [{ ...PROFILE, publish: { chat: false } }, { ...SCHOOL, to: undefined }]);
+    expect(await answerQuestion(config, SCHOOL_DE, "de")).toEqual({ ok: true, reply: { status: "no-source", language: "de" } });
+  });
+
+  test("a completion date in an approved FAQ reaches the model with its full answer", async () => {
+    const graduation = { ...FAQ, question: "Wann war dein Schulabschluss?", answer: "Mein Abitur war 2013." };
+    const { config, model } = await setup(answering(() => "Mein Abitur war 2013 [1]."), { CHAT_MIN_SCORE: "0" }, [{ ...PROFILE, publish: { chat: false } }, graduation]);
+    const outcome = await answerQuestion(config, "In welchem Jahr hast du dein Abitur gemacht?", "de");
+    expect(outcome).toMatchObject({ reply: { status: "answer", origin: "model", sources: [{ title: graduation.question }] } });
+    expect(model && answerRequests(model)[0].body.messages.at(-1)?.content).toContain(graduation.answer);
+  });
+
+  test("a rejected answer cannot display unrelated FAQ cards for a missing salary", async () => {
+    const { config, scenario } = await setup(answering(() => "A salary [9]."), {}, [{ ...PROFILE, publish: { chat: false } }, FAQ, SCHOOL]);
+    for (const [question, language] of [["Wie hoch ist dein Gehaltswunsch?", "de"], ["What is your desired salary?", "en"]] as const) {
+      for (const point of scenario.qdrant.collections.get(config.collection)?.points.values() ?? []) point.vector = fakeVector(question, FAKE_CHAT_DIMENSION);
+      expect(await answerQuestion(config, question, language)).toEqual({ ok: true, reply: { status: "no-source", language } });
+    }
+  });
+
   test("findet das Modell im Beleg keine Antwort, bleibt es bei keiner passenden Quelle", async () => {
     const { config } = await setup(answering(() => `<think>Die Belege passen nicht.</think>${NO_EVIDENCE}`));
     expect(await answerQuestion(config, SCHOOL_DE, "de")).toEqual({ ok: true, reply: { status: "no-source", language: "de" } });

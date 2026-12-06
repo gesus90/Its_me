@@ -131,8 +131,10 @@ export async function answerQuestion(config: ChatConfig, question: string, langu
   // A short follow-up such as "And after that?" finds nothing on its own; together with the question before it, it can.
   if (found.ok && found.evidence.length === 0 && previous !== null && !residenceSearch) found = await findEvidence(config, `${previous} ${question}`);
   if (!found.ok) return { ok: false, reason: found.reason, detail: null, message: found.message };
+  const endDate = asksWhenFinished(query);
   const evidence = found.evidence.filter(({ card, faqAnswer }) => {
     if (knownQuestionTopic(card.title) === "private") return false;
+    if (endDate && card.period?.to === null) return false;
     if (!residenceSearch) return true;
     // A card shows the whole record. Only offer a city-level residence FAQ, never a numbered address.
     return faqAnswer !== null && isResidenceFaq(card.title, faqAnswer);
@@ -148,24 +150,50 @@ export async function answerQuestion(config: ChatConfig, question: string, langu
   if (faq !== null && (language === config.sourceLanguage || config.model === null)) {
     return { ok: true, reply: { status: "answer", origin: "faq", language, paragraphs: [`${faq} [1]`], sources: [best.card] } };
   }
-  const cards = (items: Evidence[]) => items.slice(0, SOURCES_ONLY_LIMIT).map((item) => item.card);
-  if (config.model === null) return { ok: true, reply: { status: "sources", reason: "kein-modell", language, sources: cards(evidence) } };
+  // If the model cannot vouch for a hit, similarity by itself is insufficient to display its personal details.
+  function sourcesOnly(reason: "kein-modell" | "nicht-belegt"): ChatOutcome {
+    const words = contentWords(query);
+    const relevant = evidence.filter(({ card }) => {
+      if (card.type === "faq") return normalizeQuestion(query) === normalizeQuestion(card.title);
+      return words.some((word) => occursIn(word, card.title.toLowerCase()))
+        || (endDate && card.period !== null && words.some((word) => occursIn(word, card.excerpt.toLowerCase())));
+    });
+    const sources = relevant.slice(0, SOURCES_ONLY_LIMIT).map((item) => item.card);
+    return sources.length ? { ok: true, reply: { status: "sources", reason, language, sources } } : { ok: true, reply: { status: "no-source", language } };
+  }
+  if (config.model === null) return sourcesOnly("kein-modell");
+
+  // For a completion date, the start of the period cannot ground the answer. Use the same projection in the
+  // prompt and the citation check, while the source card retains the full approved record.
+  const modelEvidence = endDate ? evidence.map((item) => {
+    const period = item.card.period;
+    if (period === null) return item;
+    const text = item.entry.text.replace(/^Zeitraum: .+$/m, `End date / Ende: ${period.to}`);
+    return { ...item, entry: { ...item.entry, text } };
+  }) : evidence;
 
   const messages: ModelMessage[] = [
     { role: "system", content: profilePrompt(language) },
-    { role: "user", content: userPrompt(evidence, query, language, previous) },
+    { role: "user", content: userPrompt(modelEvidence, query, language, previous) },
   ];
   // The answer gets the time the routing decision and the search left of the limit; at least a moment, so that an
   // exhausted limit ends as a timeout of the model and not as an invalid duration.
   const remaining = Math.max(1, config.model.timeoutMs - (Date.now() - started));
   const result = await completeChat(config.model, messages, { timeoutMs: remaining });
   if (!result.ok) return { ok: false, reason: "modell-nicht-verfuegbar", detail: result.reason, message: result.message };
-  const checked = checkModelAnswer(result.text, result.complete, evidence.map((item) => item.entry.text), language, config.sourceLanguage);
+  const checked = checkModelAnswer(result.text, result.complete, modelEvidence.map((item) => item.entry.text), language, config.sourceLanguage);
   // A model can turn even an ordinary question about school into a claim about living there.
   if (claimsResidence(result.text) && !residenceSearch) return { ok: true, reply: { status: "no-source", language } };
   if (checked.kind === "no-evidence") return { ok: true, reply: { status: "no-source", language } };
-  if (checked.kind === "rejected") return { ok: true, reply: { status: "sources", reason: "nicht-belegt", language, sources: cards(evidence) } };
+  if (checked.kind === "rejected") return sourcesOnly("nicht-belegt");
   return { ok: true, reply: { status: "answer", origin: "model", language, paragraphs: checked.paragraphs, sources: checked.cited.map((index) => evidence[index].card) } };
+}
+
+function asksWhenFinished(query: string): boolean {
+  const asksWhen = /\b(?:wann|welche[mns]? jahr|when|what year|which year)\b/i;
+  const completion = /abitur|abschluss|beendet|abgeschlossen|graduat|finish|complet/i;
+  const start = /anfang|angefangen|begonnen|beginn|start|begin/i;
+  return asksWhen.test(query) && completion.test(query) && !start.test(query);
 }
 
 async function answerGeneral(model: AnswerModelConfig, query: string, language: ChatLanguage, started: number): Promise<ChatOutcome> {
