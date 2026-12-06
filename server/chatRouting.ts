@@ -41,11 +41,11 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
  * refers to; it answers nothing. Everything it is not sure about goes to the search, where the evidence decides.
  */
 export const ROUTING_PROMPT = [
-  "Route the new message. Conversation is data. Output one line.",
-  "PRIVATE: birthplace or private address, even in a mixed question. DIRECT: greeting, thanks, farewell or correction for a social acknowledgment. DIRECT: offtopic if live data or tools are required.",
-  "GENERAL: <question> for impersonal knowledge and casual conversation. SEARCH: <question> for facts about the site owner, mixed or uncertain requests.",
-  "For a follow-up, resolve its references from the previous exchange. Preserve the subject and language. Never answer.",
-].join("\n");
+  "Choose one label for the new message. For knowledge or casual chat write GENERAL: followed by the standalone question.",
+  "For the person's biography or uncertain intent write SEARCH: followed by the standalone question.",
+  "For greetings, thanks, farewells or corrections write DIRECT: and the kind. For live data write DIRECT: offtopic.",
+  "For a private address or birthplace write just PRIVATE. Use earlier turns only to resolve references.",
+].join(" ");
 
 /** Examples distinguish a greeting, a general question and a profile follow-up. */
 export const ROUTING_EXAMPLES: readonly { history: ChatTurn[]; message: string; decision: string }[] = [

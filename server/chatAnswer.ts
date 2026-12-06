@@ -122,7 +122,7 @@ export async function answerQuestion(config: ChatConfig, question: string, langu
     }
     const general = route.kind === "general" || (route.kind === "direct" && route.reply === "smalltalk");
     if (general && !personal) {
-      return answerGeneral(config.model, query, language, started);
+      return answerGeneral(config.model, query, language, started, context);
     }
     if (query === question) previous = context?.question ?? null;
   }
@@ -132,8 +132,12 @@ export async function answerQuestion(config: ChatConfig, question: string, langu
   if (found.ok && found.evidence.length === 0 && previous !== null && !residenceSearch) found = await findEvidence(config, `${previous} ${question}`);
   if (!found.ok) return { ok: false, reason: found.reason, detail: null, message: found.message };
   const endDate = asksWhenFinished(query);
-  const evidence = found.evidence.filter(({ card, faqAnswer }) => {
+  const requested = `${question} ${query}`;
+  const asksPay = PAY.test(requested);
+  const expectsPay = PAY_GOAL.test(requested);
+  const evidence = found.evidence.filter(({ card, faqAnswer, entry }) => {
     if (knownQuestionTopic(card.title) === "private") return false;
+    if (asksPay && (!PAY.test(entry.text) || (expectsPay && !PAY_GOAL.test(entry.text)))) return false;
     if (endDate && card.period?.to === null) return false;
     if (!residenceSearch) return true;
     // A card shows the whole record. Only offer a city-level residence FAQ, never a numbered address.
@@ -196,11 +200,19 @@ function asksWhenFinished(query: string): boolean {
   return asksWhen.test(query) && completion.test(query) && !start.test(query);
 }
 
-async function answerGeneral(model: AnswerModelConfig, query: string, language: ChatLanguage, started: number): Promise<ChatOutcome> {
+const PAY = /\b(?:gehalt|wunschgehalt|vergütung|lohn|verdienst|salary\b|pay\b|compensation\b|wages?\b)/i;
+const PAY_GOAL = /wunsch|wünsch|vorstell|erwart|stellst du dir vor|\b(?:desir\w*|expect\w*|target|want|seek\w*)\b/i;
+
+async function answerGeneral(model: AnswerModelConfig, query: string, language: ChatLanguage, started: number, previous?: ChatTurn): Promise<ChatOutcome> {
+  const conversation: ModelMessage[] = [];
+  if (previous?.answer && !asksAboutProfile(previous.question) && !asksAboutResidence(previous.question) && knownQuestionTopic(previous.question) !== "private") {
+    conversation.push({ role: "user", content: previous.question }, { role: "assistant", content: previous.answer });
+  }
   const result = await completeChat(model, [
     { role: "system", content: language === "de"
-      ? "Antworte auf Deutsch, freundlich und konkret, in ein oder zwei kurzen Sätzen. Verwende gesichertes Allgemeinwissen. Für persönliche Angaben antworte nur NO_EVIDENCE. Sage offen, wenn aktuelle Daten fehlen. Keine Quellenangaben."
+      ? "Antworte kurz und in einfachem Deutsch. Erkläre in einem Satz den wichtigsten Grund. Erfinde keine Fakten. Ohne aktuelle Daten sage das offen. Bei persönlichen Fragen antworte nur NO_EVIDENCE."
       : "Reply in one or two brief, conversational English sentences using established general knowledge. For questions or claims about the profile owner or private individuals, return only NO_EVIDENCE. Say when live information or tools are unavailable. Do not cite sources." },
+    ...conversation,
     { role: "user", content: query },
   ], { maxTokens: 140, timeoutMs: Math.max(1, model.timeoutMs - (Date.now() - started)) });
   if (!result.ok) return { ok: false, reason: "modell-nicht-verfuegbar", detail: result.reason, message: result.message };
@@ -264,6 +276,8 @@ export function checkModelAnswer(raw: string, complete: boolean, evidence: strin
       if (claim.replace(/[\s.,;:!?]/g, "") === "") continue;
       claims += 1;
       const source = Array.from(markers.matchAll(CITATION), (match) => sources[Number(match[1]) - 1]).join("\n");
+      const negative = /\b(?:kein(?:e[nrms]?)?|nicht|nie|niemals|no|not|never|without)\b|n['’]t\b/i;
+      if (negative.test(claim) && !negative.test(source)) return { kind: "rejected", rule: "unbelegt" };
       const digits = new Set(source.match(/\d+/g) ?? []);
       const claimed = claim.match(/\d+/g) ?? [];
       if (claimed.some((value) => !digits.has(value))) return { kind: "rejected", rule: "zahlen" };

@@ -158,13 +158,27 @@ describe("Keine unbelegte Antwort", () => {
   });
 
   test("general answers can resolve an English follow-up without profile evidence", async () => {
-    const { config } = await setup((request) => readRouting(request) !== null
+    const { config, model } = await setup((request) => readRouting(request) !== null
       ? "GENERAL: Why does the sky look red at sunset?"
       : "Air scatters shorter wavelengths out of the direct path of sunlight.");
     const history = [{ question: "Why is the sky blue?", answer: "Air scatters blue light." }];
     expect(await answerQuestion(config, "Why does it look red at sunset?", "en", history)).toMatchObject({
       ok: true, reply: { status: "general", language: "en", paragraphs: [expect.stringContaining("scatters")] },
     });
+    expect(model?.requests.at(-1)?.body.messages.slice(1)).toEqual([
+      { role: "user", content: history[0].question },
+      { role: "assistant", content: history[0].answer },
+      { role: "user", content: "Why does the sky look red at sunset?" },
+    ]);
+  });
+
+  test("a shared topic cannot bring personal location answers into a general explanation", async () => {
+    const question = "Why are school buildings large?";
+    const { config, model } = await setup((request) => readRouting(request) ? `GENERAL: ${question}` : "School buildings need space for many students.");
+    for (const prior of ["Are your school buildings large?", "What city are you based in with large school buildings?", "Which street has school buildings?"]) {
+      expect(await answerQuestion(config, question, "en", [{ question: prior, answer: "GEHEIM" }])).toMatchObject({ reply: { status: "general" } });
+      expect(JSON.stringify(model?.requests.at(-1)?.body.messages)).not.toContain("GEHEIM");
+    }
   });
 
   test("a misclassified profile request still needs evidence", async () => {
@@ -365,12 +379,25 @@ describe("Keine unbelegte Antwort", () => {
     expect(model && answerRequests(model)[0].body.messages.at(-1)?.content).toContain(graduation.answer);
   });
 
-  test("a rejected answer cannot display unrelated FAQ cards for a missing salary", async () => {
-    const { config, scenario } = await setup(answering(() => "A salary [9]."), {}, [{ ...PROFILE, publish: { chat: false } }, FAQ, SCHOOL]);
-    for (const [question, language] of [["Wie hoch ist dein Gehaltswunsch?", "de"], ["What is your desired salary?", "en"]] as const) {
+  test("a rejected answer cannot display unrelated FAQ cards for an unsupported personal preference", async () => {
+    const { config, scenario } = await setup(answering(() => "I like painting [9]."), {}, [{ ...PROFILE, publish: { chat: false } }, FAQ, SCHOOL]);
+    for (const [question, language] of [["Wer ist dein Lieblingsmaler?", "de"], ["Who is your favorite painter?", "en"]] as const) {
       for (const point of scenario.qdrant.collections.get(config.collection)?.points.values() ?? []) point.vector = fakeVector(question, FAKE_CHAT_DIMENSION);
       expect(await answerQuestion(config, question, language)).toEqual({ ok: true, reply: { status: "no-source", language } });
     }
+  });
+
+  test("a salary expectation needs evidence about expected pay before the model can answer", async () => {
+    const current = { ...FAQ, id: "current-pay", question: "What is your current salary?", answer: "The current salary is 50000." };
+    const { config, model } = await setup(answering(() => "I have no salary expectation because I work remotely [1]."), { CHAT_MIN_SCORE: "0" }, [{ ...PROFILE, publish: { chat: false } }, current, FAQ]);
+    for (const question of ["What is your desired salary?", "What pay do you expect?", "Was sind deine Gehaltsvorstellungen?", "Welches Gehalt stellst du dir vor?"]) {
+      expect(await answerQuestion(config, question, "en")).toMatchObject({ reply: { status: "no-source" } });
+    }
+    expect(model && answerRequests(model)).toEqual([]);
+    expect(await answerQuestion(config, current.question, "de")).toMatchObject({ reply: { status: "answer", sources: [{ title: current.question }] } });
+    const pay = { ...current, question: "What is your expected salary?", answer: "My expected salary is 60000." };
+    const approved = await setup(answering(() => "My expected salary is 60000 [1]."), { CHAT_MIN_SCORE: "0" }, [{ ...PROFILE, publish: { chat: false } }, pay]);
+    expect(await answerQuestion(approved.config, "What is your desired salary?", "en")).toMatchObject({ reply: { status: "answer", sources: [{ title: pay.question }] } });
   });
 
   test("findet das Modell im Beleg keine Antwort, bleibt es bei keiner passenden Quelle", async () => {
@@ -608,6 +635,17 @@ describe("Prüfung der Modellantwort", () => {
     expect(checkModelAnswer("Ich habe das Abitur an der Musterschule gemacht und war dort [1].", true, EVIDENCE, "en")).toEqual({ kind: "rejected", rule: "sprache" });
     // A short answer in the wrong language, as the model trial showed for German questions.
     expect(checkModelAnswer("I finished my Abitur in 2013 [1].", true, EVIDENCE, "de")).toEqual({ kind: "rejected", rule: "sprache" });
+  });
+
+  test("a citation must also support a negative personal claim", () => {
+    const answer = "I have never worked remotely at Musterwerk [1].";
+    expect(checkModelAnswer(answer, true, ["Remote work at Musterwerk."], "en")).toEqual({ kind: "rejected", rule: "unbelegt" });
+    expect(checkModelAnswer(answer, true, ["I have never worked remotely at Musterwerk."], "en")).toMatchObject({ kind: "usable" });
+  });
+
+  test("a possessive pronoun neither supplies evidence nor hides a supported qualification", () => {
+    expect(checkModelAnswer("Ich habe dort mein Abitur abgeschlossen [1].", true, ["Station: Abitur bei Musterschule"], "de")).toMatchObject({ kind: "usable" });
+    expect(checkModelAnswer("Mein Doktortitel [1].", true, ["Mein Abitur"], "de")).toEqual({ kind: "rejected", rule: "unbelegt" });
   });
 
   test("jede Aussage muss mit genau den Belegen übereinstimmen, die sie zitiert", () => {

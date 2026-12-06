@@ -37,8 +37,9 @@ describe("Anfrage für die Entscheidung", () => {
     expect(messages.at(-1)).toEqual({ role: "user", content: routingRequest([SCHOOL], DEGREE) });
     expect(messages).toHaveLength(2 + 2 * ROUTING_EXAMPLES.length);
     expect(messages.slice(1, -1).map((message) => message.role)).toEqual(ROUTING_EXAMPLES.flatMap(() => ["user", "assistant"]));
-    expect(ROUTING_PROMPT).toContain("SEARCH: <question>");
-    expect(ROUTING_PROMPT).toContain("GENERAL: <question>");
+    expect(ROUTING_PROMPT).toContain("SEARCH: followed by the standalone question");
+    expect(ROUTING_PROMPT).toContain("GENERAL: followed by the standalone question");
+    expect(ROUTING_PROMPT).toContain("For a private address or birthplace write just PRIVATE");
     for (const example of ROUTING_EXAMPLES) {
       expect(readRoute(example.decision, true, example.message, example.history)).toEqual({
         ...(example.decision === "DIRECT: greeting" ? { kind: "direct", reply: "greeting" } : {
