@@ -1,10 +1,10 @@
 ![Its me! – An interactive CV with a chat that answers from sources you approve, beside a preview of the dark chat page with its navigation and input field](./docs/banner.png)
 
 <p align="center">
-  <img src="./docs/badges/bun.svg" alt="Bun" hspace="2">
-  <img src="./docs/badges/react.svg" alt="React" hspace="2">
-  <img src="./docs/badges/typescript.svg" alt="TypeScript" hspace="2">
-  <img src="./docs/badges/qdrant.svg" alt="Qdrant" hspace="2">
+  <img src="./docs/badges/bun.svg" alt="Bun 1.4.5 runtime and package manager" hspace="2">
+  <img src="./docs/badges/react.svg" alt="React 19.3.1 UI library" hspace="2">
+  <img src="./docs/badges/typescript.svg" alt="TypeScript 6.0.3 programming language" hspace="2">
+  <img src="./docs/badges/qdrant.svg" alt="Qdrant 1.20.3 vector database" hspace="2">
 </p>
 
 A bilingual portfolio template with an interactive CV, a project gallery and a chat that answers from the sources you approve.

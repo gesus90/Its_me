@@ -247,7 +247,18 @@ Checks for the "Projekte" view and its detail panel ([DESIGN.md](../DESIGN.md), 
 
 `bun run test:e2e` checks steps 1 to 11, step 10 on the build with a fictional CV file that approves only its name, on all four target sizes (`e2e/projects.spec.ts`, [Tests.md](./Tests.md), section 4.6), and `bun run test:frontend` checks the rules, the states of the list and the panel, failed media, the empty state of a file of your own and the stylesheet rules (`tests/projects.test.tsx`). Real project pictures and videos, the impression with a screen reader and the embedded page of a real host remain manual tasks.
 
-## 18. Limits of the manual acceptance
+## 18. README badges
+
+Checks for the Shields.io badges of the README ([Configuration.md](./Configuration.md), section 1.1), after every regeneration with `bun scripts/badges.mjs`.
+
+1. Compare the label of each SVG under `docs/badges/` (its `<title>`, for example `Bun: 1.4.5`) with its source: Bun with `packageManager` in `package.json`, React and TypeScript with their dependencies in `package.json`, Qdrant with the image tag `qdrant/qdrant:v…` in `compose.yaml`. The alternative texts of the four `<img>` tags in the README name the same versions.
+2. Push the branch and open the README on GitHub, in the light and in the dark theme (account settings, "Appearance"). The banner stands at the top, below it the four badges in one centred row in the order Bun, React, TypeScript, Qdrant, then the sentence about the project.
+3. In both themes each badge has rounded corners, shows its logo in the brand colour and the name in white on the dark left segment, and the version in white on the grey segment to the right of it. No badge is cut off, no text runs out of its segment, and the dark segments stay distinguishable from the light page background as well as from the dark one.
+4. Open each badge on its own (right-click, open image in new tab): the address points to the file in the repository, not to `img.shields.io`.
+
+`bun run test:frontend` checks the versions, the alternative texts, the style and the absence of external references (`tests/template.test.ts`). The look on GitHub in both themes remains a manual task.
+
+## 19. Limits of the manual acceptance
 
 - Smartphone and tablet sizes are emulated in Chrome. A spot check on real devices (Safari on iOS and iPadOS, Chrome on Android), with real iPadOS split-screen sizes and with screen readers complements the emulation.
 - The browser E2E tests run in Chromium only; Firefox and Safari need a manual check.

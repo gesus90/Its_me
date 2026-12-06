@@ -1,5 +1,6 @@
-import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { afterAll, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { DEMO_ANSWERS } from "../src/demoData";
 import { WORK_SAMPLES } from "../src/experience";
@@ -84,11 +85,28 @@ describe("README", () => {
   // The README is a short English entry page: the banner, the technology badges, one sentence, the quick start with the
   // Bun version and the local address, and links to the documentation, which holds every detail.
   const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-  const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { packageManager: string; scripts: Record<string, string> };
-  // The badges are local SVG files, so the README loads nothing from a badge service. They name the technology without
-  // a version, so a version update never leaves an outdated badge behind; the quick start names the Bun version, which
-  // is compared with package.json below. Their text keeps its natural width: no textLength stretches or squeezes it.
-  const BADGES: Record<string, string> = { bun: "Bun", react: "React", typescript: "TypeScript", qdrant: "Qdrant" };
+  const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+    packageManager: string;
+    scripts: Record<string, string>;
+    dependencies: Record<string, string>;
+    devDependencies: Record<string, string>;
+  };
+  // The badges are Shields.io `flat` badges stored as SVG files in docs/badges/, so viewing the README loads nothing
+  // from a badge service. Each shows the technology with its brand-coloured logo on the left and the version on the
+  // right. The versions are read here, independently of scripts/badges.mjs, from the files that pin them, so a version
+  // update without regenerated badges and alternative texts fails this test.
+  const versions: Record<string, string | undefined> = {
+    bun: /^bun@(.+)$/.exec(pkg.packageManager)?.[1],
+    react: pkg.dependencies.react ?? pkg.devDependencies.react,
+    typescript: pkg.dependencies.typescript ?? pkg.devDependencies.typescript,
+    qdrant: /^\s*image: qdrant\/qdrant:v(\S+)$/m.exec(readFileSync(join(ROOT, "compose.yaml"), "utf8"))?.[1],
+  };
+  const BADGES = [
+    { name: "bun", label: "Bun", role: "runtime and package manager", logoColor: "fbf0df" },
+    { name: "react", label: "React", role: "UI library", logoColor: "61dafb" },
+    { name: "typescript", label: "TypeScript", role: "programming language", logoColor: "3178c6" },
+    { name: "qdrant", label: "Qdrant", role: "vector database", logoColor: "dc244c" },
+  ];
 
   test("die README beginnt mit dem Banner aus docs/ und einem beschreibenden Alternativtext", () => {
     const [banner] = markdownImages(readme);
@@ -99,20 +117,37 @@ describe("README", () => {
     expect(readFileSync(join(ROOT, "docs/banner.png")).subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
   });
 
-  test("die README zeigt unter dem Banner genau die lokalen Badges für Bun, React, TypeScript und Qdrant", () => {
-    expect(markdownImages(readme).slice(1)).toEqual(Object.entries(BADGES).map(([name, label]) => ({ alt: label, src: `./docs/badges/${name}.svg` })));
+  test("die README zeigt unter dem Banner genau die lokalen Badges für Bun, React, TypeScript und Qdrant mit Version im Alternativtext", () => {
+    for (const { name } of BADGES) expect({ name, version: versions[name] }).toEqual({ name, version: expect.stringMatching(/^\d+\.\d+\.\d+$/) });
+    expect(markdownImages(readme).slice(1)).toEqual(BADGES.map(({ name, label, role }) => ({ alt: `${label} ${versions[name]} ${role}`, src: `./docs/badges/${name}.svg` })));
     expect(readme).not.toMatch(/dark[- ]?mode[^\n]*\.svg|shields\.io|badgen/i);
   });
 
-  test("jedes Badge ist ein abgerundetes SVG ohne externe Verweise, nennt nur die Technik ohne Version und streckt keine Schrift", () => {
-    for (const [name, label] of Object.entries(BADGES)) {
+  test("jedes Badge ist ein abgerundetes Shields.io-Badge im Stil flat: Name links, Version aus package.json oder compose.yaml rechts", () => {
+    for (const { name, label, logoColor } of BADGES) {
       const svg = readFileSync(join(ROOT, "docs/badges", `${name}.svg`), "utf8");
-      const names = { label: /aria-label="([^"]*)"/.exec(svg)?.[1], title: /<title>([^<]*)<\/title>/.exec(svg)?.[1], text: />([^<]*)<\/text>/.exec(svg)?.[1] };
-      expect({ name, ...names }).toEqual({ name, label, title: label, text: label });
-      const rect = /<rect [^>]*height="([\d.]+)"[^>]*rx="([\d.]+)"/.exec(svg);
-      expect({ name, rounded: rect !== null && Number(rect[2]) * 2 >= Number(rect[1]) }).toEqual({ name, rounded: true });
-      expect({ name, external: /href|url\(|@import|<script/i.test(svg) }).toEqual({ name, external: false });
-      expect({ name, stretched: /textLength|lengthAdjust/i.test(svg) }).toEqual({ name, stretched: false });
+      const version = versions[name] ?? "fehlt";
+      const shown = `${label}: ${version}`;
+      expect({ name, label: /aria-label="([^"]*)"/.exec(svg)?.[1], title: /<title>([^<]*)<\/title>/.exec(svg)?.[1] }).toEqual({ name, label: shown, title: shown });
+      // The visible texts are the ones without the shadow opacity; the name comes first, the version to its right.
+      const texts = Array.from(svg.matchAll(/<text x="(\d+)" y="\d+" textLength="\d+">([^<]*)<\/text>/g), (match) => ({ x: Number(match[1]), text: match[2] }));
+      expect({ name, texts: texts.map((text) => text.text) }).toEqual({ name, texts: [label, version] });
+      // Left segment in #17181d, version segment in #2b2d34 directly after it, rounded by the clip path of the flat style.
+      const segments = /<rect width="(\d+)" height="20" fill="#17181d"\/><rect x="(\d+)" width="(\d+)" height="20" fill="#2b2d34"\/>/.exec(svg);
+      const left = Number(segments?.[1]);
+      expect({ name, segments: segments !== null && segments[2] === segments[1] }).toEqual({ name, segments: true });
+      expect({ name, versionRight: texts[1].x / 10 > left && texts[0].x / 10 < left }).toEqual({ name, versionRight: true });
+      const clip = /<clipPath id="r"><rect width="(\d+)" height="20" rx="(\d+)"\/><\/clipPath>/.exec(svg);
+      expect({ name, width: Number(clip?.[1]), rounded: Number(clip?.[2]) > 0 }).toEqual({ name, width: left + Number(segments?.[3]), rounded: true });
+      expect(svg).toStartWith(`<svg xmlns="http://www.w3.org/2000/svg" width="${clip?.[1]}" height="20" role="img"`);
+      // The only reference is the embedded logo, drawn in the brand colour; nothing leaves the file.
+      const references = Array.from(svg.matchAll(/\bhref="([^"]*)"/g), (match) => match[1]);
+      expect({ name, references: references.map((reference) => reference.split(",")[0]) }).toEqual({ name, references: ["data:image/svg+xml;base64"] });
+      const logo = Buffer.from(references[0].split(",")[1], "base64").toString("utf8");
+      expect({ name, brand: logo.includes(`fill="#${logoColor}"`), title: logo.includes(`<title>${label}</title>`) }).toEqual({ name, brand: true, title: true });
+      for (const part of [svg, logo]) {
+        expect({ name, external: /<script|@import|url\((?!#)|\bhref=(?!"data:)/i.test(part) || part.replaceAll('xmlns="http://www.w3.org/2000/svg"', "").includes("://") }).toEqual({ name, external: false });
+      }
     }
   });
 
@@ -142,6 +177,132 @@ describe("README", () => {
     expect(readme.split("</p>\n\n")[1]?.split("\n")[0]).toMatch(/^A [^.!?]+\.$/);
     expect(readme).toContain("Keep personal data and credentials outside Git.");
     expect(readme).not.toMatch(/[äöüÄÖÜß„“]/);
+  });
+});
+
+describe("Badges neu erzeugen (scripts/badges.mjs)", () => {
+  // The script runs on a fictional project in a temporary directory and fetches from a simulated badge service on
+  // 127.0.0.1, so the test reaches no external server and never touches docs/badges/ of the repository.
+  const SCRIPT = join(ROOT, "scripts/badges.mjs");
+  const TEMP = mkdtempSync(join(tmpdir(), "its-me-badges-"));
+  afterAll(() => rmSync(TEMP, { recursive: true, force: true }));
+  const OLD = "<svg>alt</svg>";
+  const PACKAGE = { packageManager: "bun@9.8.7", dependencies: { react: "21.0.4" }, devDependencies: { typescript: "7.1.0" } };
+  const COMPOSE = "services:\n  qdrant:\n    image: qdrant/qdrant:v2.3.4\n  backend:\n    image: oven/bun:9.8.7-slim\n  copy:\n    image: \"qdrant/qdrant:v2.3.4\"\n";
+  const EXPECTED = [
+    "/badge/Bun-9.8.7-2b2d34?style=flat&logo=bun&logoColor=fbf0df&labelColor=17181d",
+    "/badge/React-21.0.4-2b2d34?style=flat&logo=react&logoColor=61dafb&labelColor=17181d",
+    "/badge/TypeScript-7.1.0-2b2d34?style=flat&logo=typescript&logoColor=3178c6&labelColor=17181d",
+    "/badge/Qdrant-2.3.4-2b2d34?style=flat&logo=qdrant&logoColor=dc244c&labelColor=17181d",
+  ];
+  let projects = 0;
+
+  /** A fictional project with package.json, compose.yaml and an outdated badge set. */
+  function project(files: { "package.json"?: string; "compose.yaml"?: string | null } = {}) {
+    const dir = join(TEMP, `projekt-${(projects += 1)}`);
+    mkdirSync(join(dir, "docs", "badges"), { recursive: true });
+    writeFileSync(join(dir, "package.json"), files["package.json"] ?? JSON.stringify(PACKAGE));
+    if (files["compose.yaml"] !== null) writeFileSync(join(dir, "compose.yaml"), files["compose.yaml"] ?? COMPOSE);
+    for (const name of ["bun", "react", "typescript", "qdrant"]) writeFileSync(join(dir, "docs", "badges", `${name}.svg`), OLD);
+    return dir;
+  }
+
+  /** A badge as the simulated service draws it, with the label, the version and the logo in the requested colour. */
+  function fakeBadge(label: string, version: string, logoColor: string, extra = "") {
+    const logo = Buffer.from(`<svg fill="#${logoColor}" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>${label}</title><path d="M0 0h24v24H0z"/></svg>`).toString("base64");
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="90" height="20" role="img" aria-label="${label}: ${version}"><title>${label}: ${version}</title><clipPath id="r"><rect width="90" height="20" rx="3"/></clipPath><g clip-path="url(#r)"><rect width="50" height="20" fill="#17181d"/></g><image x="5" y="3" width="14" height="14" href="data:image/svg+xml;base64,${logo}"/>${extra}<text>${label}</text><text>${version}</text></svg>`;
+  }
+
+  /** The simulated badge service; `change` replaces the answer for one label. */
+  function serve(change: (label: string, version: string, logoColor: string) => Response | undefined = () => undefined) {
+    const requests: string[] = [];
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        const url = new URL(request.url);
+        requests.push(url.pathname + url.search);
+        const [label, version] = decodeURIComponent(url.pathname.replace("/badge/", "")).split("-");
+        const logoColor = url.searchParams.get("logoColor") ?? "";
+        return change(label, version, logoColor) ?? new Response(fakeBadge(label, version, logoColor), { headers: { "content-type": "image/svg+xml;charset=utf-8" } });
+      },
+    });
+    return { url: `http://127.0.0.1:${server.port}/`, requests, stop: () => server.stop(true) };
+  }
+
+  // Asynchronous, because the simulated service runs in this process and has to answer while the script runs.
+  async function run(dir: string, url: string) {
+    const child = Bun.spawn({ cmd: [process.execPath, SCRIPT, dir, url], cwd: ROOT, stdout: "pipe", stderr: "pipe" });
+    const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
+    return { code, output: stdout + stderr };
+  }
+
+  const badgeFiles = (dir: string) => ["bun", "react", "typescript", "qdrant"].map((name) => readFileSync(join(dir, "docs", "badges", `${name}.svg`), "utf8"));
+
+  test("liest Bun aus packageManager, React und TypeScript aus den Abhängigkeiten und Qdrant aus compose.yaml und schreibt vier flat-Badges", async () => {
+    const server = serve();
+    const dir = project();
+    try {
+      const result = await run(dir, server.url);
+      expect(result.code).toBe(0);
+      expect(server.requests).toEqual(EXPECTED);
+      expect(badgeFiles(dir)).toEqual([
+        fakeBadge("Bun", "9.8.7", "fbf0df"),
+        fakeBadge("React", "21.0.4", "61dafb"),
+        fakeBadge("TypeScript", "7.1.0", "3178c6"),
+        fakeBadge("Qdrant", "2.3.4", "dc244c"),
+      ]);
+      expect(result.output).toContain("Badges: Bun 9.8.7 aus package.json (packageManager) nach docs/badges/bun.svg geschrieben.");
+      expect(result.output).toContain("Badges: Qdrant 2.3.4 aus compose.yaml (qdrant/qdrant) nach docs/badges/qdrant.svg geschrieben.");
+      expect(result.output).toContain("Badges: 4 Badges im Stil flat unter docs/badges/ geschrieben.");
+      expect(readdirSync(join(dir, "docs", "badges")).sort()).toEqual(["bun.svg", "qdrant.svg", "react.svg", "typescript.svg"]);
+    } finally {
+      server.stop();
+    }
+  });
+
+  test.each([
+    ["eine Version mit Bereich", { "package.json": JSON.stringify({ ...PACKAGE, packageManager: "bun@^9.8" }) }, 'package.json (packageManager) nennt keine exakt festgelegte Version (gefunden: "^9.8").'],
+    ["fehlendes TypeScript", { "package.json": JSON.stringify({ ...PACKAGE, devDependencies: {} }) }, "package.json (typescript) nennt keine exakt festgelegte Version (gefunden: null)."],
+    ["kein Qdrant-Image", { "compose.yaml": "services:\n  backend:\n    image: oven/bun:9.8.7-slim\n" }, "compose.yaml (qdrant/qdrant) nennt keine exakt festgelegte Version (gefunden: null)."],
+    ["zwei Qdrant-Versionen", { "compose.yaml": `${COMPOSE}  other:\n    image: qdrant/qdrant:v2.4.0\n` }, "compose.yaml nennt mehrere Qdrant-Versionen (2.3.4, 2.4.0)."],
+    ["fehlende compose.yaml", { "compose.yaml": null }, "compose.yaml fehlt unter "],
+    ["ungültiges package.json", { "package.json": "{" }, "package.json ist kein gültiges JSON."],
+  ])("%s stoppt vor jeder Anfrage und lässt die Badges unverändert", async (_case, files, message) => {
+    const server = serve();
+    const dir = project(files);
+    try {
+      const result = await run(dir, server.url);
+      expect(result.code).toBe(1);
+      expect(result.output).toContain(`Badges: ${message}`);
+      expect(result.output).toContain("Nichts wurde geschrieben.");
+      expect(server.requests).toEqual([]);
+      expect(badgeFiles(dir)).toEqual([OLD, OLD, OLD, OLD]);
+    } finally {
+      server.stop();
+    }
+  });
+
+  const svg = (body: string) => new Response(body, { headers: { "content-type": "image/svg+xml" } });
+  test.each([
+    ["einen Serverfehler", () => new Response("fehlt", { status: 500 }), "Qdrant konnte nicht geladen werden (HTTP 500)."],
+    ["kein SVG", () => new Response("<html></html>", { headers: { "content-type": "text/html" } }), "Qdrant ist kein SVG (text/html)."],
+    ["eine andere Version", (label: string, _version: string, color: string) => svg(fakeBadge(label, "0.0.1", color)), "Qdrant nennt nicht „Qdrant: 2.3.4“."],
+    ["einen externen Verweis", (label: string, version: string, color: string) => svg(fakeBadge(label, version, color, '<image href="https://example.org/logo.svg"/>')), "Qdrant enthält einen externen Verweis oder kein eingebettetes Logo."],
+    ["ein Logo ohne Markenfarbe", (label: string, version: string) => svg(fakeBadge(label, version, "ffffff")), "Qdrant zeigt das Logo nicht in der Markenfarbe #dc244c."],
+  ])("ein Badge-Dienst, der für Qdrant %s liefert, lässt alle vier Badges unverändert", async (_case, answer, message) => {
+    const server = serve((label, version, color) => (label === "Qdrant" ? answer(label, version, color) : undefined));
+    const dir = project();
+    try {
+      const result = await run(dir, server.url);
+      expect(result.code).toBe(1);
+      expect(result.output).toContain(`Badges: ${message} Nichts wurde geschrieben.`);
+      expect(server.requests).toEqual(EXPECTED);
+      expect(badgeFiles(dir)).toEqual([OLD, OLD, OLD, OLD]);
+      expect(readdirSync(join(dir, "docs", "badges")).filter((file) => file.endsWith(".part"))).toEqual([]);
+    } finally {
+      server.stop();
+    }
   });
 });
 
