@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="196" height="26" viewBox="0 0 196 26" role="img" aria-label="Qdrant 1.20.3 · RAG chat">
-  <title>Qdrant 1.20.3 · RAG chat</title>
-  <rect x="0.5" y="0.5" width="195" height="25" rx="12.5" fill="#17181d" stroke="#2b2d34"/>
-  <circle cx="13" cy="13" r="3.5" fill="#d96570"/>
-  <text x="23" y="17" textLength="161" lengthAdjust="spacingAndGlyphs" fill="#e8eaed" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">Qdrant 1.20.3 · RAG chat</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="89" height="28" viewBox="0 0 89 28" role="img" aria-label="Qdrant">
+  <title>Qdrant</title>
+  <rect x="0.5" y="0.5" width="88" height="27" rx="13.5" fill="#17181d" stroke="#2b2d34"/>
+  <circle cx="16" cy="14" r="4" fill="#dc244c"/>
+  <text x="30" y="18" fill="#e8eaed" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600">Qdrant</text>
 </svg>

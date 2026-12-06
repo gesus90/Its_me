@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="114" height="26" viewBox="0 0 114 26" role="img" aria-label="React 19.3.1">
-  <title>React 19.3.1</title>
-  <rect x="0.5" y="0.5" width="113" height="25" rx="12.5" fill="#17181d" stroke="#2b2d34"/>
-  <circle cx="13" cy="13" r="3.5" fill="#61dafb"/>
-  <text x="23" y="17" textLength="79" lengthAdjust="spacingAndGlyphs" fill="#e8eaed" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">React 19.3.1</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="81" height="28" viewBox="0 0 81 28" role="img" aria-label="React">
+  <title>React</title>
+  <rect x="0.5" y="0.5" width="80" height="27" rx="13.5" fill="#17181d" stroke="#2b2d34"/>
+  <circle cx="16" cy="14" r="4" fill="#61dafb"/>
+  <text x="30" y="18" fill="#e8eaed" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600">React</text>
 </svg>
