@@ -108,6 +108,9 @@ function ReplyBody({ message, chatMode, activeSource, projects, openProject, onR
   const links = { projects, openProject, onOpenProject };
   if (message.api !== null) {
     const answer = message.api;
+    if (answer.origin === "general") {
+      return <div lang={message.language}>{answer.paragraphs.map((text) => <p key={text}>{text}</p>)}</div>;
+    }
     const paragraphs = answer.origin === "sources" ? [texts.api.sourcesOnly] : answer.paragraphs;
     return (
       // The answer stays in the language of the question, also after a switch; `lang` lets screen readers follow it.
@@ -122,8 +125,8 @@ function ReplyBody({ message, chatMode, activeSource, projects, openProject, onR
     return (
       <div className="state notice">
         <p className="tag">{texts.noSource}</p>
-        <p>{api ? texts.api.noSourceText(message.question) : texts.noSourceText(message.question)}</p>
-        <p className="muted">{api ? texts.api.rephrase : texts.tryExample}</p>
+        <p>{api ? texts.api.noSourceText : texts.noSourceText(message.question)}</p>
+        {!api && <p className="muted">{texts.tryExample}</p>}
       </div>
     );
   }

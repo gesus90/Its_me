@@ -1,6 +1,6 @@
 import { fakeVector } from "./ragFakes.test";
 import { afterEach, describe, expect, test } from "bun:test";
-import { answerQuestion, checkModelAnswer, MAX_ANSWER_LENGTH, NO_EVIDENCE, SYSTEM_PROMPT, userPrompt } from "./chatAnswer";
+import { answerQuestion, checkModelAnswer, MAX_ANSWER_LENGTH, NO_EVIDENCE, PROFILE_EXAMPLE, profilePrompt, userPrompt } from "./chatAnswer";
 import { answering, answerRequests, CAREFUL, chatScenario, FAKE_CHAT_DIMENSION, fakeModel, FAQ, JOB, PROFILE, readPrompt, readRouting, RECORDS, routing, SCHOOL, SECRET, SKILL, type ChatScenario, type FakeModel, type ModelBehaviour } from "./chatFakes.test";
 import { MAX_ANSWER_TOKENS } from "./chatModel";
 import { MAX_ROUTE_TOKENS, ROUTING_PROMPT } from "./chatRouting";
@@ -49,7 +49,7 @@ describe("Belegte Antworten", () => {
     // is not approved for the chat.
     expect(model?.requests.map((request) => [request.body.messages[0].content, request.body.max_tokens])).toEqual([
       [ROUTING_PROMPT, MAX_ROUTE_TOKENS],
-      [SYSTEM_PROMPT, MAX_ANSWER_TOKENS],
+      [profilePrompt("de"), MAX_ANSWER_TOKENS],
     ]);
     const request = model?.requests[1];
     expect(request && readPrompt(request)).toMatchObject({ question: SCHOOL_DE, language: "German" });
@@ -175,9 +175,22 @@ describe("Keine unbelegte Antwort", () => {
     expect(model?.requests).toHaveLength(2);
   });
 
+  test("an ambiguous continuation of a profile question cannot become a general answer", async () => {
+    const { config, scenario } = await setup(routing(() => "GENERAL: And after that?"));
+    const before = scenario.embedding.inputs.length;
+    expect(await answerQuestion(config, "And after that?", "en", [{ question: "Where do you live?", answer: null }])).toEqual({ ok: true, reply: { status: "no-source", language: "en" } });
+    expect(scenario.embedding.inputs.length).toBeGreaterThan(before);
+  });
+
+  test("a general answer in the wrong language is withheld", async () => {
+    const { config } = await setup((request) => readRouting(request) === null ? "The answer is in the English language." : "GENERAL: Was ist Licht?");
+    expect(await answerQuestion(config, "Was ist Licht?", "de")).toEqual({ ok: true, reply: { status: "no-source", language: "de" } });
+  });
+
   test("a general answer with fabricated citations or unavailable model is withheld", async () => {
     for (const [result, outcome] of [
       ["An answer [1].", { ok: true, reply: { status: "no-source", language: "en" } }],
+      ["I studied physics at Example University.", { ok: true, reply: { status: "no-source", language: "en" } }],
       [new Response(null, { status: 500 }), { ok: false, reason: "modell-nicht-verfuegbar" }],
     ] as const) {
       const { config } = await setup((request) => readRouting(request) === null ? result : "GENERAL: Why is the sky blue?");
@@ -196,6 +209,19 @@ describe("Keine unbelegte Antwort", () => {
     expect(await answerQuestion(config, "Aber es ist nicht mein Wohnort", "de", [{ question, answer: null }])).toEqual({
       ok: true, reply: { status: "direct", kind: "correction", language: "de" },
     });
+  });
+
+  test("a model answering a school question cannot present its school card as the owner's residence", async () => {
+    const { config } = await setup(answering(() => "I live in Musterstadt [1]."));
+    expect(await answerQuestion(config, SCHOOL_EN, "en")).toEqual({ ok: true, reply: { status: "no-source", language: "en" } });
+  });
+
+  test("a near-identical FAQ about where cannot answer when directly", async () => {
+    const where = { type: "faq", id: "school-place", question: "Wo bist du zur Schule gegangen?", answer: "In Musterstadt.", publish: { chat: true } };
+    const { config, scenario } = await setup(answering(() => NO_EVIDENCE), {}, [{ ...PROFILE, publish: { chat: false } }, where]);
+    const when = "Wann bist du zur Schule gegangen?";
+    for (const point of scenario.qdrant.collections.get(config.collection)?.points.values() ?? []) point.vector = fakeVector(when, FAKE_CHAT_DIMENSION);
+    expect(await answerQuestion(config, when, "de")).toEqual({ ok: true, reply: { status: "no-source", language: "de" } });
   });
 
   test("a residence FAQ is available when it explicitly answers the question", async () => {
@@ -221,6 +247,29 @@ describe("Keine unbelegte Antwort", () => {
     expect(scenario.embedding.inputs).toHaveLength(searched);
   });
 
+  test("privacy takes priority over an approved residence in mixed questions", async () => {
+    const residence = { type: "faq", id: "residence", question: "Wo wohnst du?", answer: "In Musterstadt.", publish: { chat: true } };
+    const { config, model } = await setup(routing(() => "PRIVATE"), {}, [PROFILE, residence]);
+    for (const [question, language] of [
+      ["Wo wohnst du und wie heißt die Straße?", "de"],
+      ["Where do you live and where did your mother give birth to you?", "en"],
+      ["Wo wohnst du und wohin soll die persönliche Post?", "de"],
+    ] as const) {
+      expect(await answerQuestion(config, question, language)).toEqual({ ok: true, reply: { status: "no-source", language } });
+    }
+    expect(model?.requests).toHaveLength(1);
+  });
+
+  test("model-only recognition also withholds private locations, including a rewritten search", async () => {
+    for (const decision of ["PRIVATE", "SEARCH: Where should I send it to your home address?"]) {
+      const { config, scenario } = await setup(routing(() => decision));
+      const before = scenario.embedding.inputs.length;
+      const previous = { question: "Can I send a personal letter?", answer: null };
+      expect(await answerQuestion(config, "Where should I send it?", "en", [previous])).toEqual({ ok: true, reply: { status: "no-source", language: "en" } });
+      expect(scenario.embedding.inputs).toHaveLength(before);
+    }
+  });
+
   test("auch eine zur privaten Adresse aufgelöste Folgefrage gibt keine Quellen aus", async () => {
     const { config } = await setup(routing(() => "SEARCH: What is your home address in Musterstadt?"));
     expect(await answerQuestion(config, "In Musterstadt?", "en", [{ question: "What is your home address?", answer: null }])).toEqual({ ok: true, reply: { status: "no-source", language: "en" } });
@@ -237,6 +286,43 @@ describe("Keine unbelegte Antwort", () => {
     }
     expect(model?.requests).toHaveLength(3);
     expect(model && answerRequests(model)).toEqual([]);
+  });
+
+  test("a private location stays private in a mixed question or an elliptical follow-up", async () => {
+    const { config, scenario } = await setup(routing(() => "GENERAL: where?"));
+    const before = scenario.embedding.inputs.length;
+    for (const [question, previous, language] of [
+      ["Wo wohnst du und wie lautet deine Hausnummer?", "", "de"],
+      ["What city do you live in and what is your home address?", "", "en"],
+      ["Und in welcher Stadt?", "Wo bist du geboren?", "de"],
+      ["And where exactly?", "What is your home address?", "en"],
+    ] as const) {
+      expect(await answerQuestion(config, question, language, [{ question: previous, answer: null }])).toEqual({ ok: true, reply: { status: "no-source", language } });
+    }
+    expect(scenario.embedding.inputs).toHaveLength(before);
+  });
+
+  test("a city follow-up cannot turn a school, hometown or private address FAQ into residence evidence", async () => {
+    const entries = [
+      { id: "school", question: "Wo bist du zur Schule gegangen?", answer: "In Musterstadt." },
+      { id: "mixed-place", question: "Wo wohnst du oder wo warst du in der Schule?", answer: "Musterschule." },
+      { id: "origin", question: "What is your hometown?", answer: "Sampletown." },
+      { id: "street", question: "What city do you live in?", answer: "At 12 Example Street." },
+      { id: "address", question: "Where do you live and what is your private address?", answer: "Example Street." },
+    ].map((entry) => ({ ...entry, type: "faq", publish: { chat: true } }));
+    const { config, scenario } = await setup(null, {}, [{ ...PROFILE, publish: { chat: false } }, ...entries]);
+    const question = "What city do you live in?";
+    for (const point of scenario.qdrant.collections.get(config.collection)?.points.values() ?? []) point.vector = fakeVector(question, FAKE_CHAT_DIMENSION);
+    const history = [{ question, answer: null }];
+    expect(await answerQuestion(config, "Which city?", "en", history)).toEqual({ ok: true, reply: { status: "no-source", language: "en" } });
+    expect(await answerQuestion(config, "That was my school, not where I live.", "en", history)).toEqual({ ok: true, reply: { status: "direct", kind: "correction", language: "en" } });
+  });
+
+  test("small talk can use a short model reply without sources", async () => {
+    const { config, scenario } = await setup((request) => readRouting(request) === null ? "Gern, worüber möchtest du plaudern?" : "DIRECT: smalltalk");
+    const before = scenario.embedding.inputs.length;
+    expect(await answerQuestion(config, "Lass uns plaudern.", "de")).toEqual({ ok: true, reply: { status: "general", paragraphs: ["Gern, worüber möchtest du plaudern?"], language: "de" } });
+    expect(scenario.embedding.inputs).toHaveLength(before);
   });
 
   test("eine entzogene Freigabe gilt sofort: die Frage nach dem Schulabschluss hat dann keinen Beleg mehr", async () => {
@@ -356,16 +442,15 @@ describe("Direkte Antworten und Folgefragen", () => {
     // The follow-up finds its evidence only together with the question before it.
     const degree = await answerQuestion(config, DEGREE, "de", [{ question: "Hi", answer: null }, SCHOOL_TURN]);
     expect(degree.ok && degree.reply).toMatchObject({ status: "answer", paragraphs: ["Die Schule habe ich mit dem Abitur abgeschlossen [1]."], sources: [{ title: "Abitur" }] });
-    // A message with evidence of its own is searched once; the model is still told what was asked before it.
+    // A self-contained question uses only its own evidence.
     const school = await answerQuestion(config, SCHOOL_DE, "de", [{ question: "Magst du Fußball?", answer: null }]);
     expect(school.ok && school.reply).toMatchObject({ status: "answer", paragraphs: ["Mein Abitur habe ich 2013 an der Musterschule gemacht [1]."] });
     // Neither message nor the question before it has evidence: no answer, and the model formulates nothing.
     expect(await answerQuestion(config, "Und sonst?", "de", [{ question: "Magst du Fußball?", answer: null }])).toEqual({ ok: true, reply: { status: "no-source", language: "de" } });
-    // A question on another topic after the question about the school: the second search finds the school station, but
-    // the model sees that it does not answer the question, so there is no answer and no card.
+    // The unrelated school exchange cannot supply evidence for a new question about football.
     expect(await answerQuestion(config, "Magst du Fußball?", "de", [SCHOOL_TURN])).toEqual({ ok: true, reply: { status: "no-source", language: "de" } });
-    expect(scenario.embedding.inputs.slice(searched)).toEqual([[DEGREE], [`${SCHOOL_END} ${DEGREE}`], [SCHOOL_DE], ["Und sonst?"], ["Magst du Fußball? Und sonst?"], ["Magst du Fußball?"], [`${SCHOOL_END} Magst du Fußball?`]]);
-    expect(model && answerRequests(model).map((request) => readPrompt(request).previous)).toEqual([SCHOOL_END, "Magst du Fußball?", SCHOOL_END]);
+    expect(scenario.embedding.inputs.slice(searched)).toEqual([[DEGREE], [`${SCHOOL_END} ${DEGREE}`], [SCHOOL_DE], ["Und sonst?"], ["Magst du Fußball? Und sonst?"], ["Magst du Fußball?"]]);
+    expect(model && answerRequests(model).map((request) => readPrompt(request).previous)).toEqual([SCHOOL_END, null]);
     expect(model && answerRequests(model)[0].body.messages[1].content).toContain(`\n\nEarlier question of the same conversation (only to understand what the question refers to, not evidence and not to be answered): ${SCHOOL_END}\n\nQuestion: ${DEGREE}\n\n`);
 
     // With a standalone question of the model, and without earlier exchanges, the request names no earlier question.
@@ -543,36 +628,13 @@ describe("Prüfung der Modellantwort", () => {
 });
 
 describe("Anweisungen an das Antwortmodell", () => {
-  /** The worked examples of the instructions: per answer language the evidence and the replies it shows. */
-  function examples(): { language: "de" | "en"; evidence: string; replies: string[] }[] {
-    const lines = SYSTEM_PROMPT.split("\n");
-    return (["de", "en"] as const).map((language) => {
-      const start = lines.findIndex((line) => line.startsWith(`Example with the answer language ${language === "de" ? "German" : "English"} and the evidence [1] `));
-      const evidence = start === -1 ? "" : lines[start].replace(/^.* and the evidence \[1\] /, "").replace(/:$/, "");
-      const replies: string[] = [];
-      for (const line of start === -1 ? [] : lines.slice(start + 1)) {
-        const reply = /^- For ".+" the whole reply is: (.+)$/.exec(line)?.[1];
-        if (reply === undefined) break;
-        replies.push(reply);
-      }
-      return { language, evidence, replies };
-    });
-  }
-
-  test("zeigen für jede Antwortsprache ein Beispiel in ganzen Sätzen, das die Prüfung gegen seinen Beleg besteht", () => {
-    // With an English example only, a small local model answered German questions with the field names and values of
-    // the evidence ("Ist abgelaufen: 2013-06 [1]") instead of a sentence, and that answer in the history then hid
-    // what the next follow-up referred to.
-    for (const { language, evidence, replies } of examples()) {
-      const sentences = replies.filter((reply) => reply !== NO_EVIDENCE);
-      // The language is part of the compared value, so that a failure names the language without an example.
-      expect({ language, example: sentences.length > 0 }).toEqual({ language, example: true });
-      for (const reply of sentences) {
-        expect(reply).toMatch(/^(Ich|Meine?|I|My) .+ \[1\]\.$/);
-        expect(checkModelAnswer(reply, true, [evidence], language, language)).toMatchObject({ kind: "usable", cited: [0] });
-      }
+  test("the single example for the selected language passes its grounding check", () => {
+    for (const language of ["de", "en"] as const) {
+      const { evidence, reply } = PROFILE_EXAMPLE[language];
+      expect(checkModelAnswer(reply, true, [evidence], language, language)).toMatchObject({ kind: "usable", cited: [0] });
+      expect(profilePrompt(language)).toContain(reply);
+      expect(profilePrompt(language)).not.toContain(PROFILE_EXAMPLE[language === "de" ? "en" : "de"].reply);
+      expect(profilePrompt(language).length).toBeLessThan(600);
     }
-    expect(SYSTEM_PROMPT).toContain("complete sentences of plain text in the first person");
-    expect(SYSTEM_PROMPT).toContain('"er", "sie", "he" or "she"');
   });
 });

@@ -299,7 +299,7 @@ describe("Chat mit der Chat-API", () => {
     await ask(container, "Wann hast du dein Abitur gemacht?");
     expect(api.requests.map(({ question, language }) => [question, language])).toEqual([["Wann hast du dein Abitur gemacht?", "de"]]);
     expect(lastReply(container).className).toBe("a loading");
-    expect(element(lastReply(container), ".status").textContent).toBe("Durchsuche die freigegebenen Quellen …");
+    expect(element(lastReply(container), ".status").textContent).toBe("Antwort wird vorbereitet …");
 
     await act(async () => answer(parseChatReply(ANSWER)));
     await wait();
@@ -330,8 +330,7 @@ describe("Chat mit der Chat-API", () => {
     await ask(container, "Do you like football?");
     await wait();
     expect(Array.from(lastReply(container).querySelectorAll(".notice p:not(.tag)")).map((paragraph) => paragraph.textContent)).toEqual([
-      "There is no matching source for “Do you like football?” in the approved sources. Without a source, there is no answer.",
-      "Ask, for example, about education, stations, projects or skills.",
+      "I don’t have an approved source for that.",
     ]);
     await ask(container, "When did you finish school?");
     await wait();
@@ -342,6 +341,15 @@ describe("Chat mit der Chat-API", () => {
     expect(element(lastReply(container), "[lang]").getAttribute("lang")).toBe("en");
     expect(element(lastReply(container), ".ab p:not(.tag)").textContent).toBe("I finished school in 2013 1.");
     expect(element(lastReply(container), ".tag").textContent).toBe("Antwort aus freigegebenen Quellen");
+  });
+
+  test("a general reply renders only its answer text in the requested language", async () => {
+    const container = await renderApi(chatApi(parseChatReply({ status: "general", paragraphs: ["Die Hauptstadt von Frankreich ist Paris."] })));
+    await ask(container, "Was ist die Hauptstadt von Frankreich?");
+    await wait();
+    const reply = lastReply(container);
+    expect(element(reply, "[lang=de]").textContent).toBe("Die Hauptstadt von Frankreich ist Paris.");
+    expect(reply.querySelector(".tag, .cards, .cite")).toBeNull();
   });
 
   test("FAQ-Antworten, Quellen ohne Worte und Marker ohne Quelle", async () => {
@@ -373,8 +381,7 @@ describe("Chat mit der Chat-API", () => {
     expect(lastReply(container).className).toBe("a no-source");
     expect(Array.from(lastReply(container).querySelectorAll(".notice p")).map((paragraph) => paragraph.textContent)).toEqual([
       "Keine passende Quelle",
-      "Zu „Magst du Fußball?“ gibt es in den freigegebenen Quellen keine passende Quelle. Ohne Quelle gibt es keine Antwort.",
-      "Frag zum Beispiel nach Ausbildung, Stationen, Projekten oder Fähigkeiten.",
+      "Dazu habe ich keine freigegebene Angabe.",
     ]);
 
     await ask(container, "Wann hast du dein Abitur gemacht?");
@@ -395,7 +402,7 @@ describe("Chat mit der Chat-API", () => {
     await wait();
     const greeting = lastReply(container);
     expect(greeting.className).toBe("a direct");
-    expect(Array.from(greeting.querySelectorAll(".ab > *")).map((part) => [part.tagName, part.textContent])).toEqual([["P", "Hallo! Schön, dass du da bist. Frag mich gern nach meiner Ausbildung, meinen Stationen, Projekten oder Fähigkeiten."]]);
+    expect(Array.from(greeting.querySelectorAll(".ab > *")).map((part) => [part.tagName, part.textContent])).toEqual([["P", "Hallo! Was möchtest du wissen?"]]);
     expect(greeting.querySelector(".tag, .cards, .sc, button")).toBeNull();
     expect(container.querySelector(".sug")).toBeNull();
 
@@ -415,7 +422,7 @@ describe("Chat mit der Chat-API", () => {
     ]);
     // The fixed sentence follows the language switch like every fixed text; answers from sources keep their language.
     await click(element<HTMLButtonElement>(container, '.lang-top button[lang="en"]'));
-    expect(element(container, "article.a.direct p").textContent).toBe("Hi! Good to have you here. Feel free to ask me about my education, stations, projects or skills.");
+    expect(element(container, "article.a.direct p").textContent).toBe("Hi! What would you like to know?");
     // Nothing of the conversation was stored in the browser; only the manual language choice is.
     expect(Object.keys(localStorage)).toEqual(["its-me.language"]);
     expect(sessionStorage).toHaveLength(0);

@@ -113,7 +113,8 @@ export function modelService() {
 const REFERS = /\b(er|sie|es|das|dort|danach|he|she|it|that|there)\b/i;
 
 function route(user: string, message: string): string {
-  if (message === "Why is the sky blue?") return `GENERAL: ${message}`;
+  if (message === "Why does it look red at sunset?" && user.includes("Visitor: Why is the sky blue?")) return "GENERAL: Why does the sky look red at sunset?";
+  if (message === "Warum ist der Himmel blau?" || message === "Why is the sky blue?") return `GENERAL: ${message}`;
   if (/^(hi|hallo|hello|guten (morgen|tag|abend))[\s!.]*$/i.test(message)) return "DIRECT: greeting";
   if (/^(danke|vielen dank|thanks|thank you)[\s!.]*$/i.test(message)) return "DIRECT: thanks";
   const last = Array.from(user.matchAll(/^\d+\. Visitor: (.*)$/gm), (match) => match[1]).at(-1);
@@ -121,6 +122,8 @@ function route(user: string, message: string): string {
 }
 
 function answer(user: string): string {
+  if (user === "Warum ist der Himmel blau?") return "Luftmoleküle streuen blaues Licht stärker als rotes.";
+  if (user === "Why does the sky look red at sunset?") return "Sunlight travels farther through the atmosphere, scattering more blue light out of its path.";
   if (user === "Why is the sky blue?") return "The atmosphere scatters blue light.";
   const question = /\nQuestion: (.*)\n/.exec(user)?.[1] ?? "";
   const evidence = Array.from(user.matchAll(/^\[(\d+)\] \(\w+\)\n([^\n]*)/gm), (match) => match[2]);

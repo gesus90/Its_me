@@ -54,6 +54,7 @@ describe("Anfrage für die Entscheidung", () => {
     const recent = { question: "Was ist die Hauptstadt von Frankreich?", answer: "Paris" };
     expect(routingMessages([earlier, recent], "Welchen Abschluss hat er gemacht?").at(-1)?.content).not.toContain("Paris");
     expect(routingMessages([earlier, recent], "Wie groß ist sie?").at(-1)?.content).not.toContain("Abitur");
+    expect(routingMessages([earlier, recent], "Why is the ocean salty?").at(-1)?.content).toBe(routingRequest([], "Why is the ocean salty?"));
     expect(routingMessages([SCHOOL], DEGREE).map((message) => message.content).join("").length).toBeLessThan(1700);
   });
 

@@ -22,6 +22,7 @@ const COLLECTION = `its-me-chat-test-${crypto.randomUUID().slice(0, 8)}`;
 const DIR = mkdtempSync(join(tmpdir(), "its-me-chat-integration-"));
 const DATA = join(DIR, "data");
 const FILE = join(DATA, "lebenslauf-geheim.jsonl");
+const SCHOOL_PLACE = { type: "faq", id: "schulort", question: "Wo bist du zur Schule gegangen?", answer: "An der Musterschule in Musterstadt.", publish: { chat: true } };
 const REVOKED = { ...HIDDEN, publish: { chat: true } };
 
 let simulated: FakeEmbedding | null = null;
@@ -94,10 +95,10 @@ describe(`Integration der Chat-API mit Qdrant und ${realModel ? "dem lokalen Emb
     async () => {
       // The import writes the approved records, including an FAQ entry whose approval is withdrawn afterwards.
       mkdirSync(DATA, { recursive: true });
-      writeFileSync(FILE, jsonl(PROFILE, SCHOOL, JOB, SKILL, FAQ, REVOKED));
+      writeFileSync(FILE, jsonl(PROFILE, SCHOOL, JOB, SKILL, FAQ, SCHOOL_PLACE, REVOKED));
       const preview = await rag(["preview"]);
       await rag(["apply", /^Plan ([0-9a-f]{16}):/m.exec(preview)?.[1] ?? ""]);
-      writeFileSync(FILE, jsonl(PROFILE, SCHOOL, JOB, SKILL, FAQ, HIDDEN));
+      writeFileSync(FILE, jsonl(PROFILE, SCHOOL, JOB, SKILL, FAQ, SCHOOL_PLACE, HIDDEN));
 
       const chat = await startChat();
       // A conversation as one tab sends it: a greeting, a question about the person and a follow-up with its history.
@@ -121,12 +122,30 @@ describe(`Integration der Chat-API mit Qdrant und ${realModel ? "dem lokalen Emb
       const faq = await chat.ask("Arbeitest du remote?", "de");
       expect(faq.body).toMatchObject({ status: "answer", origin: "faq", paragraphs: ["Fiktiv: ja, an bis zu drei Tagen pro Woche. [1]"], sources: [{ type: "faq" }] });
 
+      const location = await chat.ask(SCHOOL_PLACE.question, "de");
+      expect(location.body).toMatchObject({ status: "answer", origin: "faq", sources: [{ title: SCHOOL_PLACE.question }] });
+      const places = [{ question: SCHOOL_PLACE.question, answer: SCHOOL_PLACE.answer }];
+      for (const [question, correction, language] of [
+        ["Wo wohnst du?", "Das ist nicht mein Wohnort.", "de"],
+        ["Where do you live?", "That is not where I live.", "en"],
+      ] as const) {
+        expect((await chat.ask(question, language, places)).body).toEqual({ status: "no-source", language });
+        expect((await chat.ask(correction, language, [...places, { question }])).body).toEqual({ status: "direct", kind: "correction", language });
+      }
+
       for (const [question, language] of [
         ["Wie wird morgen das Wetter?", "de"],
         ["What will the weather be like tomorrow?", "en"],
-        ["Was ist die Hauptstadt von Frankreich?", "de"],
+
       ] as const) {
         expect(await chat.ask(question, language, [turn])).toEqual({ status: 200, body: { status: "direct", kind: "offtopic", language } });
+      }
+
+      for (const [question, language, answer] of [
+        ["Was ist die Hauptstadt von Frankreich?", "de", "Die Hauptstadt von Frankreich ist Paris."],
+        ["What is the capital of France?", "en", "The capital of France is Paris."],
+      ] as const) {
+        expect(await chat.ask(question, language, [turn])).toEqual({ status: 200, body: { status: "general", language, paragraphs: [answer] } });
       }
 
       for (const [question, language] of [

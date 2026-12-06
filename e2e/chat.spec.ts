@@ -15,7 +15,7 @@ test.describe.configure({ mode: "default" });
 const SCHOOL_DE = "Wann hast du dein Abitur an der Musterschule gemacht?";
 const SCHOOL_END = "Wann hat er die Schule beendet?";
 const DEGREE = "Welchen Abschluss hat er gemacht?";
-const GREETING_DE = "Hallo! Schön, dass du da bist. Frag mich gern nach meiner Ausbildung, meinen Stationen, Projekten oder Fähigkeiten.";
+const GREETING_DE = "Hallo! Was möchtest du wissen?";
 
 /** The bodies of the questions a page sends to the chat API from now on. */
 function chatRequests(page: Page): { question: string; language: string; history: { question: string; answer?: string }[] }[] {
@@ -61,19 +61,27 @@ test.describe("Chat mit der Chat-API", () => {
       await ask(page, question);
       const empty = await settledReply(page);
       await expect(empty).toHaveClass("a no-source");
-      await expect(empty.locator(".ab")).toContainText("There is no matching source");
+      await expect(empty.locator(".ab")).toContainText("I don’t have an approved source for that.");
       await expect(empty.locator(".cite, .sc")).toHaveCount(0);
     }
     await expectNoHorizontalOverflow(page);
   });
 
-  test("a general answer appears without citations or source cards", async ({ page }) => {
+  test("general answers in both languages and a follow-up appear without a source section", async ({ page }) => {
     await openStartPage(page);
+    await ask(page, "Warum ist der Himmel blau?");
+    const german = await settledReply(page);
+    await expect(german.locator("[lang=de]")).toHaveText("Luftmoleküle streuen blaues Licht stärker als rotes.");
+    await expect(german.locator(".cards, .cite, .tag")).toHaveCount(0);
     await page.getByRole("button", { name: "English", exact: true }).click();
     await ask(page, "Why is the sky blue?");
     const reply = await settledReply(page);
     await expect(reply).toContainText("The atmosphere scatters blue light.");
-    await expect(reply.locator(".sc, .cite")).toHaveCount(0);
+    await expect(reply.locator(".cards, .cite, .tag")).toHaveCount(0);
+    await ask(page, "Why does it look red at sunset?");
+    const sunset = await settledReply(page);
+    await expect(sunset.locator("[lang=en]")).toContainText("scattering more blue light");
+    await expect(sunset.locator(".cards, .cite, .tag")).toHaveCount(0);
   });
 
   test("eine belegte Frage liefert das Jahr mit anklickbarer Quellenkarte; das Panel zeigt den freigegebenen Beleg", async ({ page }) => {
@@ -168,7 +176,7 @@ test.describe("Chat mit der Chat-API", () => {
     await ask(other, DEGREE);
     const reply = await settledReply(other);
     await expect(reply).toHaveClass("a no-source");
-    await expect(reply).toContainText("Zu „Welchen Abschluss hat er gemacht?“ gibt es in den freigegebenen Quellen keine passende Quelle. Ohne Quelle gibt es keine Antwort.");
+    await expect(reply).toContainText("Dazu habe ich keine freigegebene Angabe.");
     await expect(reply.locator(".sc, button.cite")).toHaveCount(0);
     expect(sent).toEqual([{ question: DEGREE, language: "de", history: [] }]);
 
@@ -192,7 +200,7 @@ test.describe("Chat mit der Chat-API", () => {
     await ask(page, "Magst du Fußball?");
     let reply = await settledReply(page);
     await expect(reply).toHaveClass("a no-source");
-    await expect(reply).toContainText("Zu „Magst du Fußball?“ gibt es in den freigegebenen Quellen keine passende Quelle. Ohne Quelle gibt es keine Antwort.");
+    await expect(reply).toContainText("Dazu habe ich keine freigegebene Angabe.");
     await expect(reply.locator(".sc, button.cite")).toHaveCount(0);
 
     // The entry is still in the index, but its approval was withdrawn in the source file after the import.
@@ -253,7 +261,7 @@ test.describe("Chat mit der Chat-API", () => {
       await page.keyboard.press("Escape");
 
       await ask(page, "Do you like football?");
-      await expect(await settledReply(page)).toContainText("There is no matching source for “Do you like football?” in the approved sources.");
+      await expect(await settledReply(page)).toContainText("I don’t have an approved source for that.");
     });
   });
 });

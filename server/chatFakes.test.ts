@@ -59,12 +59,12 @@ export function readRouting(request: ModelRequest): { message: string; history: 
 const REFERS = /\b(er|sie|es|das|dort|danach|he|she|it|that|there)\b/i;
 
 /**
- * Routing decision of a careful model: greetings, thanks and a trivia request get a direct reply. A
+ * Routing decision of a careful model: greetings and thanks get a direct reply, and trivia can be answered without evidence. A
  * message that refers to something, such as "er" or "that", after earlier exchanges keeps its words and names the last
  * question it continues; a message on a topic of its own stays as it is.
  */
 export function carefulRoute({ message, history }: { message: string; history: ChatTurn[] }): string {
-  if (message === "Was ist die Hauptstadt von Frankreich?") return "DIRECT: offtopic";
+  if (/^(?:Was ist die Hauptstadt von Frankreich|What is the capital of France)\?$/i.test(message)) return `GENERAL: ${message}`;
   if (/^(hi|hallo|hello|guten (morgen|tag|abend))[\s!.]*$/i.test(message)) return "DIRECT: greeting";
   if (/^(danke|vielen dank|thanks|thank you)[\s!.]*$/i.test(message)) return "DIRECT: thanks";
   const last = history.at(-1);
@@ -93,6 +93,9 @@ export function readPrompt(request: ModelRequest): { question: string; language:
 export const CAREFUL: ModelBehaviour = (request) => {
   const routing = readRouting(request);
   if (routing !== null) return carefulRoute(routing);
+  const general = request.body.messages.at(-1)?.content;
+  if (general === "Was ist die Hauptstadt von Frankreich?") return "Die Hauptstadt von Frankreich ist Paris.";
+  if (general === "What is the capital of France?") return "The capital of France is Paris.";
   const { question, language, evidence, previous } = readPrompt(request);
   const school = evidence.findIndex((line) => line.startsWith("Station: Abitur"));
   const topic = previous !== null && REFERS.test(question) ? `${previous} ${question}` : question;

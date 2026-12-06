@@ -79,11 +79,9 @@ export interface UiTexts {
 export interface ApiTexts {
   searching: string;
   errorText: string;
-  noSourceText: (question: string) => string;
-  /** Second paragraph without a matching source; there are no sample questions with your own data. */
-  rephrase: string;
+  noSourceText: string;
   /** Status tag of an answer by its origin. */
-  origin: Record<ApiAnswer["origin"], string>;
+  origin: Record<Exclude<ApiAnswer["origin"], "general">, string>;
   /** Text of an answer that consists of matching sources only. */
   sourcesOnly: string;
   /**
@@ -351,17 +349,16 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
       newTab: "öffnet in einem neuen Tab",
     },
     api: {
-      searching: "Durchsuche die freigegebenen Quellen …",
+      searching: "Antwort wird vorbereitet …",
       errorText: "Die Antwort konnte gerade nicht erstellt werden. Der Chatverlauf wird nicht gespeichert.",
-      noSourceText: (question) => `Zu „${question}“ gibt es in den freigegebenen Quellen keine passende Quelle. Ohne Quelle gibt es keine Antwort.`,
-      rephrase: "Frag zum Beispiel nach Ausbildung, Stationen, Projekten oder Fähigkeiten.",
-      origin: { faq: "Antwort aus den FAQ", model: "Antwort aus freigegebenen Quellen", sources: "Passende Quellen", general: "Allgemeine Antwort" },
+      noSourceText: "Dazu habe ich keine freigegebene Angabe.",
+      origin: { faq: "Antwort aus den FAQ", model: "Antwort aus freigegebenen Quellen", sources: "Passende Quellen" },
       sourcesOnly: "Eine geprüfte Antwort in Worten gibt es dazu nicht. Diese freigegebenen Quellen kommen deiner Frage am nächsten:",
       direct: {
-        greeting: "Hallo! Schön, dass du da bist. Frag mich gern nach meiner Ausbildung, meinen Stationen, Projekten oder Fähigkeiten.",
+        greeting: "Hallo! Was möchtest du wissen?",
         thanks: "Gern geschehen! Wenn du noch etwas wissen möchtest, frag einfach weiter.",
         farewell: "Danke für deinen Besuch und bis bald! Wenn du später noch etwas wissen möchtest, frag gern wieder.",
-        smalltalk: "Ich beantworte hier gern Fragen zu meiner Ausbildung, meinen Stationen, Projekten und Fähigkeiten. Was möchtest du wissen?",
+        smalltalk: "Schön, mit dir zu plaudern!",
         offtopic: "Dafür fehlen mir aktuelle Daten oder die passenden Werkzeuge.",
         correction: "Danke für die Korrektur.",
       },
@@ -494,17 +491,16 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
       newTab: "opens in a new tab",
     },
     api: {
-      searching: "Searching the approved sources …",
+      searching: "Preparing a reply …",
       errorText: "The answer could not be created right now. The chat history is not saved.",
-      noSourceText: (question) => `There is no matching source for “${question}” in the approved sources. Without a source, there is no answer.`,
-      rephrase: "Ask, for example, about education, stations, projects or skills.",
-      origin: { faq: "Answer from the FAQ", model: "Answer from approved sources", sources: "Matching sources", general: "General answer" },
+      noSourceText: "I don’t have an approved source for that.",
+      origin: { faq: "Answer from the FAQ", model: "Answer from approved sources", sources: "Matching sources" },
       sourcesOnly: "There is no verified answer in words for this. These approved sources come closest to your question:",
       direct: {
-        greeting: "Hi! Good to have you here. Feel free to ask me about my education, stations, projects or skills.",
+        greeting: "Hi! What would you like to know?",
         thanks: "You are welcome! If there is anything else you would like to know, just ask.",
         farewell: "Thanks for stopping by, and see you soon! If you would like to know more later, just ask again.",
-        smalltalk: "I am happy to answer questions about my education, stations, projects and skills here. What would you like to know?",
+        smalltalk: "It’s nice chatting with you!",
         offtopic: "I don’t have the live data or tools to answer that.",
         correction: "Thanks for the correction.",
       },
