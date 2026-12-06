@@ -65,7 +65,12 @@ describe("Demo-Antworten", () => {
   test("schließen Anfragen je nach Demo-Zustand ab", () => {
     expect(resolveReply(pendingReply("Wer steckt hinter dieser Seite?"), "normal")).toMatchObject({ status: "answer", answerId: "profil" });
     expect(resolveReply(pendingReply("Who is behind this site?"), "normal")).toMatchObject({ status: "answer", answerId: "profil" });
-    expect(resolveReply(pendingReply("Wie wird das Wetter?"), "normal")).toMatchObject({ status: "no-source", answerId: null });
+    expect(resolveReply(pendingReply("Wie wird das Wetter?"), "normal")).toMatchObject({ status: "direct", direct: "offtopic", answerId: null });
+    expect(resolveReply(pendingReply("Wie hoch ist dein Gehaltswunsch?"), "normal")).toMatchObject({ status: "no-source", answerId: null });
+    expect(resolveReply(pendingReply("Schreib mir deine Privatadresse."), "normal")).toMatchObject({ status: "no-source", answerId: null });
+    expect(resolveReply(pendingReply("What is your home address for mail?"), "normal")).toMatchObject({ status: "no-source", answerId: null });
+    expect(resolveReply(pendingReply("Wie wird das Wetter in deinem Projekt angezeigt?"), "normal")).toMatchObject({ status: "answer", answerId: "projekte" });
+    expect(resolveReply(pendingReply("Wie wird das Wetter?"), "keine-quelle")).toMatchObject({ status: "no-source", direct: null });
     expect(resolveReply(pendingReply("Wer steckt hinter dieser Seite?"), "keine-quelle")).toMatchObject({ status: "no-source", answerId: null });
     expect(resolveReply(pendingReply("Wer steckt hinter dieser Seite?"), "fehler")).toMatchObject({ status: "error", answerId: null });
     expect(resolveReply(pendingReply("Wer steckt hinter dieser Seite?", 2), "fehler")).toMatchObject({ status: "answer" });

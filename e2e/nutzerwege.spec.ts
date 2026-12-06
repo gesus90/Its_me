@@ -547,9 +547,8 @@ test.describe("Chat", () => {
     await input.fill("Wie wird das Wetter morgen?");
     await input.press("Enter");
     const reply = lastReply(page);
-    await expect(reply).toHaveClass(/\bno-source\b/);
-    await expect(reply.locator(".tag")).toHaveText("Keine passende Quelle");
-    await expect(reply).toContainText("Zu „Wie wird das Wetter morgen?“ gibt es in den freigegebenen Demo-Quellen keine passende Quelle.");
+    await expect(reply).toHaveClass("a direct");
+    await expect(reply.locator(".ab")).toHaveText("Dazu kann ich dir hier leider nichts sagen. Frag mich gern nach meinem Werdegang oder meinen Projekten.");
     await expect(reply.locator(".cite, .sc")).toHaveCount(0);
     await expect(page.locator("article.a")).toHaveCount(2);
     await expectNoHorizontalOverflow(page);

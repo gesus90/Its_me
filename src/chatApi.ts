@@ -17,11 +17,11 @@ export const CHAT_API_PATH = "/api/chat";
 export const CHAT_TIMEOUT_MS = 90000;
 
 /**
- * Kinds of a direct reply: a greeting or short small talk that asks nothing about the person. The chat API names only
+ * Kinds of a direct reply to social messages and clearly unrelated questions. The chat API names only
  * the kind; the chat shows its fixed sentence, so there is never a text without a source that says something about the
  * person.
  */
-export const DIRECT_KINDS = ["greeting", "thanks", "farewell", "smalltalk"] as const;
+export const DIRECT_KINDS = ["greeting", "thanks", "farewell", "smalltalk", "offtopic"] as const;
 export type DirectKind = (typeof DIRECT_KINDS)[number];
 
 /**

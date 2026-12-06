@@ -87,7 +87,7 @@ export interface ApiTexts {
   /** Text of an answer that consists of matching sources only. */
   sourcesOnly: string;
   /**
-   * Reply to a greeting or short small talk by its kind. It invites questions and states nothing about the person,
+   * Fixed reply by kind. It invites questions and states nothing about the person,
    * because it has no source.
    */
   direct: Record<DirectKind, string>;
@@ -362,6 +362,7 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
         thanks: "Gern geschehen! Wenn du noch etwas wissen möchtest, frag einfach weiter.",
         farewell: "Danke für deinen Besuch und bis bald! Wenn du später noch etwas wissen möchtest, frag gern wieder.",
         smalltalk: "Ich beantworte hier gern Fragen zu meiner Ausbildung, meinen Stationen, Projekten und Fähigkeiten. Was möchtest du wissen?",
+        offtopic: "Dazu kann ich dir hier leider nichts sagen. Frag mich gern nach meinem Werdegang oder meinen Projekten.",
       },
       approved: "Freigegeben",
       approvedSource: "Freigegebene Quelle",
@@ -503,6 +504,7 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
         thanks: "You are welcome! If there is anything else you would like to know, just ask.",
         farewell: "Thanks for stopping by, and see you soon! If you would like to know more later, just ask again.",
         smalltalk: "I am happy to answer questions about my education, stations, projects and skills here. What would you like to know?",
+        offtopic: "I can’t help with that here. Feel free to ask about my background or projects.",
       },
       approved: "Approved",
       approvedSource: "Approved source",

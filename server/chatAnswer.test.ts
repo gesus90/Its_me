@@ -127,6 +127,40 @@ describe("Belegte Antworten", () => {
 });
 
 describe("Keine unbelegte Antwort", () => {
+  test("eindeutig fremde Fragen bekommen einen festen Antworttyp in der gewählten Sprache, ohne Belegsuche", async () => {
+    const { config, model, scenario } = await setup(routing(() => "DIRECT: offtopic"));
+    const searched = scenario.embedding.inputs.length;
+    for (const [question, language] of [
+      ["Wie wird morgen das Wetter?", "de"],
+      ["What will the weather be like tomorrow?", "en"],
+      ["Who won the last World Cup?", "en"],
+    ] as const) {
+      expect(await answerQuestion(config, question, language, [SCHOOL_TURN])).toEqual({ ok: true, reply: { status: "direct", kind: "offtopic", language } });
+    }
+    expect(model?.requests).toHaveLength(1);
+    expect(scenario.embedding.inputs).toHaveLength(searched);
+  });
+
+  test("Geburtsort und Privatadresse liefern auch nach einer belegten Frage weder Antwort noch Quellen", async () => {
+    const { config, scenario } = await setup(routing(() => "PRIVATE"));
+    const searched = scenario.embedding.inputs.length;
+    for (const [question, language] of [
+      ["Wo bist du geboren?", "de"],
+      ["Wie lautet deine Privatadresse?", "de"],
+      ["Where were you born?", "en"],
+      ["What is your home address?", "en"],
+      ["Which street and house number would I find you at?", "en"],
+    ] as const) {
+      expect(await answerQuestion(config, question, language, [SCHOOL_TURN])).toEqual({ ok: true, reply: { status: "no-source", language } });
+    }
+    expect(scenario.embedding.inputs).toHaveLength(searched);
+  });
+
+  test("auch eine zur privaten Adresse aufgelöste Folgefrage gibt keine Quellen aus", async () => {
+    const { config } = await setup(routing(() => "SEARCH: What is your home address in Musterstadt?"));
+    expect(await answerQuestion(config, "In Musterstadt?", "en", [{ question: "What is your home address?", answer: null }])).toEqual({ ok: true, reply: { status: "no-source", language: "en" } });
+  });
+
   test("ohne passenden Beleg gibt es keine Antwort, und das Modell formuliert nichts", async () => {
     const { config, model } = await setup();
     for (const [question, language] of [
@@ -222,7 +256,7 @@ describe("Direkte Antworten und Folgefragen", () => {
   });
 
   test("eine unklare Entscheidung führt zur Suche mit der Nachricht, wie sie ist, nie zu einer Aussage ohne Beleg", async () => {
-    for (const decision of ["Hallo! Ich bin Kim und habe zehn Jahre Erfahrung.", "DIRECT: vorstellung", "ROUTE greeting", "", { text: "DIRECT: greeting", finish: "length" }] satisfies ReturnType<ModelBehaviour>[]) {
+    for (const decision of ["Hallo! Ich bin Kim und habe zehn Jahre Erfahrung.", "DIRECT: vorstellung", "DIRECT: offtopic or SEARCH", "ROUTE greeting", "", { text: "DIRECT: greeting", finish: "length" }] satisfies ReturnType<ModelBehaviour>[]) {
       const { config, model } = await setup(routing(() => decision));
       expect({ decision, outcome: await answerQuestion(config, GREETING, "de") }).toEqual({ decision, outcome: { ok: true, reply: { status: "no-source", language: "de" } } });
       const school = await answerQuestion(config, SCHOOL_END, "de");

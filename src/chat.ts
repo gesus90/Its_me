@@ -28,7 +28,7 @@ export interface AssistantMessage {
   language: Language;
   /** Answer of the chat API with its source cards; `null` in the demo and until the chat API has answered. */
   api: ApiAnswer | null;
-  /** Kind of a direct reply of the chat API to a greeting or short small talk, otherwise `null`. */
+  /** Kind of fixed reply shown in the current language, otherwise `null`. */
   direct: DirectKind | null;
 }
 
@@ -37,6 +37,13 @@ export type ChatMessage = UserMessage | AssistantMessage;
 export type AnswerPart = { kind: "text"; text: string } | { kind: "cite"; index: number };
 
 const FORCED_MODES: readonly ForcedDemoMode[] = ["laden", "keine-quelle", "fehler"];
+
+// The offline demo recognises complete sample requests. Matching a topic word on its own would
+// also redirect questions about a project, such as a weather app.
+const DEMO_OFF_TOPIC = [
+  /^(?:wie (?:ist|wird) (?:das wetter(?: heute| morgen)?|(?:heute|morgen) das wetter)|erzähl(?:e)? (?:mir )?einen witz)$/,
+  /^(?:(?:what(?:'s| is) the weather(?: like)?|how(?:'s| is) the weather|what will the weather be like)(?: today| tomorrow)?|tell (?:me )?a joke)$/,
+];
 
 /** Reads the demo state from a query string such as `?zustand=fehler`. */
 export function readDemoMode(search: string): DemoMode {
@@ -74,7 +81,12 @@ export function resolveReply(message: AssistantMessage, mode: DemoMode): Assista
   if (mode === "fehler" && message.attempt === 1) {
     return { ...message, status: "error" };
   }
-  const answerId = mode === "keine-quelle" ? null : findDemoAnswer(message.question);
+  if (mode === "keine-quelle") return applyApiReply(message, { status: "no-source" });
+  const question = message.question.trim().toLowerCase().replaceAll("’", "'").replace(/\s+/g, " ").replace(/[?.!]+$/, "").trimEnd();
+  if (DEMO_OFF_TOPIC.some((pattern) => pattern.test(question))) return applyApiReply(message, { status: "direct", kind: "offtopic" });
+  // Broad demo keywords such as "mail" and "schreib" must not offer a contact card for a private location.
+  const privateLocation = /\b(?:dein(?:e[nmrs]?)? (?:privatadresse|wohnadresse|geburtsort|private adresse)|(?:bist|wurdest) du geboren|your (?:birthplace|place of birth|(?:private|home|residential) address)|were you born)\b/.test(question);
+  const answerId = privateLocation ? null : findDemoAnswer(message.question);
   return { ...message, status: answerId === null ? "no-source" : "answer", answerId };
 }
 
@@ -88,7 +100,7 @@ export function applyApiReply(message: AssistantMessage, reply: ApiReply): Assis
 /**
  * The earlier exchanges that accompany the question of the answer with the ID `before` to the chat API: the latest
  * {@link MAX_HISTORY_TURNS} questions asked before it in this tab, each with its answer if it got one in words.
- * Greetings and small talk are left out, because nothing can refer to them. The history exists only in the messages
+ * Fixed replies are left out so an unrelated exchange cannot displace the last profile question. The history lives in the messages
  * of this tab; a reload or another tab starts without one.
  */
 export function chatHistory(messages: ChatMessage[], before: string): ChatTurn[] {

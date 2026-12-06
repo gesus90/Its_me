@@ -370,10 +370,10 @@ describe("Chat mit Demo-Antworten", () => {
     await click(send);
     expect(input.value).toBe("");
     await wait();
-    const empty = lastReply(container);
-    expect(empty.className).toContain("no-source");
-    expect(empty.textContent).toContain("Keine passende Quelle");
-    expect(empty.textContent).toContain("„Wie wird das Wetter morgen?“");
+    const redirect = lastReply(container);
+    expect(redirect.className).toBe("a direct");
+    expect(redirect.textContent).toBe("Dazu kann ich dir hier leider nichts sagen. Frag mich gern nach meinem Werdegang oder meinen Projekten.");
+    expect(redirect.querySelector(".tag, .cite, .sc")).toBeNull();
 
     await typeInto(input, "Wie erreiche ich dich?");
     await click(send);
@@ -886,9 +886,15 @@ describe("Sprachwahl", () => {
     await typeInto(input, "What will the weather be like tomorrow?");
     await click(element(container, ".send"));
     await wait();
+    expect(lastReply(container).textContent).toBe("I can’t help with that here. Feel free to ask about my background or projects.");
+    expect(lastReply(container).querySelector(".tag, .cite, .sc")).toBeNull();
+
+    await typeInto(input, "What did you study?");
+    await click(element(container, ".send"));
+    await wait();
     const empty = lastReply(container);
     expect(element(empty, ".tag").textContent).toBe("No matching source");
-    expect(empty.textContent).toContain("There is no matching source for “What will the weather be like tomorrow?” in the approved demo sources.");
+    expect(empty.textContent).toContain("There is no matching source for “What did you study?” in the approved demo sources.");
     expect(element(empty, ".muted").textContent).toBe("Try one of the sample questions.");
   });
 

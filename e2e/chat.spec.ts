@@ -39,6 +39,34 @@ async function settledReply(page: Page) {
 }
 
 test.describe("Chat mit der Chat-API", () => {
+  test("themenfremde Fragen bleiben in beiden Sprachen ohne Karten; Profilfragen behalten ihre Quellenregeln", async ({ page }) => {
+    await openStartPage(page);
+    const sent = chatRequests(page);
+    await ask(page, "Wie wird morgen das Wetter?");
+    const redirect = await settledReply(page);
+    await expect(redirect.locator(".ab")).toHaveText("Dazu kann ich dir hier leider nichts sagen. Frag mich gern nach meinem Werdegang oder meinen Projekten.");
+    await expect(redirect.locator(".tag, .cite, .sc")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "English", exact: true }).click();
+    const english = "I can’t help with that here. Feel free to ask about my background or projects.";
+    await expect(redirect.locator(".ab")).toHaveText(english);
+    await ask(page, "What will the weather be like tomorrow?");
+    await expect((await settledReply(page)).locator(".ab")).toHaveText(english);
+    await expect(page.locator("article.a .sc, article.a .cite")).toHaveCount(0);
+
+    await ask(page, SCHOOL_DE);
+    await expect((await settledReply(page)).locator(".sc")).toContainText("Abitur");
+    expect(sent[2].history).toEqual([]);
+    for (const question of [REVOKED_QUESTION, "Where were you born?", "Wie lautet deine Privatadresse?"]) {
+      await ask(page, question);
+      const empty = await settledReply(page);
+      await expect(empty).toHaveClass("a no-source");
+      await expect(empty.locator(".ab")).toContainText("There is no matching source");
+      await expect(empty.locator(".cite, .sc")).toHaveCount(0);
+    }
+    await expectNoHorizontalOverflow(page);
+  });
+
   test("eine belegte Frage liefert das Jahr mit anklickbarer Quellenkarte; das Panel zeigt den freigegebenen Beleg", async ({ page }) => {
     await openStartPage(page);
     await expect(page.getByRole("textbox", { name: "Frage stellen" })).toHaveAttribute("placeholder", "Stell eine Frage …");

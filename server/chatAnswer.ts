@@ -2,6 +2,7 @@ import type { ChatConfig, ChatLanguage } from "./chatConfig";
 import { findEvidence, type Evidence, type EvidenceFailure, type SourceCard } from "./chatEvidence";
 import { completeChat, type ModelFailure, type ModelMessage } from "./chatModel";
 import { routeMessage, type ChatTurn, type DirectKind } from "./chatRouting";
+import { knownQuestionTopic } from "./chatTopics";
 import { contentWords, occursIn } from "./chatWords";
 
 /**
@@ -12,7 +13,7 @@ import { contentWords, occursIn } from "./chatWords";
  * - `sources`: matching evidence without an answer in words, because no answer model is configured (`kein-modell`) or
  *   its result could not be verified (`nicht-belegt`)
  * - `no-source`: no matching, still approved evidence, or the model found none in the evidence
- * - `direct`: a greeting or short small talk that asks nothing about the person; only its kind, never a model text
+ * - `direct`: a social message or a clearly unrelated request gets a fixed reply by kind
  */
 export type ChatReply =
   | { status: "answer"; origin: "faq" | "model"; language: ChatLanguage; paragraphs: string[]; sources: SourceCard[] }
@@ -75,10 +76,10 @@ export function userPrompt(evidence: Evidence[], question: string, language: Cha
 
 /**
  * Answers a message. Statements about the person come from the approved evidence only.
- * 1. With an answer model, the model first decides from the message and the earlier exchanges of the same conversation
- *    (`history`) whether evidence is needed (`routeMessage`). A greeting or short small talk gets a direct reply of a
- *    fixed kind without a search. For everything else, and whenever the decision is unclear, the search follows; for a
- *    follow-up it uses the standalone question the model wrote. Without an answer model the message is searched as it is.
+ * 1. Public wording rules handle common standalone off-topic requests and protect private locations. For other wording
+ *    the model uses the earlier exchanges (`history`) to distinguish social or off-topic messages, private locations
+ *    and requests for evidence. Unclear decisions lead to search. A follow-up uses the standalone question the model
+ *    wrote. Without an answer model the remaining messages are searched as written.
  *    A message the model left as written after an earlier exchange may still continue it: if the search finds nothing
  *    for it alone, it is repeated together with the question before it, and the answer model is told that question.
  * 2. Without matching, still approved evidence there is no answer (`no-source`).
@@ -91,6 +92,9 @@ export function userPrompt(evidence: Evidence[], question: string, language: Cha
  */
 export async function answerQuestion(config: ChatConfig, question: string, language: ChatLanguage, history: ChatTurn[] = []): Promise<ChatOutcome> {
   const started = Date.now();
+  const topic = knownQuestionTopic(question);
+  if (topic === "private") return { ok: true, reply: { status: "no-source", language } };
+  if (topic === "offtopic") return { ok: true, reply: { status: "direct", kind: "offtopic", language } };
   let query = question;
   // The question before this one, while the message may still depend on it: the model decided to search and wrote no
   // standalone question that counts.
@@ -98,8 +102,10 @@ export async function answerQuestion(config: ChatConfig, question: string, langu
   if (config.model !== null) {
     const routed = await routeMessage(config.model, question, history);
     if (!routed.ok) return { ok: false, reason: "modell-nicht-verfuegbar", detail: routed.reason, message: routed.message };
+    if (routed.route.kind === "private") return { ok: true, reply: { status: "no-source", language } };
     if (routed.route.kind === "direct") return { ok: true, reply: { status: "direct", kind: routed.route.reply, language } };
     query = routed.route.query;
+    if (query !== question && knownQuestionTopic(query) === "private") return { ok: true, reply: { status: "no-source", language } };
     if (query === question) previous = history.at(-1)?.question ?? null;
   }
   let found = await findEvidence(config, query);

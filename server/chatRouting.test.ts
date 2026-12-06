@@ -42,6 +42,10 @@ describe("Anfrage für die Entscheidung", () => {
     expect(ROUTING_PROMPT).toContain("SEARCH: <question>");
     for (const example of ROUTING_EXAMPLES) {
       const route = readRoute(example.decision, true, example.message, example.history);
+      if (example.decision === "PRIVATE") {
+        expect(route).toEqual({ kind: "private" });
+        continue;
+      }
       expect({ example: example.message, route }).toEqual({
         example: example.message,
         route: example.decision.startsWith("DIRECT") ? { kind: "direct", reply: example.decision.slice(8) as (typeof DIRECT_KINDS)[number] } : { kind: "search", query: example.history.length === 0 ? example.message : example.decision.slice(8) },
@@ -63,6 +67,7 @@ describe("Entscheidung lesen", () => {
     // The kind is the first word, also in quotes or with the explanation of the form repeated after it.
     expect(readRoute('DIRECT: "thanks" - the new message is only thanks', true, "Danke", [])).toEqual({ kind: "direct", reply: "thanks" });
     expect(readRoute("DIRECT: no greeting", true, "Hi", [])).toEqual({ kind: "search", query: "Hi" });
+    expect(readRoute("OFFTOPIC", true, "Wie backe ich einen Kuchen?", [])).toEqual({ kind: "direct", reply: "offtopic" });
     expect(readRoute("DIRECT: greeting", true, "x".repeat(MAX_DIRECT_LENGTH), [])).toEqual({ kind: "direct", reply: "greeting" });
     const long = "x".repeat(MAX_DIRECT_LENGTH + 1);
     expect(readRoute("DIRECT: greeting", true, long, [])).toEqual({ kind: "search", query: long });
@@ -91,6 +96,11 @@ describe("Entscheidung lesen", () => {
       ["", true],
       ["Er hat das Abitur gemacht.", true],
       ["DIRECT: vorstellung", true],
+      ["DIRECT: offtopic or SEARCH", true],
+      ["OFFTOPIC?", true],
+      ["DIRECT: offtopic\nSEARCH: school", true],
+      ["DIRECT: offtopic", false],
+      ["PRIVATE or SEARCH", true],
       ["DIRECT:", true],
       ["SEARCH:", true],
       ['SEARCH: ""', true],

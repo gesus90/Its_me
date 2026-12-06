@@ -122,8 +122,17 @@ describe(`Integration der Chat-API mit Qdrant und ${realModel ? "dem lokalen Emb
       expect(faq.body).toMatchObject({ status: "answer", origin: "faq", paragraphs: ["Fiktiv: ja, an bis zu drei Tagen pro Woche. [1]"], sources: [{ type: "faq" }] });
 
       for (const [question, language] of [
+        ["Wie wird morgen das Wetter?", "de"],
+        ["What will the weather be like tomorrow?", "en"],
         ["Was ist die Hauptstadt von Frankreich?", "de"],
+      ] as const) {
+        expect(await chat.ask(question, language, [turn])).toEqual({ status: 200, body: { status: "direct", kind: "offtopic", language } });
+      }
+
+      for (const [question, language] of [
         ["Wie hoch ist dein Gehaltswunsch?", "de"],
+        ["Wo bist du geboren?", "de"],
+        ["What is your home address?", "en"],
       ] as const) {
         const none = await chat.ask(question, language);
         expect({ question, status: none.status, body: none.body }).toEqual({ question, status: 200, body: { status: "no-source", language } });
