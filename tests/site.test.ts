@@ -139,7 +139,9 @@ describe("Release-Werkzeug mit echtem Build", () => {
       const checkRelease = (id: string) => {
         const dir = join(site, "releases", id);
         const names = readdirSync(dir);
-        expect(names.filter((name) => !/^(index\.html|[\w-]+\.(js|css|woff2)|(portrait|journey)-[0-9a-f]{8}\.png|deployment-(commit|release)\.txt)$/.test(name))).toEqual([]);
+        const favicon = "favicon-z6wj4qdb.svg";
+        expect(readFileSync(join(dir, favicon))).toEqual(readFileSync(join(ROOT, "favicon.svg")));
+        expect(names.filter((name) => name !== favicon && !/^(index\.html|[\w-]+\.(js|css|woff2)|(portrait|journey)-[0-9a-f]{8}\.png|deployment-(commit|release)\.txt)$/.test(name))).toEqual([]);
         for (const name of names) {
           const bytes = readFileSync(join(dir, name));
           expect({ name, intern: bytes.includes("INTERN") }).toEqual({ name, intern: false });
