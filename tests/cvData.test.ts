@@ -2,8 +2,9 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { EXAMPLE_NAME, SECTIONS } from "../src/demoData";
+import { EXAMPLE_NAME } from "../src/demoData";
 import { profileFor, sampleProfile } from "../src/profile";
+import { UI_TEXTS } from "../src/texts";
 
 // Template and protection of the CV data from the site's point of view. Validation of the records themselves belongs to
 // the backend (server/cv.test.ts). Here the point is that the site shows the template's example name as such, that the
@@ -65,7 +66,7 @@ describe("Vorlage der Lebenslaufdaten", () => {
       expect(sampleProfile(language).summary).toMatch(/^(Fiktives Profil|Fictional profile):/);
       expect(JSON.stringify({ ...sampleProfile(language), name: null })).not.toContain(EXAMPLE_NAME);
       // Areas and the profile for a file of your own never name the example name.
-      expect(JSON.stringify(SECTIONS[language])).not.toContain(EXAMPLE_NAME);
+      expect(JSON.stringify(UI_TEXTS[language].contact)).not.toContain(EXAMPLE_NAME);
       for (const name of [{ kind: "approved", displayName: "Anna Muster" }, { kind: "neutral" }] as const) {
         expect(JSON.stringify(profileFor(language, name))).not.toContain(EXAMPLE_NAME);
         expect(profileFor(language, name).sample).toBe(false);

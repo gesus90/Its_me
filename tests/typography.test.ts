@@ -204,6 +204,7 @@ describe("Typografie", () => {
       ".pm-open",
       ".pm-thumb-code",
       ".pm-thumb-embed",
+      ".contact-form .contact-count",
     ]);
     // The privacy sentence in the footer is body text; only the links in it are labels.
     expect(rule(".foot")).not.toContain("--font-mono");

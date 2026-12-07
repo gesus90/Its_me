@@ -247,7 +247,7 @@ test.describe("Sprachwechsel", () => {
     await expect(view.getByRole("heading", { level: 2 })).toHaveText(["Career path", "Skills", "Work samples"]);
     await expect(view.locator(".blk .tag")).toHaveText(["Implemented and verified", "Implemented and verified", "Not implemented yet", "Planned", "Implemented and verified"]);
     await nav.getByRole("button", { name: "Contact", exact: true }).click();
-    await expect(view.getByRole("heading", { level: 1, name: "Contact" })).toBeVisible();
+    await expect(view.getByRole("heading", { level: 1, name: "Write to me" })).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
     expect(page.url()).toBe(`${baseURL}/`);

@@ -505,7 +505,7 @@ describe("Prüfbare Demo-Zustände", () => {
 });
 
 describe("Navigation", () => {
-  test("Profil, Projekte, Erfahrungen und Kontakt wechseln innerhalb derselben Seite, aus jedem Bereich lässt sich im Chat fragen", async () => {
+  test("Alle Bereiche wechseln innerhalb derselben Seite und Erfahrungen kann eine Frage senden", async () => {
     const container = await renderApp("normal", 30);
     const nav = element(container, "nav");
 
@@ -520,22 +520,23 @@ describe("Navigation", () => {
     expect(element(visibleView(container), ".projects h1").textContent).toBe("Woran ich gearbeitet habe");
     expect(Array.from(visibleView(container).querySelectorAll(".project h2"), (title) => title.textContent)).toEqual(["Atlas – Kartenwerkzeug", "Notizfluss", "Auswertung in Echtzeit"]);
 
-    for (const [label, view, cards] of [
-      ["Erfahrungen", "erfahrungen", ["Stationen folgen"]],
-      ["Kontakt", "kontakt", ["Kontaktwege", "Kein Versand", "Datenschutz"]],
-    ] as const) {
-      await click(buttonByText(nav, label));
-      expect(buttonByText(nav, label).getAttribute("aria-current")).toBe("page");
-      expect(buttonByText(nav, "Chat").getAttribute("aria-current")).toBeNull();
-      const shown = visibleView(container);
-      expect(shown.getAttribute("data-view")).toBe(view);
-      expect(element(shown, ".sec h1").textContent).toBe(label);
-      expect(Array.from(shown.querySelectorAll(".sc b")).map((title) => title.textContent)).toEqual([...cards]);
-    }
+    await click(buttonByText(nav, "Kontakt"));
+    expect(buttonByText(nav, "Kontakt").getAttribute("aria-current")).toBe("page");
+    expect(buttonByText(nav, "Chat").getAttribute("aria-current")).toBeNull();
+    const contact = visibleView(container);
+    expect(contact.getAttribute("data-view")).toBe("kontakt");
+    expect(element(contact, ".sec h1").textContent).toBe("Schreib mir");
+    expect(contact.querySelector(".cards, .ask, .pill")).toBeNull();
+
+    await click(buttonByText(nav, "Erfahrungen"));
+    expect(buttonByText(nav, "Erfahrungen").getAttribute("aria-current")).toBe("page");
+    expect(visibleView(container).getAttribute("data-view")).toBe("erfahrungen");
+    expect(element(visibleView(container), ".sec h1").textContent).toBe("Erfahrungen");
+    expect(element(visibleView(container), ".sc b").textContent).toBe("Stationen folgen");
 
     await click(element(visibleView(container), ".ask"));
     expect(buttonByText(nav, "Chat").getAttribute("aria-current")).toBe("page");
-    expect(element(container, ".u").textContent).toBe("Wie kann ich Kontakt aufnehmen?");
+    expect(element(container, ".u").textContent).toBe("Woran arbeitest du gerade?");
     // Back in the chat, the input field is there again, ready for the next question.
     expect(element<HTMLInputElement>(container, ".cm input").value).toBe("");
     expect(element(container, ".privacy").textContent).toBe("Kein Tracking. Der Chatverlauf wird nicht gespeichert.");
@@ -645,7 +646,7 @@ describe("Navigation", () => {
     await click(english);
     expect(document.documentElement.lang).toBe("en");
     expect(visibleView(container).getAttribute("data-view")).toBe("kontakt");
-    expect(element(visibleView(container), ".sec h1").textContent).toBe("Contact");
+    expect(element(visibleView(container), ".sec h1").textContent).toBe("Write to me");
     expect(Array.from(container.querySelectorAll(".legal a"), (link) => link.textContent)).toEqual(["Legal notice", "Privacy"]);
     expect(document.activeElement === english).toBe(true);
     expect(container.querySelector(".cm")).toBeNull();
@@ -811,7 +812,7 @@ describe("Sprachwahl", () => {
     expect(element(container, ".hero .lead").textContent).toBe("Ask me about my experience, my projects and my skills.");
     expect(element(container, ".hero .nojs").textContent).toBe("The chat needs JavaScript. Profile, projects, experience and contact are further down on this page.");
     expect(container.querySelector(".sug, .chip")).toBeNull();
-    expect(element(container, "label").textContent).toBe("Ask a question");
+    expect(element(container, ".cm label").textContent).toBe("Ask a question");
     expect(element(container, ".cm input").getAttribute("placeholder")).toBe("Ask a question about the demo …");
     expect(element(container, ".send").getAttribute("aria-label")).toBe("Send question");
     expect(element(container, ".privacy").textContent).toBe("No tracking. The chat history is not saved.");
@@ -919,10 +920,10 @@ describe("Sprachwahl", () => {
 
     await click(buttonByText(nav, "Contact"));
     const shown = visibleView(container);
-    expect(element(shown, ".eyebrow").textContent).toBe("Contact · Sample data");
-    expect(element(shown, "h1").textContent).toBe("Contact");
-    expect(Array.from(shown.querySelectorAll(".sc b"), (title) => title.textContent)).toEqual(["Ways to get in touch", "No sending", "Privacy"]);
-    expect(element(visibleView(container), ".ask").textContent).toBe("Ask in the chat: How can I get in touch?");
+    expect(element(shown, ".eyebrow").textContent).toBe("Contact");
+    expect(element(shown, "h1").textContent).toBe("Write to me");
+    expect(Array.from(shown.querySelectorAll("label"), (label) => label.textContent)).toEqual(["Email address", "Message"]);
+    expect(element(shown, "button[type='submit']").textContent).toBe("Send message");
 
     await click(buttonByText(nav, "Experience"));
     const view = visibleView(container);

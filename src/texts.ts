@@ -68,8 +68,34 @@ export interface UiTexts {
   journey: JourneyTexts;
   /** Texts of the "Projekte" view and its detail panel. */
   projects: ProjectTexts;
+  contact: ContactTexts;
   /** Texts of the chat that answers through the chat API from approved sources instead of the demo. */
   api: ApiTexts;
+}
+
+interface ContactTexts {
+  eyebrow: string;
+  title: string;
+  intro: string;
+  email: string;
+  emailPlaceholder: string;
+  message: string;
+  messagePlaceholder: string;
+  privacy: string;
+  privacyDetails: string;
+  send: string;
+  sending: string;
+  again: string;
+  another: string;
+  failed: string;
+  invalidEmail: string;
+  invalidMessage: string;
+  sent: string;
+  sentDetail: string;
+  confirmation: (email: string) => string;
+  limited: string;
+  error: string;
+  noScript: string;
 }
 
 /**
@@ -348,6 +374,30 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
       openPage: (host) => `In neuem Tab öffnen: ${host}`,
       newTab: "öffnet in einem neuen Tab",
     },
+    contact: {
+      eyebrow: "Kontakt",
+      title: "Schreib mir",
+      intro: "Du willst mich kennenlernen? Hinterlass deine E‑Mail und eine Nachricht. Ich melde mich.",
+      email: "E-Mail-Adresse",
+      emailPlaceholder: "name@beispiel.de",
+      message: "Nachricht",
+      messagePlaceholder: "Worum geht es?",
+      privacy: "Deine Angaben werden per E-Mail an mich gesendet, damit ich antworten kann.",
+      privacyDetails: "Zum Schutz vor Massenversand begrenzt der Server Einsendungen kurzzeitig pro IP-Adresse. Dein Entwurf bleibt in diesem Tab. Die Anwendung protokolliert weder deine E-Mail-Adresse noch deine Nachricht.",
+      send: "Nachricht senden",
+      sending: "Wird gesendet …",
+      again: "Erneut senden",
+      another: "Weitere Nachricht schreiben",
+      failed: "Nicht gesendet",
+      invalidEmail: "Bitte gib eine gültige E-Mail-Adresse ein.",
+      invalidMessage: "Bitte schreib eine Nachricht.",
+      sent: "Gesendet",
+      sentDetail: "Danke, deine Nachricht ist unterwegs.",
+      confirmation: (email) => `Ich antworte dir an ${email}.`,
+      limited: "Gerade kommen zu viele Nachrichten an. Bitte versuch es in ein paar Minuten noch einmal.",
+      error: "Das Senden hat nicht geklappt. Dein Text bleibt erhalten.",
+      noScript: "Das Formular braucht JavaScript.",
+    },
     api: {
       searching: "Antwort wird vorbereitet …",
       errorText: "Die Antwort konnte gerade nicht erstellt werden. Der Chatverlauf wird nicht gespeichert.",
@@ -361,6 +411,7 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
         smalltalk: "Schön, mit dir zu plaudern!",
         offtopic: "Dafür fehlen mir aktuelle Daten oder die passenden Werkzeuge.",
         correction: "Danke für die Korrektur.",
+        contact: "Unter Kontakt findest du das Formular. Hinterlass dort deine E-Mail-Adresse und eine Nachricht.",
       },
       approved: "Freigegeben",
       approvedSource: "Freigegebene Quelle",
@@ -490,6 +541,30 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
       openPage: (host) => `Open in a new tab: ${host}`,
       newTab: "opens in a new tab",
     },
+    contact: {
+      eyebrow: "Contact",
+      title: "Write to me",
+      intro: "Want to get to know me? Leave your email and a message. I will get back to you.",
+      email: "Email address",
+      emailPlaceholder: "name@example.com",
+      message: "Message",
+      messagePlaceholder: "What is it about?",
+      privacy: "Your details are sent to me by email so that I can reply.",
+      privacyDetails: "To prevent bulk submissions, the server briefly limits submissions per IP address. Your draft stays in this tab. The application does not log your email address or message.",
+      send: "Send message",
+      sending: "Sending …",
+      again: "Send again",
+      another: "Write another message",
+      failed: "Not sent",
+      invalidEmail: "Please enter a valid email address.",
+      invalidMessage: "Please write a message.",
+      sent: "Sent",
+      sentDetail: "Thank you, your message is on its way.",
+      confirmation: (email) => `I will reply to ${email}.`,
+      limited: "Too many messages right now. Please try again in a few minutes.",
+      error: "Sending did not work. Your text is still here.",
+      noScript: "The form needs JavaScript.",
+    },
     api: {
       searching: "Preparing a reply …",
       errorText: "The answer could not be created right now. The chat history is not saved.",
@@ -503,6 +578,7 @@ export const UI_TEXTS: Record<Language, UiTexts> = {
         smalltalk: "It’s nice chatting with you!",
         offtopic: "I don’t have the live data or tools to answer that.",
         correction: "Thanks for the correction.",
+        contact: "Use the form under Contact to leave your email address and a message.",
       },
       approved: "Approved",
       approvedSource: "Approved source",

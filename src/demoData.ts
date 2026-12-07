@@ -27,23 +27,12 @@ export interface DemoAnswer {
   sources: DemoSource[];
 }
 
-export type SectionId = "kontakt";
 /** Views of the start page. All of them live on the same page at `/`; the navigation only switches the visible view. */
-export type ViewId = "chat" | "profil" | "projekte" | "erfahrungen" | SectionId;
+export type ViewId = "chat" | "profil" | "projekte" | "erfahrungen" | "kontakt";
 
 export interface NavItem {
   id: ViewId;
   label: string;
-}
-
-/** Content of a navigation section next to the chat. */
-export interface SectionContent {
-  id: SectionId;
-  eyebrow: string;
-  title: string;
-  text: string;
-  items: { title: string; text: string }[];
-  question: string;
 }
 
 /**
@@ -144,9 +133,9 @@ const SOURCES: Record<Language, Record<SourceId, DemoSource>> = {
       id: "kontaktseite",
       category: "Kontakt",
       title: "Kontaktbereich (Beispiel)",
-      excerpt: "Kontaktwege erscheinen im Bereich Kontakt dieser Seite.",
+      excerpt: "Das Formular steht im Bereich Kontakt.",
       body: [
-        "Im Prototyp gibt es noch keine Kontaktdaten. Vorgesehen sind die bevorzugten Kontaktwege im Bereich Kontakt dieser Seite.",
+        "Im Bereich Kontakt findest du das Formular für deine E-Mail-Adresse und deine Nachricht.",
         "Über den Chat werden keine Nachrichten verschickt.",
       ],
     },
@@ -220,9 +209,9 @@ const SOURCES: Record<Language, Record<SourceId, DemoSource>> = {
       id: "kontaktseite",
       category: "Contact",
       title: "Contact area (example)",
-      excerpt: "Ways to get in touch appear in the Contact area of this page.",
+      excerpt: "The form is in the Contact area.",
       body: [
-        "The prototype has no contact details yet. The preferred ways to get in touch are planned for the Contact area of this page.",
+        "You can leave your email address and message in the form under Contact.",
         "The chat does not send any messages.",
       ],
     },
@@ -263,7 +252,7 @@ export const DEMO_ANSWERS: Record<Language, DemoAnswer[]> = {
       question: "Wie kann ich Kontakt aufnehmen?",
       keywords: ["kontakt", "erreich", "schreib", "mail", "nachricht"],
       paragraphs: [
-        "Kontakt läuft nicht über den Chat. Vorgesehen sind die bevorzugten Kontaktwege im Bereich Kontakt dieser Seite [1].",
+        "Unter Kontakt findest du das Formular. Hinterlass dort deine E-Mail-Adresse und eine Nachricht [1].",
         "Der Chat speichert keine Eingaben und verschickt keine Nachrichten [2].",
       ],
       sources: [DE.contact, DE.privacy],
@@ -309,7 +298,7 @@ export const DEMO_ANSWERS: Record<Language, DemoAnswer[]> = {
       question: "How can I get in touch?",
       keywords: ["contact", "get in touch", "reach", "write", "mail", "message"],
       paragraphs: [
-        "Contact does not go through the chat. The preferred ways to get in touch are planned for the Contact area of this page [1].",
+        "Use the form under Contact to leave your email address and a message [1].",
         "The chat stores no input and sends no messages [2].",
       ],
       sources: [EN.contact, EN.privacy],
@@ -326,35 +315,4 @@ export const DEMO_ANSWERS: Record<Language, DemoAnswer[]> = {
       sources: [EN.site, EN.prototype, EN.privacy],
     },
   ],
-};
-
-export const SECTIONS: Record<Language, Record<SectionId, SectionContent>> = {
-  de: {
-    kontakt: {
-      id: "kontakt",
-      eyebrow: "Kontakt · Beispieldaten",
-      title: "Kontakt",
-      text: "Bevorzugte Kontaktwege erscheinen in diesem Bereich, sobald sie freigegeben sind. Im Prototyp werden keine Nachrichten verschickt.",
-      items: [
-        { title: "Kontaktwege", text: "Bevorzugte Kontaktwege erscheinen hier." },
-        { title: "Kein Versand", text: "Der Chat verschickt keine Nachrichten." },
-        { title: "Datenschutz", text: "Kein Tracking und kein gespeicherter Verlauf." },
-      ],
-      question: "Wie kann ich Kontakt aufnehmen?",
-    },
-  },
-  en: {
-    kontakt: {
-      id: "kontakt",
-      eyebrow: "Contact · Sample data",
-      title: "Contact",
-      text: "Preferred ways to get in touch appear in this area as soon as they are approved. The prototype does not send any messages.",
-      items: [
-        { title: "Ways to get in touch", text: "Preferred ways to get in touch appear here." },
-        { title: "No sending", text: "The chat does not send any messages." },
-        { title: "Privacy", text: "No tracking and no saved history." },
-      ],
-      question: "How can I get in touch?",
-    },
-  },
 };

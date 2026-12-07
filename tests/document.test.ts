@@ -191,7 +191,8 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
     "Search and model answers are not available yet",
     "Skills: Tests and CI",
     "Demonstrated in the work samples: Architecture, React and TypeScript, Responsive design, Accessibility, Tests and CI, Privacy.",
-    "Preferred ways to get in touch appear in this area",
+    "Write to me",
+    "The form needs JavaScript.",
     "Legal notice",
   ]) {
     expect(plainText(root)).toContain(content);
@@ -221,7 +222,8 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
     "Suche und Modellantworten sind noch nicht verfügbar",
     "Fähigkeiten: Tests und CI",
     "Gezeigt an den Arbeitsproben: Architektur, React und TypeScript, Responsive Gestaltung, Barrierefreiheit, Tests und CI, Datenschutz.",
-    "Bevorzugte Kontaktwege erscheinen in diesem Bereich",
+    "Schreib mir",
+    "Das Formular braucht JavaScript.",
     "Impressum",
   ]) {
     expect(plainText(german)).toContain(content);
@@ -229,6 +231,7 @@ test("die vorgerenderte Startseite enthält Profil, Projekte, Erfahrungen und Ko
   // Without a script the form must not be submittable, otherwise the URL would change.
   for (const markup of [root, german]) {
     expect(markup).toMatch(/<input[^>]* disabled=""/);
+    expect(markup).toMatch(/<form class="contact-form"[^>]*><fieldset disabled="">/);
     expect(markup).not.toMatch(/Demo-Zustand|Demo state/);
     // Besides "Impressum" and "Datenschutz", only https links of the sample projects, which open in a new tab and never
     // change the address of this page.

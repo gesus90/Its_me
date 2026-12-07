@@ -14,7 +14,7 @@ import { contentWords, occursIn } from "./chatWords";
  *   its result could not be verified (`nicht-belegt`)
  * - `no-source`: no matching, still approved evidence, or the model found none in the evidence
  * - `general`: a short model answer without access to profile evidence
- * - `direct`: a social message, acknowledgment or lack of live data gets a fixed reply by kind
+ * - `direct`: a social message, acknowledgment, contact question or lack of live data gets a fixed reply by kind
  */
 export type ChatReply =
   | { status: "answer"; origin: "faq" | "model"; language: ChatLanguage; paragraphs: string[]; sources: SourceCard[] }
@@ -95,7 +95,7 @@ export async function answerQuestion(config: ChatConfig, question: string, langu
   const last = history.at(-1);
   const locationContext = last !== undefined && isLocationFollowUp(question) ? last.question : "";
   if (topic === "private" || knownQuestionTopic(locationContext) === "private") return { ok: true, reply: { status: "no-source", language } };
-  if (topic === "offtopic") return { ok: true, reply: { status: "direct", kind: "offtopic", language } };
+  if (topic === "offtopic" || topic === "contact") return { ok: true, reply: { status: "direct", kind: topic, language } };
   if (topic === "smalltalk" && config.model !== null) return answerGeneral(config.model, question, language, started);
   const residence = asksAboutResidence(question) || asksAboutResidence(locationContext);
   if (last !== undefined && correctsResidence(question)) {

@@ -2794,6 +2794,176 @@ video.pm-picture {
   }
 }
 
+.app:has(.view[data-view="kontakt"]:not(.off)) {
+  height: min(100dvh, var(--contact-viewport-height, 100dvh));
+}
+
+.contact {
+  padding-top: 40px;
+}
+
+.contact-intro,
+.contact-form {
+  max-width: 560px;
+}
+
+.contact-form {
+  margin-top: 28px;
+}
+
+.contact-form fieldset,
+.contact-field {
+  display: grid;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.contact-form fieldset {
+  gap: 20px;
+}
+
+.contact-field {
+  gap: 8px;
+}
+
+.contact-field label {
+  font: 600 14px/20px var(--font-sans);
+}
+
+.contact-field input,
+.contact-field textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 13px 16px;
+  border: 1px solid var(--bs);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--fg);
+  font: 400 16px/24px var(--font-sans);
+}
+
+.contact-field ::placeholder {
+  color: var(--mfg);
+}
+
+.contact-field input {
+  height: 52px;
+}
+
+.contact-field textarea {
+  height: 168px;
+  min-height: 52px;
+  resize: vertical;
+}
+
+.contact-field :is(input, textarea):focus {
+  border-color: var(--primary);
+  outline: 0;
+  box-shadow: 0 0 0 3px rgb(66 133 244 / 25%);
+}
+
+.contact-field :is(input, textarea)[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.contact-form p {
+  margin: 0;
+  color: var(--mfg);
+}
+
+.contact-form .contact-count {
+  text-align: right;
+  font: 500 12px/16px var(--font-mono);
+}
+
+.contact-form .contact-error {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--danger);
+  font: 400 13px/18px var(--font-sans);
+}
+
+.contact-error::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.contact-privacy {
+  color: var(--mfg);
+  font: 400 13px/20px var(--font-sans);
+}
+
+#contact-privacy,
+.contact-privacy details,
+.contact-privacy summary {
+  display: inline;
+}
+
+.contact-privacy summary {
+  color: var(--ph);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.contact-privacy details p {
+  margin-top: 8px;
+}
+
+.contact-failure,
+.contact-result {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.contact-failure {
+  border-color: var(--danger-line);
+  color: var(--danger);
+}
+
+.contact-result {
+  overflow-wrap: anywhere;
+}
+
+.contact-result h2 {
+  margin: 0 0 8px;
+}
+
+.contact-result .btn1 {
+  margin-top: 12px;
+}
+
+.contact-form .btn1 {
+  min-height: 48px;
+  justify-self: start;
+}
+
+@container app (max-width: 559px) {
+  .contact {
+    padding-top: 24px;
+  }
+
+  .contact-form {
+    margin-top: 24px;
+  }
+
+  .contact-form fieldset {
+    gap: 16px;
+  }
+
+  .contact-form .btn1 {
+    width: 100%;
+  }
+}
+
 /* Without JavaScript (DESIGN.md, section 9): all views are stacked on a normally scrolling page. Controls that only
    work with JavaScript are omitted. None of this changes the address. */
 @media (scripting: none) {
@@ -2818,6 +2988,7 @@ video.pm-picture {
   .top,
   .sug,
   .cm,
+  .contact-form,
   .ask,
   .skills,
   .skill-hint,

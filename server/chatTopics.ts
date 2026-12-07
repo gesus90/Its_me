@@ -14,6 +14,11 @@ const PRIVATE_LOCATION = [
   /\b(?:which|what) street\b/,
 ];
 
+const CONTACT_QUESTIONS = [
+  /^(?:kontakt|kontakt aufnehmen|wie (?:erreiche ich dich|kann ich (?:kontakt aufnehmen|dich kontaktieren|dir (?:eine nachricht |eine e-mail )?schreiben))|(?:was ist|wie lautet) deine e-?mail(?:-adresse)?)$/,
+  /^(?:contact|how (?:can|do) i (?:get in touch|contact you|reach you|send you (?:a message|an email))|what(?:'s| is) your e-?mail(?: address)?)$/,
+];
+
 /** Requests explicitly about the owner must still use evidence if the model misclassifies them. */
 export function asksAboutProfile(text: string): boolean {
   const owner = /\b(?:dein(?:e[nmrs]?)?|your|his|her|profile owner|profilinhaber)\b/i;
@@ -48,10 +53,11 @@ export function correctsResidence(text: string): boolean {
   return /\b(?:nicht mein wohnort|not (?:my residence|where i live)|isn['’]t where i live)\b/i.test(text) && !text.includes("?");
 }
 
-export function knownQuestionTopic(question: string): "offtopic" | "private" | "smalltalk" | null {
+export function knownQuestionTopic(question: string): "offtopic" | "private" | "smalltalk" | "contact" | null {
   const text = question.trim().toLowerCase().replaceAll("’", "'").replace(/\s+/g, " ").replace(/[?.!]+$/, "").trimEnd();
   if (PRIVATE_LOCATION.some((pattern) => pattern.test(text))) return "private";
   if (asksAboutResidence(text) && /straße|strasse|street|address|adresse|geboren|born|geburt|birth/.test(text)) return "private";
+  if (CONTACT_QUESTIONS.some((pattern) => pattern.test(text))) return "contact";
   if (/^(?:wie geht(?:'s| es dir)|lass uns (?:ein (?:bisschen|wenig) )?(?:plaudern|quatschen)|how are you(?: doing)?|let's (?:chat|talk)(?: (?:for )?a (?:bit|while))?)$/.test(text)) return "smalltalk";
   return FORECAST.some((pattern) => pattern.test(text)) ? "offtopic" : null;
 }

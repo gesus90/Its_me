@@ -8,7 +8,7 @@ const SECTIONS = [
   { label: "Profil", view: "profil", heading: "Max Beispiel" },
   { label: "Projekte", view: "projekte", heading: "Woran ich gearbeitet habe" },
   { label: "Erfahrungen", view: "erfahrungen", heading: "Erfahrungen" },
-  { label: "Kontakt", view: "kontakt", heading: "Kontakt" },
+  { label: "Kontakt", view: "kontakt", heading: "Schreib mir" },
 ];
 
 function navigation(page: Page) {
@@ -102,9 +102,11 @@ test.describe("Navigation", () => {
       await expectNoHorizontalOverflow(page);
     }
 
-    // By keyboard: in the contact area, Tab leads from the navigation to the switch and to both links, never to an input.
+    // By keyboard: in the experience area, Tab leads from the navigation to the switch and to both links.
     const targets = ["Impressum", "Datenschutz", "Deutsch"];
-    await nav.getByRole("button", { name: "Kontakt", exact: true }).focus();
+    const experience = nav.getByRole("button", { name: "Erfahrungen", exact: true });
+    await experience.click();
+    await experience.focus();
     const stops: string[] = [];
     for (let step = 0; step < 40 && !targets.every((target) => stops.includes(target)); step += 1) {
       await page.keyboard.press("Tab");
@@ -112,17 +114,19 @@ test.describe("Navigation", () => {
         await page.evaluate(() => {
           const active = document.activeElement;
           if (active === null) return "";
-          return active.tagName === "INPUT" ? "INPUT" : (active.getAttribute("aria-label") ?? active.textContent ?? "").trim();
+          if (active.tagName === "INPUT") return "INPUT";
+          return active.matches(".legal a, .lang button") ? (active.getAttribute("aria-label") ?? active.textContent ?? "").trim() : "";
         }),
       );
     }
     expect(stops).not.toContain("INPUT");
     expect(stops.filter((stop) => targets.includes(stop))).toEqual(narrow ? ["Impressum", "Datenschutz", "Deutsch"] : ["Deutsch", "Impressum", "Datenschutz"]);
 
-    // The visible switch changes the language without an input field and keeps the area.
+    // The visible switch changes the language in the contact area and keeps the area.
+    await nav.getByRole("button", { name: "Kontakt", exact: true }).click();
     await visibleSwitch.getByRole("button", { name: "English" }).click();
     await expect(visibleView(page)).toHaveAttribute("data-view", "kontakt");
-    await expect(visibleView(page).getByRole("heading", { level: 1, name: "Contact" })).toBeVisible();
+    await expect(visibleView(page).getByRole("heading", { level: 1, name: "Write to me" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Legal notice" })).toBeInViewport({ ratio: 1 });
     await expect(page.locator(".cm")).toHaveCount(0);
     await visibleSwitch.getByRole("button", { name: "Deutsch" }).click();
@@ -159,12 +163,12 @@ test.describe("Navigation", () => {
 
   test("„Im Chat fragen“ führt aus einem Bereich mit der passenden Frage in den Chat", async ({ page }) => {
     await openStartPage(page);
-    await navigation(page).getByRole("button", { name: "Kontakt" }).click();
-    await visibleView(page).getByRole("button", { name: "Im Chat fragen: Wie kann ich Kontakt aufnehmen?" }).click();
+    await navigation(page).getByRole("button", { name: "Erfahrungen" }).click();
+    await visibleView(page).getByRole("button", { name: "Im Chat fragen: Woran arbeitest du gerade?" }).click();
 
     await expect(visibleView(page)).toHaveAttribute("data-view", "chat");
     await expect(navigation(page).getByRole("button", { name: "Chat" })).toHaveAttribute("aria-current", "page");
-    await expect(page.locator(".u").last()).toHaveText("Wie kann ich Kontakt aufnehmen?");
+    await expect(page.locator(".u").last()).toHaveText("Woran arbeitest du gerade?");
     await expect(lastReply(page)).toHaveClass(/\banswer\b/);
   });
 });
@@ -784,7 +788,7 @@ test.describe("Fehlerzustände", () => {
     // The send button is faded only while a reply is loading.
     await expect(page.getByRole("button", { name: "Frage senden" })).toHaveCSS("opacity", "0.5");
     await expect(page.getByRole("heading", { name: "Weitere Fragen" })).toHaveCount(0);
-    await navigation(page).getByRole("button", { name: "Kontakt" }).click();
+    await navigation(page).getByRole("button", { name: "Erfahrungen" }).click();
     await expect(visibleView(page).getByRole("button", { name: /^Im Chat fragen/ })).toBeDisabled();
     await expectNoHorizontalOverflow(page);
   });
@@ -1130,6 +1134,10 @@ test.describe("ohne JavaScript", () => {
     await expect(experience.getByText("Purpose of Qdrant: Qdrant is a vector database.")).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeHidden();
     await expect(page.getByRole("textbox", { name: "Ask a question" })).toBeHidden();
+    const contact = page.locator('[data-view="kontakt"]');
+    await expect(contact.getByRole("heading", { name: "Write to me" })).toBeVisible();
+    await expect(contact.getByText("The form needs JavaScript.")).toBeVisible();
+    await expect(contact.locator("form")).toBeHidden();
     // The language switch needs JavaScript and is omitted like the other controls.
     await expect(page.locator(".lang")).toHaveCount(2);
     for (const languageSwitch of await page.locator(".lang").all()) await expect(languageSwitch).toBeHidden();

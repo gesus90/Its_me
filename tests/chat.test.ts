@@ -9,7 +9,7 @@ import {
   type AssistantMessage,
   type ChatMessage,
 } from "../src/chat";
-import { DEMO_ANSWERS, NAV_ITEMS, SECTIONS } from "../src/demoData";
+import { DEMO_ANSWERS, NAV_ITEMS } from "../src/demoData";
 import { EXPERIENCE_TEXTS, SKILLS, STATIONS, WORK_SAMPLES, WORK_STATUS_LABELS, blocksForSkill, skillLabel } from "../src/experience";
 import { LANGUAGES } from "../src/language";
 import { sampleProfile } from "../src/profile";
@@ -116,9 +116,8 @@ describe("Beispieldaten", () => {
     }
   });
 
-  test("beide Sprachen haben dieselben Antworten, Quellen, Bereiche und Navigationspunkte in derselben Reihenfolge", () => {
+  test("beide Sprachen haben dieselben Antworten, Quellen und Navigationspunkte in derselben Reihenfolge", () => {
     expect(shape(DEMO_ANSWERS.en)).toEqual(shape(DEMO_ANSWERS.de));
-    expect(shape(SECTIONS.en)).toEqual(shape(SECTIONS.de));
     expect(shape(NAV_ITEMS.en)).toEqual(shape(NAV_ITEMS.de));
     // Every citation sits at the same position in both languages, so a switch keeps the open source.
     for (const [index, answer] of DEMO_ANSWERS.de.entries()) {
@@ -129,13 +128,10 @@ describe("Beispieldaten", () => {
     }
   });
 
-  test("die Navigation nennt die fünf Bereiche in beiden Sprachen; jeder Bereich fragt eine vorhandene Demo-Frage", () => {
+  test("die Navigation nennt die fünf Bereiche und die Frage aus Erfahrungen hat eine Demo-Antwort", () => {
     expect(NAV_ITEMS.de.map((item) => item.label)).toEqual(["Chat", "Profil", "Projekte", "Erfahrungen", "Kontakt"]);
     expect(NAV_ITEMS.en.map((item) => item.label)).toEqual(["Chat", "Profile", "Projects", "Experience", "Contact"]);
     for (const language of LANGUAGES) {
-      for (const section of Object.values(SECTIONS[language])) {
-        expect(DEMO_ANSWERS[language].some((answer) => answer.question === section.question)).toBe(true);
-      }
       expect(DEMO_ANSWERS[language].some((answer) => answer.question === EXPERIENCE_TEXTS[language].question)).toBe(true);
     }
   });
@@ -147,11 +143,13 @@ describe("Beispieldaten", () => {
   });
 
   test("verweisen nicht auf eine eigene Kontaktseite, weil Kontakt ein Bereich derselben Seite ist", () => {
-    expect(JSON.stringify({ DEMO_ANSWERS, SECTIONS })).not.toMatch(/eigene(n)? (Kontakt)?[Ss]eite|separate contact page|contact page of (its|their) own/i);
+    expect(JSON.stringify(DEMO_ANSWERS)).not.toMatch(/eigene(n)? (Kontakt)?[Ss]eite|separate contact page|contact page of (its|their) own/i);
+    expect(demoAnswer("de", "kontakt").paragraphs[0]).toContain("Unter Kontakt findest du das Formular.");
+    expect(demoAnswer("en", "kontakt").paragraphs[0]).toContain("Use the form under Contact");
   });
 
   test("enthalten keine Planungsnummern", () => {
-    const texts = JSON.stringify({ DEMO_ANSWERS, SECTIONS, NAV_ITEMS, SKILLS, STATIONS, WORK_SAMPLES, EXPERIENCE_TEXTS, profile: [sampleProfile("de"), sampleProfile("en")] });
+    const texts = JSON.stringify({ DEMO_ANSWERS, NAV_ITEMS, SKILLS, STATIONS, WORK_SAMPLES, EXPERIENCE_TEXTS, profile: [sampleProfile("de"), sampleProfile("en")] });
     expect(texts).not.toMatch(/\b[A-Z]{2,}[-_ ]?\d+\b/);
   });
 });
@@ -328,7 +326,7 @@ describe("Lebenslauf unter Erfahrungen", () => {
 describe("Auslieferung ohne Tracking und fremde Server", () => {
   const sourceFiles = Array.from(new Bun.Glob("src/**/*.{ts,tsx,css}").scanSync({ cwd: new URL("..", import.meta.url).pathname }));
 
-  test("der Anwendungscode sendet nur Fragen an die Chat-API derselben Website und nutzt vom Browser-Speicher nur localStorage für die Sprachwahl", async () => {
+  test("Chat und Kontakt senden nur an dieselbe Website und nur die Sprachwahl nutzt localStorage", async () => {
     expect(sourceFiles.length).toBeGreaterThan(0);
     for (const file of sourceFiles) {
       const content = await Bun.file(new URL(`../${file}`, import.meta.url)).text();
@@ -339,8 +337,7 @@ describe("Auslieferung ohne Tracking und fremde Server", () => {
       const addresses = Array.from(content.matchAll(/https?:\/\/[^\s"'`)]+/g), (match) => match[0]);
       expect({ file, addresses: addresses.filter((address) => address !== "http://www.w3.org/2000/svg" && !/^https:\/\/example\.(org|net)\//.test(address)) }).toEqual({ file, addresses: [] });
       if (addresses.some((address) => address.startsWith("https://example."))) expect(file).toBe("src/projects.ts");
-      // The only request of the site: a question to the chat API of the same site, and only in the chat module.
-      if (file !== "src/chatApi.ts") expect({ file, fetch: /\bfetch\b/.test(content) }).toEqual({ file, fetch: false });
+      if (file !== "src/chatApi.ts" && file !== "src/contact.ts") expect({ file, fetch: /\bfetch\b/.test(content) }).toEqual({ file, fetch: false });
       // Only the language module touches localStorage, and only for the key of the language choice.
       if (file !== "src/language.ts") expect({ file, storage: /\blocalStorage\b/.test(content) }).toEqual({ file, storage: false });
     }
@@ -355,6 +352,11 @@ describe("Auslieferung ohne Tracking und fremde Server", () => {
     expect(chat).toContain('export const CHAT_API_PATH = "/api/chat";');
     expect(Array.from(chat.matchAll(/\brequest\(([^,]+),/g), (match) => match[1])).toEqual(["CHAT_API_PATH"]);
     expect(chat).toContain("body: JSON.stringify({ question, language, history }),");
+    const contact = await Bun.file(new URL("../src/contact.ts", import.meta.url)).text();
+    expect(contact).toContain('export const CONTACT_PATH = "/api/contact";');
+    expect(Array.from(contact.matchAll(/\brequest\(([^,]+),/g), (match) => match[1])).toEqual(["CONTACT_PATH"]);
+    expect(contact).toContain("body: JSON.stringify({ email, message }),");
+    expect(contact).toContain('redirect: "error",');
     const app = await Bun.file(new URL("../src/App.tsx", import.meta.url)).text();
     expect(app).toContain("chatHistory(messages, pending.id)");
     expect(app).toContain("const [messages, setMessages] = useState<ChatMessage[]>([]);");
@@ -417,7 +419,9 @@ describe("Auslieferung ohne Tracking und fremde Server", () => {
     expect(noScript.length).toBeGreaterThan(0);
     expect(noScript).toContain(".view.off,\n  .nojs {\n    display: block;\n  }");
     // The notice pills above the title are plain text and stay visible without JavaScript.
-    expect(noScript).toMatch(/\.top,\n {2}\.sug,\n {2}\.cm,\n {2}\.ask,\n {2}\.skills,\n {2}\.skill-hint,\n {2}\.lang \{\n {4}display: none;/);
+    for (const selector of [".top", ".sug", ".cm", ".contact-form", ".ask", ".skills", ".skill-hint", ".lang"]) {
+      expect(noScript).toMatch(new RegExp(`^  \\.${selector.slice(1)}(?:,| \\{)[^}]+display: none;`, "m"));
+    }
     expect(noScript).not.toContain(".pill");
     expect(noScript).toContain(".scroll {\n    overflow: visible;\n  }");
     expect(css).toContain(".nojs {\n  display: none;\n}");

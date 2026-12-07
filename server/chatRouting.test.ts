@@ -66,7 +66,10 @@ describe("Anfrage für die Entscheidung", () => {
 
 describe("Entscheidung lesen", () => {
   test("eine direkte Antwort gilt für eine bekannte Art und eine kurze Nachricht", () => {
-    for (const kind of DIRECT_KINDS) expect(readRoute(`DIRECT: ${kind}`, true, "Hi", [])).toEqual({ kind: "direct", reply: kind });
+    for (const kind of DIRECT_KINDS.filter((kind) => kind !== "contact")) {
+      expect(readRoute(`DIRECT: ${kind}`, true, "Hi", [])).toEqual({ kind: "direct", reply: kind });
+    }
+    expect(readRoute("DIRECT: contact", true, "Hi", [])).toEqual({ kind: "search", query: "Hi" });
     expect(readRoute("<think>Nur ein Gruß.</think>\n\n direct : Greeting.\nHallo! Wie kann ich helfen?", true, "HI", [SCHOOL])).toEqual({ kind: "direct", reply: "greeting" });
     // The kind is the first word, also in quotes or with the explanation of the form repeated after it.
     expect(readRoute('DIRECT: "thanks" - the new message is only thanks', true, "Danke", [])).toEqual({ kind: "direct", reply: "thanks" });

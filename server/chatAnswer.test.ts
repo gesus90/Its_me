@@ -128,6 +128,21 @@ describe("Belegte Antworten", () => {
 });
 
 describe("Keine unbelegte Antwort", () => {
+  test("eindeutige Kontaktfragen verweisen ohne Modell und Belegsuche auf das Formular", async () => {
+    const { config, model, scenario } = await setup(routing(() => "SEARCH: Kontakt"));
+    const searched = scenario.embedding.inputs.length;
+    for (const [question, language] of [
+      ["Wie kann ich Kontakt aufnehmen?", "de"],
+      ["Wie lautet deine E-Mail-Adresse?", "de"],
+      ["How can I get in touch?", "en"],
+      ["What’s your email address?", "en"],
+    ] as const) {
+      expect(await answerQuestion(config, question, language)).toEqual({ ok: true, reply: { status: "direct", kind: "contact", language } });
+    }
+    expect(model?.requests).toHaveLength(0);
+    expect(scenario.embedding.inputs).toHaveLength(searched);
+  });
+
   test("eindeutig fremde Fragen bekommen einen festen Antworttyp in der gewählten Sprache, ohne Belegsuche", async () => {
     const { config, model, scenario } = await setup(routing(() => "DIRECT: offtopic"));
     const searched = scenario.embedding.inputs.length;

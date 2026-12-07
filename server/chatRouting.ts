@@ -6,7 +6,7 @@ import { contentWords, occursIn } from "./chatWords";
  * Kinds of a direct reply: a message that asks nothing about the person and therefore needs no source. The chat API
  * names only the kind; the site shows a fixed sentence for it. Personal statements always require evidence.
  */
-export const DIRECT_KINDS = ["greeting", "thanks", "farewell", "smalltalk", "offtopic", "correction"] as const;
+export const DIRECT_KINDS = ["greeting", "thanks", "farewell", "smalltalk", "offtopic", "correction", "contact"] as const;
 export type DirectKind = (typeof DIRECT_KINDS)[number];
 
 /**
@@ -120,7 +120,8 @@ export function readRoute(raw: string, complete: boolean, message: string, histo
   if (form.toUpperCase() === "DIRECT") {
     // Only the first word names the kind; a model sometimes repeats the explanation of the form after it.
     const named = /[a-z]+/.exec(value.toLowerCase())?.[0];
-    const reply = DIRECT_KINDS.find((kind) => kind === named);
+    // The contact reply is reserved for the explicit local contact rule.
+    const reply = DIRECT_KINDS.find((kind) => kind === named && kind !== "contact");
     return reply !== undefined && reply !== "offtopic" && message.length <= MAX_DIRECT_LENGTH ? { kind: "direct", reply } : asWritten;
   }
   const kind = form.toUpperCase() === "GENERAL" ? "general" : "search";

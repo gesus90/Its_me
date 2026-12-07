@@ -5,15 +5,15 @@ import { Backdrop } from "./components/Backdrop";
 import { panelSources } from "./components/AssistantReply";
 import { ChatView, type ActiveSource } from "./components/ChatView";
 import { Composer } from "./components/Composer";
+import { ContactView } from "./components/ContactView";
 import { ExperienceView } from "./components/ExperienceView";
 import { LanguageSwitch } from "./components/LanguageSwitch";
 import { Navigation } from "./components/Navigation";
 import { ProfileView } from "./components/ProfileView";
 import { ProjectPanel } from "./components/ProjectPanel";
 import { ProjectsView } from "./components/ProjectsView";
-import { SectionView } from "./components/SectionView";
 import { SourcePanel } from "./components/SourcePanel";
-import { NAV_ITEMS, SECTIONS, type ViewId } from "./demoData";
+import { NAV_ITEMS, type ViewId } from "./demoData";
 import { browserStorage, storeLanguage, type Language } from "./language";
 import { profileFor, type PublicProfile } from "./profile";
 import { findProject, projectsFor, type Project } from "./projects";
@@ -247,7 +247,7 @@ export function App({ demoMode: requestedMode, language: initial, startName, por
             <main className="main">
               <div className="scroll" ref={scroller}>
                 <div className="col">
-                  {/* All views are in the HTML so Profil, Projekte and Erfahrungen stay readable without JavaScript too.
+                  {/* All views are in the HTML so their content stays readable without JavaScript too.
                       With JavaScript the stylesheet hides the views that are not selected; the address stays unchanged. */}
                   {NAV_ITEMS[language].map((item) => (
                     <div key={item.id} className={item.id === view ? "view" : "view off"} data-view={item.id}>
@@ -282,7 +282,7 @@ export function App({ demoMode: requestedMode, language: initial, startName, por
                       ) : item.id === "projekte" ? (
                         <ProjectsView content={projectContent} openProject={shownProject?.id ?? null} onOpen={showProject} onPrefill={prepareQuestion} />
                       ) : (
-                        <SectionView section={SECTIONS[language][item.id]} busy={pending !== undefined} onAsk={ask} />
+                        <ContactView ready={hydrated} visible={view === "kontakt"} />
                       )}
                     </div>
                   ))}

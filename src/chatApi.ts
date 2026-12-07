@@ -10,18 +10,18 @@ export type ChatMode = "demo" | "api";
 /** Attribute of the root element that carries the chat mode from the prerendered HTML to React. */
 export const CHAT_ATTRIBUTE = "data-chat";
 
-/** Address of the chat API on the same site; the only address the site ever sends a request to. */
+/** Address of the chat API on the same site. */
 export const CHAT_API_PATH = "/api/chat";
 
 /** Longest wait for an answer in the browser; the chat API itself limits the model to a shorter time. */
 export const CHAT_TIMEOUT_MS = 90000;
 
 /**
- * Kinds of a fixed reply to social messages, corrections and requests that need unavailable tools. The chat API names only
+ * Kinds of a fixed reply to social messages, corrections, contact questions and requests that need unavailable tools. The chat API names only
  * the kind; the chat shows its fixed sentence, so there is never a text without a source that says something about the
  * person.
  */
-export const DIRECT_KINDS = ["greeting", "thanks", "farewell", "smalltalk", "offtopic", "correction"] as const;
+export const DIRECT_KINDS = ["greeting", "thanks", "farewell", "smalltalk", "offtopic", "correction", "contact"] as const;
 export type DirectKind = (typeof DIRECT_KINDS)[number];
 
 /**
