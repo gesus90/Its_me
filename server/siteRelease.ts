@@ -25,7 +25,7 @@ export const RELEASE_FILE = "deployment-release.txt";
 const RELEASE_ID = /^[0-9a-f]{40}(?:-[0-9a-f]{16})?$/;
 
 /** The only files a build may contain: the page, its bundles and fonts, and the hashed copies of approved images. */
-const OUTPUT_FILES = [/^index\.html$/, /^[\w-]+\.js$/, /^[\w-]+\.css$/, /^[\w-]+\.woff2$/, /^portrait-[0-9a-f]{8}\.(webp|png)$/, /^journey-[0-9a-f]{8}\.png$/];
+const OUTPUT_FILES = [/^index\.html$/, /^favicon-z6wj4qdb\.svg$/, /^[\w-]+\.js$/, /^[\w-]+\.css$/, /^[\w-]+\.woff2$/, /^portrait-[0-9a-f]{8}\.(webp|png)$/, /^journey-[0-9a-f]{8}\.png$/];
 
 /** The only variables of the release tool's environment the build receives besides `CV_FILE`, `TIMELINE_DIR` and `CHAT_MODE`. */
 const PASSED_VARIABLES = ["PATH", "HOME", "TMPDIR"];
